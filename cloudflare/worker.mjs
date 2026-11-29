@@ -1,4 +1,5 @@
 import { authenticateCustomer, createCustomerKey, sha256Hex, reserveUsage, finalizeUsage, DEFAULT_LIMITS } from "./customer-auth.mjs";
+export { TenantRateLimiter } from "./customer-auth.mjs";
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
