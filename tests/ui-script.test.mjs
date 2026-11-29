@@ -28,6 +28,14 @@ test("dashboard sends prior successful turns as bounded in-memory conversation h
   assert.ok(html.includes('conversationHistory=[...conversationHistory,{role:"user",content:prompt},{role:"assistant",content:data.generated.text}].slice(-18)'));
 });
 
+test("dashboard sends correlation IDs and displays request IDs and real readiness wording", () => {
+  assert.ok(html.includes('"X-Correlation-ID":correlationId'));
+  assert.ok(html.includes('data.requestId||r.headers.get("X-Request-ID")'));
+  assert.ok(html.includes('شناسه درخواست: '));
+  assert.ok(html.includes('/api/readiness'));
+  assert.ok(html.includes('اجرای زنده مدل هنوز آزمایش نشده'));
+});
+
 test("dashboard defaults to Persian RTL and exposes only the two construction MVP workflows", () => {
   assert.ok(html.includes('language("fa");'));
   assert.ok(html.includes('data-template="report"'));
