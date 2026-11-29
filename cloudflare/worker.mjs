@@ -174,9 +174,9 @@ export default {
 
     if ((url.pathname === "/api/readiness" || url.pathname === "/api/health") && request.method === "GET") {
       stage = "readiness_auth";
-      if (!authorized(request, env)) {
-        return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
-      }
+      const readinessPrincipal = authorized(request, env) ? { role: "owner" } : await authenticateCustomer(request, env);
+      if (!readinessPrincipal) return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
+      if (readinessPrincipal.role === "customer") context.tenantId = readinessPrincipal.tenantId;
       stage = "readiness";
       const available = Boolean(env.AI && typeof env.AI.run === "function");
       return finish({
@@ -186,7 +186,7 @@ export default {
         ai_binding_available: available,
         live_inference_tested: false,
         model: env.AI_MODEL || DEFAULT_MODEL,
-        auth: "owner-token",
+        auth: readinessPrincipal.role,
       }, available ? 200 : 503, cors, available ? null : "provider_unavailable");
     }
 
