@@ -89,7 +89,7 @@ export class TenantRateLimiter {
       state.dayRequests += 1;
       state.dayChars += chars;
       await tx.put("usage_state", state);
-      await tx.put("ledger:" + requestId, { requestId, day, chars, estimatedCostMicrousd: Math.ceil(chars / 1000 * 2), outcome: "reserved", createdAt: now });
+      await tx.put("ledger:" + requestId, { requestId, day, chars, estimatedCostMicrousd: Math.ceil(chars * 2), costEstimateBasis: "USD 0.002 per 1,000 characters; provisional proxy only", outcome: "reserved", createdAt: now });
       return { ok: true, remainingRequests: maxRequests - state.dayRequests, remainingChars: maxChars - state.dayChars };
     });
     return Response.json(result, { status: result.ok ? 200 : 429 });
