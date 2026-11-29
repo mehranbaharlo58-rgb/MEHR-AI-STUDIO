@@ -30,7 +30,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "mehr-ai-studio-customers-dev",
+      "database_name": "mehr-ai-studio-staging-isolated",
       "database_id": "7ce6bc19-ee43-4fb6-980c-c87b9dcb3342",
       "migrations_dir": "cloudflare/migrations"
     }
