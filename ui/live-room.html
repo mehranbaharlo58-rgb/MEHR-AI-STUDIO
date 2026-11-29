@@ -127,7 +127,7 @@ input{min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;ba
     if(!prompt){message("ابتدا متن فرمان را وارد کنید.");return;}
     let apiUrl=sessionStorage.getItem("mehr-api-url") || "https://mehr-ai-studio.mehran-baharlo58.workers.dev";
     while(apiUrl.endsWith("/")) apiUrl=apiUrl.slice(0,-1);
-    const token=sessionStorage.getItem("mehr-api-token") || "";
+    const token=sessionStorage.getItem("mehr-customer-token") || "";
     if(!token){
       message("ابتدا در داشبورد اصلی > Settings، توکن خصوصی مالک را ثبت و اتصال را آزمایش کنید.");
       return;
