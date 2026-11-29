@@ -64,3 +64,10 @@ test("Live Room script parses and stops local media on page exit", () => {
   assert.ok(liveScript.includes('window.addEventListener("pagehide",stopMedia)'));
   assert.ok(liveScript.includes('getTracks().forEach(t=>t.stop())'));
 });
+
+
+test("dashboard ships with Persian RTL before scripts execute and valid CSS rule separators", () => {
+  assert.ok(html.startsWith('<!doctype html>\n<html lang="fa" dir="rtl">'));
+  assert.ok(html.includes('.tools label[for="upload"],#upload{display:none!important}\n.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
+  assert.ok(!html.includes('\\n.card[data-template='));
+});
