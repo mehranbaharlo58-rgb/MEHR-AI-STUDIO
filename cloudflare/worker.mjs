@@ -156,6 +156,7 @@ export default {
       return response;
     };
 
+    try {
     const cors = corsHeaders(request, env);
     if (!cors) {
       stage = "origin_check";
@@ -296,6 +297,10 @@ export default {
         error: classified.errorCode,
         diagnosticCode: classified.diagnosticCode,
       }, classified.status, cors, classified.errorCode);
+    }
+    } catch {
+      stage = "internal";
+      return finish({ ok: false, error: "internal_error", diagnosticCode: "unexpected_internal_failure" }, 500, corsHeaders(request, env) || {}, "internal_error");
     }
   },
 };
