@@ -6,6 +6,7 @@ on:
       - "tests/cloudflare-worker.test.mjs"
       - "tests/customer-auth-usage.test.mjs"
       - "tests/ui-script.test.mjs"
+      - "tests/staging-live-validation.mjs"
       - "ui/**"
       - "wrangler.jsonc"
       - ".github/workflows/cloudflare-worker.yml"
@@ -13,6 +14,8 @@ on:
     paths:
       - "cloudflare/**"
       - "tests/cloudflare-worker.test.mjs"
+      - "tests/customer-auth-usage.test.mjs"
+      - "tests/staging-live-validation.mjs"
       - "wrangler.jsonc"
       - ".github/workflows/cloudflare-worker.yml"
   workflow_dispatch:
@@ -28,4 +31,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: node --check tests/staging-live-validation.mjs
       - run: node --test tests/cloudflare-worker.test.mjs tests/customer-auth-usage.test.mjs tests/ui-script.test.mjs
