@@ -1,3 +1,4 @@
+import { authenticateCustomer, createCustomerKey, sha256Hex, reserveUsage, finalizeUsage, DEFAULT_LIMITS } from "./customer-auth.mjs";
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -38,6 +39,7 @@ function logEvent({ context, stage, errorCode = null, status, startedAt, model }
     status,
     durationMs: Math.max(0, Date.now() - startedAt),
     model: model || null,
+    tenantId: context.tenantId || null,
   }));
 }
 
@@ -188,6 +190,24 @@ export default {
       }, available ? 200 : 503, cors, available ? null : "provider_unavailable");
     }
 
+    if (url.pathname === "/api/admin/customers" && request.method === "POST") {
+      stage = "admin_customer_provision";
+      if (!authorized(request, env)) return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
+      if (!env.DB) return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "customer_database_binding_missing" }, 503, cors, "provider_unavailable");
+      let input;
+      try { input = await request.json(); } catch { return finish({ ok: false, error: "invalid_input" }, 400, cors, "invalid_input"); }
+      const label = typeof input?.label === "string" ? input.label.trim().slice(0, 80) : "";
+      if (!label) return finish({ ok: false, error: "invalid_input" }, 422, cors, "invalid_input");
+      const tenantId = crypto.randomUUID();
+      const customerKey = createCustomerKey();
+      const tokenHash = await sha256Hex(customerKey);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO tenants (tenant_id, label, status, daily_request_quota, daily_char_quota, requests_per_minute, created_at) VALUES (?, ?, 'active', ?, ?, ?, CURRENT_TIMESTAMP)").bind(tenantId, label, DEFAULT_LIMITS.dailyRequests, DEFAULT_LIMITS.dailyChars, DEFAULT_LIMITS.requestsPerMinute),
+        env.DB.prepare("INSERT INTO customer_credentials (credential_id, tenant_id, token_hash, role, status, created_at) VALUES (?, ?, ?, 'customer', 'active', CURRENT_TIMESTAMP)").bind(crypto.randomUUID(), tenantId, tokenHash),
+      ]);
+      return finish({ ok: true, tenant: { tenantId, label }, customerKey, warning: "This key is shown once; only its SHA-256 hash is retained." }, 201, cors);
+    }
+
     if (url.pathname === "/api/live_probe" && request.method === "POST") {
       stage = "live_probe_auth";
       if (!authorized(request, env)) {
@@ -240,9 +260,11 @@ export default {
     }
 
     stage = "generate_auth";
-    if (!authorized(request, env)) {
-      return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
-    }
+    let principal = null;
+    if (authorized(request, env)) principal = { role: "owner", tenantId: null };
+    else principal = await authenticateCustomer(request, env);
+    if (!principal) return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
+    if (principal.role === "customer") context.tenantId = principal.tenantId;
 
     stage = "read_body";
     let raw;
@@ -266,6 +288,21 @@ export default {
     const messages = normalizeMessages(body);
     if (!messages) {
       return finish({ ok: false, error: "invalid_input", diagnosticCode: "invalid_messages" }, 422, cors, "invalid_input");
+    }
+
+    stage = "tenant_usage_reservation";
+    if (principal.role === "customer") {
+      if (!env.TENANT_LIMITER) return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "tenant_limiter_binding_missing" }, 503, cors, "provider_unavailable");
+      let usage;
+      try { usage = await reserveUsage(env, principal, context.requestId, messages.reduce((sum, item) => sum + item.content.length, 0)); }
+      catch { return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "tenant_usage_store_unavailable" }, 503, cors, "provider_unavailable"); }
+      if (!usage.ok) {
+        const status = 429;
+        const headers = usage.retryAfter ? { "retry-after": String(usage.retryAfter) } : {};
+        response = json({ ok: false, error: usage.error }, status, { ...cors, ...headers }, context);
+        logEvent({ context, stage, errorCode: usage.error, status, startedAt, model });
+        return response;
+      }
     }
 
     stage = "model_readiness";
@@ -294,14 +331,17 @@ export default {
       });
       const text = extractText(result);
       if (!text) {
+        await finalizeUsage(env, principal, context.requestId, "provider_invalid_response");
         return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "invalid_provider_response" }, 502, cors, "provider_unavailable");
       }
+      await finalizeUsage(env, principal, context.requestId, "success");
       return finish({
         ok: true,
         generated: { text, model },
         usage: result?.usage || null,
       }, 200, cors);
     } catch (error) {
+      await finalizeUsage(env, principal, context.requestId, "provider_error");
       const classified = classifyProviderError(error);
       return finish({
         ok: false,
