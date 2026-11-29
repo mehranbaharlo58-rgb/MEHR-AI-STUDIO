@@ -79,3 +79,44 @@ test("tenant limiter rejects invalid request accounting payloads", async () => {
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "invalid_input");
 });
+
+test("Durable Object transaction enforces daily quota without in-memory counters", async () => {
+  const { TenantRateLimiter } = await import("../cloudflare/customer-auth.mjs");
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async transaction(fn) { return fn(this); },
+  };
+  const limiter = new TenantRateLimiter({ storage });
+  const consume = (requestId) => limiter.fetch(new Request("https://tenant-limiter/consume", {
+    method: "POST",
+    body: JSON.stringify({ requestId, chars: 10, limits: { requestsPerMinute: 10, dailyRequests: 1, dailyChars: 100 } }),
+  }));
+  const first = await consume("11111111-1111-4111-8111-111111111111");
+  const second = await consume("22222222-2222-4222-8222-222222222222");
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 429);
+  assert.equal((await second.json()).error, "quota_exceeded");
+  assert.ok(values.has("usage_state"));
+});
+
+test("Durable Object enforces minute rate limit separately from daily quota", async () => {
+  const { TenantRateLimiter } = await import("../cloudflare/customer-auth.mjs");
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async transaction(fn) { return fn(this); },
+  };
+  const limiter = new TenantRateLimiter({ storage });
+  const consume = (requestId) => limiter.fetch(new Request("https://tenant-limiter/consume", {
+    method: "POST",
+    body: JSON.stringify({ requestId, chars: 1, limits: { requestsPerMinute: 1, dailyRequests: 50, dailyChars: 500 } }),
+  }));
+  const first = await consume("33333333-3333-4333-8333-333333333333");
+  const second = await consume("44444444-4444-4444-8444-444444444444");
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 429);
+  assert.equal((await second.json()).error, "rate_limit_exceeded");
+});
