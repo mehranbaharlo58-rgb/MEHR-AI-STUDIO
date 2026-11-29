@@ -89,9 +89,18 @@ export class TenantRateLimiter {
       state.dayRequests += 1;
       state.dayChars += chars;
       await tx.put("usage_state", state);
-      await tx.put("ledger:" + requestId, { requestId, day, chars, estimatedCostMicrousd: Math.ceil(chars * 2), costEstimateBasis: "USD 0.002 per 1,000 characters; provisional proxy only", outcome: "reserved", createdAt: now });
+      await tx.put("ledger:" + requestId, { requestId, day, chars, estimatedTokens: Math.ceil(chars / 4), estimatedCostMicrousd: Math.ceil(chars * 2), costEstimateBasis: "USD 0.002 per 1,000 characters; provisional proxy only", outcome: "reserved", createdAt: now });
       return { ok: true, remainingRequests: maxRequests - state.dayRequests, remainingChars: maxChars - state.dayChars };
     });
+    if (result.ok) await this.ctx.storage.setAlarm(now + 86400000);
     return Response.json(result, { status: result.ok ? 200 : 429 });
+  }
+  async alarm() {
+    const cutoff = Date.now() - 2592000000;
+    const records = await this.ctx.storage.list({ prefix: "ledger:" });
+    const expired = [];
+    for (const [key, value] of records) if (Number(value.createdAt) < cutoff) expired.push(key);
+    if (expired.length) await this.ctx.storage.delete(expired);
+    await this.ctx.storage.setAlarm(Date.now() + 86400000);
   }
 }
