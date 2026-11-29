@@ -132,7 +132,7 @@ export default {
       return json({
         ok: true,
         service: "MEHR AI STUDIO API",
-        provider_configured: Boolean(env.AI && (env.AI_MODEL || DEFAULT_MODEL)),
+        ai_binding_available: Boolean(env.AI && typeof env.AI.run === "function"),
         model: env.AI_MODEL || DEFAULT_MODEL,
         auth: "owner-token",
       }, 200, cors);
