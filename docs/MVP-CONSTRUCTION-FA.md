@@ -88,7 +88,7 @@ Before expanding scope:
 ## Architecture constraints found during repository review
 
 - Existing Cloudflare Worker currently exposes a single owner-token protected generation endpoint and Workers AI binding.
-- Existing UI is a single static HTML page; it currently starts in English and displays a demo warning that the backend is not connected.
+- Existing UI is a single static HTML page; the MVP branch initializes Persian/RTL and displays an explicit preview-mode status. Browser/device QA and a live authenticated provider request remain pending.
 - File selection currently displays filenames only; file content is not uploaded or parsed.
 - Existing Python/MCP package and the open M1 local Ollama gateway PR are separate foundations. The M1 PR is still Draft and its live Ollama test is explicitly unverified.
 - Do not merge the local Ollama gateway or expose it publicly as a substitute for hosted customer authentication.
