@@ -86,6 +86,7 @@ test("Durable Object transaction enforces daily quota without in-memory counters
   const storage = {
     async get(key) { return values.get(key); },
     async put(key, value) { values.set(key, value); },
+    async setAlarm() {},
     async transaction(fn) { return fn(this); },
   };
   const limiter = new TenantRateLimiter({ storage });
@@ -107,6 +108,7 @@ test("Durable Object enforces minute rate limit separately from daily quota", as
   const storage = {
     async get(key) { return values.get(key); },
     async put(key, value) { values.set(key, value); },
+    async setAlarm() {},
     async transaction(fn) { return fn(this); },
   };
   const limiter = new TenantRateLimiter({ storage });
