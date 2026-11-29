@@ -4,6 +4,7 @@ import worker from "../cloudflare/worker.mjs";
 
 const calls = [];
 const TOKEN = "test-token-that-is-at-least-32-characters";
+const PROBE_TOKEN = "dedicated-probe-secret-that-is-at-least-32-chars";
 const env = {
   ALLOWED_ORIGIN: "https://mehranbaharlo58-rgb.github.io",
   MEHR_API_TOKEN: TOKEN,
@@ -237,12 +238,22 @@ test("live probe is disabled by default and does not invoke AI", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("enabled probe uses only a fixed synthetic prompt in this mocked test", async () => {
-  calls.length = 0;
-  const probeEnv = { ...env, LIVE_PROBE_ENABLED: "true" };
+test("probe requires a dedicated secret in addition to owner authentication", async () => {
+  const probeEnv = { ...env, LIVE_PROBE_ENABLED: "true", LIVE_PROBE_TOKEN: PROBE_TOKEN };
   const response = await worker.fetch(request("/api/live_probe", {
     method: "POST",
     headers: auth,
+  }), probeEnv);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "forbidden");
+});
+
+test("enabled probe uses only a fixed synthetic prompt in this mocked test", async () => {
+  calls.length = 0;
+  const probeEnv = { ...env, LIVE_PROBE_ENABLED: "true", LIVE_PROBE_TOKEN: PROBE_TOKEN };
+  const response = await worker.fetch(request("/api/live_probe", {
+    method: "POST",
+    headers: { ...auth, "X-Probe-Token": PROBE_TOKEN },
   }), probeEnv);
   const body = await response.json();
   assert.equal(response.status, 200);
