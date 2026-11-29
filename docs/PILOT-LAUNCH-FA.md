@@ -97,7 +97,7 @@ After the gate:
 
 ## Current verified blockers
 
-- The Worker currently uses one owner token and does not provide customer accounts or tenant isolation.
+- The Worker currently uses one owner token and does not provide customer accounts or tenant isolation. The UI stores this token in browser `sessionStorage`; this limits persistence to the browser session but does not create per-customer identity or authorization. The token must remain owner-only.
 - File selection in the UI is not file upload or content extraction; it must remain hidden.
 - Direct Cloudflare API inspection of the deployed Worker settings confirms: observability is enabled; logs are enabled with 100% head sampling, persistent storage enabled, and invocation logs enabled. Traces are enabled and persisted with 10% head sampling. Query-string redaction is disabled.
 - A seven-day telemetry query returned seven invocation events, including two `POST /api/generate` calls: one HTTP 200 and one HTTP 502. The event records exposed request metadata including client IP, country/city/region, request URL/path, origin, referer, user-agent, and request-header names. The Authorization header value appeared masked in the returned event. This query did not establish whether request/response bodies or application-level prompt content are retained elsewhere.
