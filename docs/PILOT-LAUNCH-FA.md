@@ -99,7 +99,9 @@ After the gate:
 
 - The Worker currently uses one owner token and does not provide customer accounts or tenant isolation.
 - File selection in the UI is not file upload or content extraction; it must remain hidden.
-- Cloudflare observability reports persistent invocation logs enabled; the exact captured fields and retention/access behavior have not yet been verified. Treat real customer and confidential project data as prohibited until this is resolved.
-- A live provider test and browser/device test are not yet evidenced.
+- Direct Cloudflare API inspection of the deployed Worker settings confirms: observability is enabled; logs are enabled with 100% head sampling, persistent storage enabled, and invocation logs enabled. Traces are enabled and persisted with 10% head sampling. Query-string redaction is disabled.
+- A seven-day telemetry query returned seven invocation events, including two `POST /api/generate` calls: one HTTP 200 and one HTTP 502. The event records exposed request metadata including client IP, country/city/region, request URL/path, origin, referer, user-agent, and request-header names. The Authorization header value appeared masked in the returned event. This query did not establish whether request/response bodies or application-level prompt content are retained elsewhere.
+- The connected observability API did not establish the configured retention period or the complete set of people/roles able to access stored events. These remain unresolved. Do not send customer or confidential project data until the retention/access policy is verified and unnecessary personal/request metadata is minimized.
+- A live provider test and browser/device test are not yet evidenced. The HTTP 200 event is not proof that a valid model answer was returned; the HTTP 502 event confirms a failed generation request occurred.
 - Customer interviews, sample collection, paid pilot conversion, payment route and per-task unit economics require real-world evidence.
 - The PR remains a draft until CI and review are complete. Do not merge or publish the branch solely because it builds.
