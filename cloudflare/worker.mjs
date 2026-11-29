@@ -193,7 +193,10 @@ export default {
       if (!authorized(request, env)) {
         return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
       }
-      if (env.LIVE_PROBE_ENABLED !== "true") {
+      if (env.LIVE_PROBE_ENABLED !== "true" ||
+        typeof env.LIVE_PROBE_TOKEN !== "string" ||
+        env.LIVE_PROBE_TOKEN.length < 32 ||
+        !equalSecret(request.headers.get("X-Probe-Token") || "", env.LIVE_PROBE_TOKEN)) {
         stage = "live_probe_gate";
         return finish({ ok: false, error: "forbidden" }, 403, cors, "forbidden");
       }
@@ -204,15 +207,23 @@ export default {
       stage = "live_probe_inference";
       model = env.AI_MODEL || DEFAULT_MODEL;
       try {
-        const result = await Promise.race([
-          env.AI.run(model, {
-            messages: [{ role: "user", content: LIVE_PROBE_PROMPT }],
-            max_completion_tokens: 8,
-            temperature: 0,
-            stream: false,
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("probe timeout")), 12_000)),
-        ]);
+        let timeoutHandle;
+        let result;
+        try {
+          result = await Promise.race([
+            env.AI.run(model, {
+              messages: [{ role: "user", content: LIVE_PROBE_PROMPT }],
+              max_completion_tokens: 8,
+              temperature: 0,
+              stream: false,
+            }),
+            new Promise((_, reject) => {
+              timeoutHandle = setTimeout(() => reject(new Error("probe timeout")), 12_000);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timeoutHandle);
+        }
         if (!extractText(result)) {
           return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "invalid_probe_response" }, 502, cors, "provider_unavailable");
         }
