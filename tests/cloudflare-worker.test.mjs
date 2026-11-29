@@ -41,7 +41,7 @@ test("health reports Workers AI binding without exposing secrets", async () => {
   const response = await worker.fetch(request("/api/health", { headers: auth }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.provider_configured, true);
+  assert.equal(body.ai_binding_available, true);
   assert.equal(body.model, env.AI_MODEL);
   assert.equal(JSON.stringify(body).includes(env.MEHR_API_TOKEN), false);
 });
