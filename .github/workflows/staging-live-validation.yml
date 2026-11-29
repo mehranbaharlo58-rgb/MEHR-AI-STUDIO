@@ -1,6 +1,14 @@
 name: isolated staging live validation
 
 on:
+  push:
+    branches:
+      - feat/customer-auth-usage-controls
+    paths:
+      - ".github/workflows/staging-live-validation.yml"
+      - "wrangler.jsonc"
+      - "cloudflare/**"
+      - "tests/staging-live-validation.mjs"
   workflow_dispatch:
 
 permissions:
