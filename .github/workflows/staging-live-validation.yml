@@ -64,6 +64,16 @@ jobs:
           echo "::add-mask::$LIVE_PROBE_TOKEN"
           printf '%s=%s\n' "MEHR_API_TOKEN" "$MEHR_API_TOKEN" >> "$GITHUB_ENV"
           printf '%s=%s\n' "LIVE_PROBE_TOKEN" "$LIVE_PROBE_TOKEN" >> "$GITHUB_ENV"
+          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          CLOUDFLARE_API_TOKEN="\${CLOUDFLARE_API_TOKEN#Bearer }"
+          CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [[ "$CLOUDFLARE_API_TOKEN" =~ [[:space:]] ]]; then
+            echo "::error::Cloudflare API token secret contains internal whitespace; store only the raw API token value."
+            exit 1
+          fi
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+          printf '%s=%s\n' "CLOUDFLARE_API_TOKEN" "$CLOUDFLARE_API_TOKEN" >> "$GITHUB_ENV"
+          printf '%s=%s\n' "CLOUDFLARE_ACCOUNT_ID" "$CLOUDFLARE_ACCOUNT_ID" >> "$GITHUB_ENV"
           CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n')"
           CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '\r\n')"
           echo "::add-mask::$CLOUDFLARE_API_TOKEN"
