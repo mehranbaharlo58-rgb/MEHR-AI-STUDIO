@@ -9,12 +9,36 @@ const MAX_CONVERSATION_MESSAGES = 20;
 const MAX_CONVERSATION_CHARS = 16_000;
 const MAX_COMPLETION_TOKENS = 600;
 const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
+const LIVE_PROBE_PROMPT = "Reply with the single word OK. This is a synthetic service health probe.";
 
-function json(data, status, cors = {}) {
-  return new Response(JSON.stringify(data), {
+function requestContext(request) {
+  const supplied = request.headers.get("X-Correlation-ID") || "";
+  const correlationId = /^[A-Za-z0-9._:-]{1,128}$/.test(supplied) ? supplied : null;
+  return { requestId: crypto.randomUUID(), correlationId };
+}
+
+function json(data, status, cors = {}, context = {}) {
+  const body = { ...data };
+  if (context.requestId) body.requestId = context.requestId;
+  if (context.correlationId) body.correlationId = context.correlationId;
+  const headers = { ...JSON_HEADERS, ...cors };
+  if (context.requestId) headers["x-request-id"] = context.requestId;
+  if (context.correlationId) headers["x-correlation-id"] = context.correlationId;
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function logEvent({ context, stage, errorCode = null, status, startedAt, model }) {
+  // Never log prompts, completions, headers, tokens, or provider exception text.
+  console.log(JSON.stringify({
+    event: "mehr_worker_request",
+    requestId: context.requestId,
+    correlationId: context.correlationId,
+    stage,
+    errorCode,
     status,
-    headers: { ...JSON_HEADERS, ...cors },
-  });
+    durationMs: Math.max(0, Date.now() - startedAt),
+    model: model || null,
+  }));
 }
 
 function corsHeaders(request, env) {
@@ -23,7 +47,8 @@ function corsHeaders(request, env) {
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "Authorization, Content-Type",
+    "access-control-allow-headers": "Authorization, Content-Type, X-Correlation-ID",
+    "access-control-expose-headers": "X-Request-ID, X-Correlation-ID",
     "access-control-max-age": "86400",
     "vary": "Origin",
   };
@@ -76,32 +101,22 @@ async function readLimitedText(request, limit) {
 
 function normalizeMessages(body) {
   let messages;
-  if (Array.isArray(body?.messages)) {
-    messages = body.messages;
-  } else if (typeof body?.prompt === "string") {
-    messages = [{ role: "user", content: body.prompt }];
-  } else {
-    return null;
-  }
+  if (Array.isArray(body?.messages)) messages = body.messages;
+  else if (typeof body?.prompt === "string") messages = [{ role: "user", content: body.prompt }];
+  else return null;
 
   if (messages.length === 0 || messages.length > MAX_CONVERSATION_MESSAGES) return null;
-
   let totalChars = 0;
   const normalized = [];
   for (const message of messages) {
-    if (
-      !message ||
-      (message.role !== "user" && message.role !== "assistant") ||
-      typeof message.content !== "string"
-    ) return null;
-
+    if (!message || (message.role !== "user" && message.role !== "assistant") ||
+      typeof message.content !== "string") return null;
     const content = message.content.trim();
     if (!content || content.length > MAX_PROMPT_CHARS) return null;
     totalChars += content.length;
     if (totalChars > MAX_CONVERSATION_CHARS) return null;
     normalized.push({ role: message.role, content });
   }
-
   if (normalized[normalized.length - 1].role !== "user") return null;
   return normalized;
 }
@@ -109,70 +124,149 @@ function normalizeMessages(body) {
 function extractText(result) {
   const content = result?.choices?.[0]?.message?.content;
   if (typeof content === "string" && content.trim()) return content.trim();
-  if (typeof result?.response === "string" && result.response.trim()) {
-    return result.response.trim();
-  }
+  if (typeof result?.response === "string" && result.response.trim()) return result.response.trim();
   return null;
+}
+
+function classifyProviderError(error) {
+  const message = typeof error?.message === "string" ? error.message.toLowerCase() : "";
+  if (/timeout|timed out|deadline exceeded|aborterror/.test(message)) {
+    return { errorCode: "ai_timeout", status: 504, diagnosticCode: "provider_timeout" };
+  }
+  if (/quota|billing|rate.?limit|too many requests|insufficient.*credit|neuron/.test(message)) {
+    return { errorCode: "ai_quota_or_billing_limit", status: 429, diagnosticCode: "provider_capacity_or_billing" };
+  }
+  if (/invalid.*model|model.*(not found|unknown|invalid)|does not exist/.test(message)) {
+    return { errorCode: "invalid_model", status: 500, diagnosticCode: "model_configuration" };
+  }
+  return { errorCode: "provider_unavailable", status: 502, diagnosticCode: "provider_failure" };
 }
 
 export default {
   async fetch(request, env) {
+    const startedAt = Date.now();
+    const context = requestContext(request);
+    let stage = "cors";
+    let model = null;
+    let response;
+
+    const finish = (data, status, cors = {}, errorCode = null) => {
+      response = json(data, status, cors, context);
+      logEvent({ context, stage, errorCode, status, startedAt, model });
+      return response;
+    };
+
     const cors = corsHeaders(request, env);
-    if (!cors) return json({ ok: false, error: "origin_not_allowed" }, 403);
+    if (!cors) {
+      stage = "origin_check";
+      return finish({ ok: false, error: "forbidden" }, 403, {}, "forbidden");
+    }
 
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: cors });
+      const headers = { ...cors, "x-request-id": context.requestId };
+      if (context.correlationId) headers["x-correlation-id"] = context.correlationId;
+      return new Response(null, { status: 204, headers });
     }
 
-    if (url.pathname === "/api/health" && request.method === "GET") {
+    if ((url.pathname === "/api/readiness" || url.pathname === "/api/health") && request.method === "GET") {
+      stage = "readiness_auth";
       if (!authorized(request, env)) {
-        return json({ ok: false, error: "unauthorized" }, 401, cors);
+        return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
       }
-      return json({
-        ok: true,
+      stage = "readiness";
+      const available = Boolean(env.AI && typeof env.AI.run === "function");
+      return finish({
+        ok: available,
         service: "MEHR AI STUDIO API",
-        ai_binding_available: Boolean(env.AI && typeof env.AI.run === "function"),
+        readiness: available ? "ready" : "not_ready",
+        ai_binding_available: available,
+        live_inference_tested: false,
         model: env.AI_MODEL || DEFAULT_MODEL,
         auth: "owner-token",
-      }, 200, cors);
+      }, available ? 200 : 503, cors, available ? null : "provider_unavailable");
+    }
+
+    if (url.pathname === "/api/live_probe" && request.method === "POST") {
+      stage = "live_probe_auth";
+      if (!authorized(request, env)) {
+        return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
+      }
+      if (env.LIVE_PROBE_ENABLED !== "true") {
+        stage = "live_probe_gate";
+        return finish({ ok: false, error: "forbidden" }, 403, cors, "forbidden");
+      }
+      if (!env.AI || typeof env.AI.run !== "function") {
+        stage = "live_probe_readiness";
+        return finish({ ok: false, error: "provider_unavailable" }, 503, cors, "provider_unavailable");
+      }
+      stage = "live_probe_inference";
+      model = env.AI_MODEL || DEFAULT_MODEL;
+      try {
+        const result = await Promise.race([
+          env.AI.run(model, {
+            messages: [{ role: "user", content: LIVE_PROBE_PROMPT }],
+            max_completion_tokens: 8,
+            temperature: 0,
+            stream: false,
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("probe timeout")), 12_000)),
+        ]);
+        if (!extractText(result)) {
+          return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "invalid_probe_response" }, 502, cors, "provider_unavailable");
+        }
+        return finish({ ok: true, probe: "passed", live_inference_tested: true, model }, 200, cors);
+      } catch (error) {
+        const classified = classifyProviderError(error);
+        return finish({ ok: false, error: classified.errorCode, diagnosticCode: classified.diagnosticCode }, classified.status, cors, classified.errorCode);
+      }
     }
 
     if (url.pathname !== "/api/generate" || request.method !== "POST") {
-      return json({ ok: false, error: "not_found" }, 404, cors);
+      stage = "routing";
+      return finish({ ok: false, error: "invalid_input" }, 404, cors, "invalid_input");
     }
 
+    stage = "generate_auth";
     if (!authorized(request, env)) {
-      return json({ ok: false, error: "unauthorized" }, 401, cors);
+      return finish({ ok: false, error: "unauthorized" }, 401, cors, "unauthorized");
     }
 
+    stage = "read_body";
     let raw;
     try {
       raw = await readLimitedText(request, MAX_BODY_BYTES);
     } catch {
-      return json({ ok: false, error: "invalid_request" }, 400, cors);
+      return finish({ ok: false, error: "invalid_input", diagnosticCode: "body_read_failed" }, 400, cors, "invalid_input");
     }
     if (raw === null) {
-      return json({ ok: false, error: "request_too_large" }, 413, cors);
+      return finish({ ok: false, error: "invalid_input", diagnosticCode: "body_too_large" }, 413, cors, "invalid_input");
     }
 
     let body;
     try {
       body = JSON.parse(raw);
     } catch {
-      return json({ ok: false, error: "invalid_json" }, 400, cors);
+      return finish({ ok: false, error: "invalid_input", diagnosticCode: "malformed_json" }, 400, cors, "invalid_input");
     }
 
+    stage = "validate_input";
     const messages = normalizeMessages(body);
     if (!messages) {
-      return json({ ok: false, error: "invalid_messages" }, 422, cors);
+      return finish({ ok: false, error: "invalid_input", diagnosticCode: "invalid_messages" }, 422, cors, "invalid_input");
     }
 
+    stage = "model_readiness";
     if (!env.AI || typeof env.AI.run !== "function") {
-      return json({ ok: false, error: "workers_ai_binding_missing" }, 503, cors);
+      return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "ai_binding_missing" }, 503, cors, "provider_unavailable");
     }
 
-    const model = env.AI_MODEL || DEFAULT_MODEL;
+    model = env.AI_MODEL || DEFAULT_MODEL;
+    if (typeof model !== "string" || !/^@cf\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(model)) {
+      return finish({ ok: false, error: "invalid_model", diagnosticCode: "model_configuration" }, 500, cors, "invalid_model");
+    }
+
+    stage = "model_inference";
     try {
       const result = await env.AI.run(model, {
         messages: [
@@ -188,20 +282,20 @@ export default {
       });
       const text = extractText(result);
       if (!text) {
-        return json({ ok: false, error: "provider_response_invalid" }, 502, cors);
+        return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "invalid_provider_response" }, 502, cors, "provider_unavailable");
       }
-      return json({
+      return finish({
         ok: true,
         generated: { text, model },
         usage: result?.usage || null,
       }, 200, cors);
     } catch (error) {
-      const message = typeof error?.message === "string" ? error.message : "";
-      const isLimit = /limit|quota|billing|neuron/i.test(message);
-      return json({
+      const classified = classifyProviderError(error);
+      return finish({
         ok: false,
-        error: isLimit ? "ai_quota_or_billing_limit" : "provider_unavailable",
-      }, isLimit ? 429 : 502, cors);
+        error: classified.errorCode,
+        diagnosticCode: classified.diagnosticCode,
+      }, classified.status, cors, classified.errorCode);
     }
   },
 };
