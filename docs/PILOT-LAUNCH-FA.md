@@ -1,0 +1,104 @@
+# MEHR Construction MVP — Pilot and Release Runbook
+
+## 1. Product and target customer
+
+Initial offer: a Persian-first construction office assistant with two text-first workflows:
+- Daily site report and construction correspondence.
+- Project-document text review.
+
+Reachable beachhead: small and medium contractors, site supervisors, and technical-office staff in Iran. In parallel, validate demand with Persian-speaking contractors and technical offices outside Iran. The product is not country-specific, but payment, privacy, and contracting must be checked separately for each market.
+
+## 2. First customer validation
+
+Do not buy ads or scale infrastructure before direct validation.
+
+Interview five prospective users. Ask:
+1. How do you currently prepare daily reports and project correspondence?
+2. How many reports or document reviews do you prepare in a normal week?
+3. Which part takes the most time or causes rework?
+4. What format must the employer/consultant receive?
+5. What errors or omissions are most costly?
+6. Would you pay for a pilot that saves measurable time? What budget owner approves it?
+
+Collect up to ten anonymized examples only with explicit permission. Remove personal data, project-sensitive details, signatures, phone numbers, coordinates and commercially confidential information.
+
+Pilot protocol:
+- Each participant submits three representative tasks.
+- Compare their normal workflow with MEHR.
+- A responsible engineer reviews every output before it is sent externally.
+- Record completion time, edit time, factual errors, omitted facts, user acceptance and repeat intent.
+- Offer a paid pilot to at least three qualified prospects. Do not count verbal interest as revenue.
+
+## 3. Pricing and unit economics
+
+Use a limited paid pilot or prepaid task credits. Do not offer unlimited generation.
+
+For every workflow, record:
+- provider and model;
+- input/output tokens or provider usage units;
+- API cost per task;
+- retry rate and failed-task cost;
+- human support/review time;
+- payment and settlement fees;
+- gross margin after variable costs.
+
+Minimum price floor:
+price per task >= (AI cost + variable infrastructure + payment/settlement fees + support cost) / (1 - target gross-margin rate).
+
+Set the target margin only after measuring real task costs. Keep a hard usage cap per customer and an explicit retry policy.
+
+Do not enable online payments until a lawful, operational collection and settlement route is verified for the relevant customer market. For the first pilot, use a manually agreed invoice/payment method that is lawful and verifiable.
+
+## 4. Security and public multi-user release gate
+
+The current Cloudflare Worker is protected by one shared owner token. It is suitable only for controlled owner testing; it is not acceptable as authentication for unrelated public customers.
+
+Before public multi-user access:
+- implement verified user identity and tenant isolation;
+- use per-user/per-tenant quotas and abuse protection;
+- implement rate limiting with a durable backend (not in-memory Worker state);
+- store secrets only in Cloudflare secrets, never browser localStorage or source;
+- remove shared owner-token distribution to customers;
+- define retention, deletion, backup, incident and support procedures;
+- ensure prompts and uploaded data are not logged in plaintext by default;
+- publish a privacy notice and terms appropriate to each market;
+- test cross-tenant access denial, expired/invalid tokens, quota exhaustion, request size, prompt abuse and provider outage;
+- verify Cloudflare configuration, allowed origins, secret presence and deployment rollback.
+
+The repository has an OIDC/JWT foundation for its separate Python/MCP architecture, but that is not automatically a secure authentication layer for this Cloudflare Worker. Do not claim it protects the Worker unless an actual verified integration and deployment test exist.
+
+## 5. Technical QA before a paid pilot
+
+- Run GitHub Actions for Python tests, Worker tests, lint, and package build.
+- Verify inline browser script parses.
+- Verify Persian is default and RTL.
+- Verify only the two supported workflows are visible.
+- Verify no file upload is advertised until file bytes are safely uploaded, parsed, size-limited, and tested.
+- Verify the live Worker rejects unauthorized requests and unapproved origins.
+- Run a live provider request with a non-sensitive test prompt and record model, latency, output and usage.
+- Verify provider errors and quota errors are shown without leaking secrets.
+- Manually test on Android Chrome and desktop browsers.
+- Check every sample output against its source notes; record any fabricated fact as a release-blocking defect.
+
+## 6. Expansion gate
+
+Do not start quantity takeoff, English localization, DWG parsing, image/video/audio generation, or live camera features until:
+- at least three paid pilot customers have completed real tasks;
+- at least two customers repeat usage in a second week or month;
+- measured time saved is positive and accepted by users;
+- no unresolved critical factuality or security defect remains;
+- measured gross margin is positive after support and settlement costs.
+
+After the gate:
+1. add English UI and language tests;
+2. add a deterministic quantity-takeoff worksheet workflow with auditable formulas;
+3. only then assess PDF/DOCX/XLSX ingestion;
+4. defer DWG until a separate parser and geometry validation project is scoped.
+
+## Current verified blockers
+
+- The Worker currently uses one owner token and does not provide customer accounts or tenant isolation.
+- File selection in the UI is not file upload or content extraction; it must remain hidden.
+- A live provider test and browser/device test are not yet evidenced.
+- Customer interviews, sample collection, paid pilot conversion, payment route and per-task unit economics require real-world evidence.
+- The PR remains a draft until CI and review are complete. Do not merge or publish the branch solely because it builds.
