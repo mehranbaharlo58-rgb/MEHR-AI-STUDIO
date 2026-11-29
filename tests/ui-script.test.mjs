@@ -16,8 +16,8 @@ test("dashboard contains one parseable inline application script", () => {
 });
 
 test("dashboard keeps API credentials in session-only browser storage", () => {
-  assert.ok(html.includes('sessionStorage.setItem("mehr-api-token"'));
-  assert.ok(!html.includes('localStorage.setItem("mehr-api-token"'));
+  assert.ok(html.includes('sessionStorage.setItem("mehr-customer-token"'));
+  assert.ok(!html.includes('localStorage.setItem("mehr-customer-token"'));
   assert.ok(html.includes('Authorization:"Bearer "+c.token'));
 });
 
@@ -59,7 +59,7 @@ test("dashboard links to Live Room and defaults to the deployed Worker URL", () 
 });
 
 test("Live Room sends text prompts through the authenticated Worker API", () => {
-  assert.ok(liveHtml.includes('sessionStorage.getItem("mehr-api-token")'));
+  assert.ok(liveHtml.includes('sessionStorage.getItem("mehr-customer-token")'));
   assert.ok(liveScript.includes('"/api/generate"'));
   assert.ok(liveScript.includes('"Authorization":"Bearer "+token'));
   assert.ok(liveHtml.includes("دوربین و میکروفون در این صفحه فقط پیش‌نمایش محلی هستند"));
