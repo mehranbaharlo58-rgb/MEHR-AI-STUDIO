@@ -60,7 +60,7 @@ Before public multi-user access:
 - store secrets only in Cloudflare secrets, never browser localStorage or source;
 - remove shared owner-token distribution to customers;
 - define retention, deletion, backup, incident and support procedures;
-- ensure prompts and uploaded data are not logged in plaintext by default;
+- inspect Worker observability settings and verify exactly which request/response fields are captured; the connected account currently reports persistent invocation logs enabled, so do not submit real customer or confidential project data until log contents, access controls and retention are verified or logging is safely minimized;
 - publish a privacy notice and terms appropriate to each market;
 - test cross-tenant access denial, expired/invalid tokens, quota exhaustion, request size, prompt abuse and provider outage;
 - verify Cloudflare configuration, allowed origins, secret presence and deployment rollback.
@@ -99,6 +99,7 @@ After the gate:
 
 - The Worker currently uses one owner token and does not provide customer accounts or tenant isolation.
 - File selection in the UI is not file upload or content extraction; it must remain hidden.
+- Cloudflare observability reports persistent invocation logs enabled; the exact captured fields and retention/access behavior have not yet been verified. Treat real customer and confidential project data as prohibited until this is resolved.
 - A live provider test and browser/device test are not yet evidenced.
 - Customer interviews, sample collection, paid pilot conversion, payment route and per-task unit economics require real-world evidence.
 - The PR remains a draft until CI and review are complete. Do not merge or publish the branch solely because it builds.
