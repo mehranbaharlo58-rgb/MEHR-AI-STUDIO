@@ -17,8 +17,8 @@ test("dashboard contains one parseable inline application script", () => {
 
 test("dashboard keeps API credentials in session-only browser storage", () => {
   assert.ok(html.includes('sessionStorage.setItem("mehr-customer-token"'));
-  assert.ok(!html.includes('localStorage.setItem("mehr-customer-token"'));
-  assert.ok(html.includes('Authorization:"Bearer "+c.token'));
+  assert.ok(!html.includes('localStorage.setItem("mehr-customer-token"'));\n  assert.ok(!html.includes("mehr-api-token"));\n  assert.ok(!html.toLowerCase().includes("owner token"));
+  assert.ok(html.includes('"Authorization":"Bearer "+c.token'));
 });
 
 test("dashboard sends prior successful turns as bounded in-memory conversation history", () => {
