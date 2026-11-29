@@ -17,7 +17,9 @@ test("dashboard contains one parseable inline application script", () => {
 
 test("dashboard keeps API credentials in session-only browser storage", () => {
   assert.ok(html.includes('sessionStorage.setItem("mehr-customer-token"'));
-  assert.ok(!html.includes('localStorage.setItem("mehr-customer-token"'));\n  assert.ok(!html.includes("mehr-api-token"));\n  assert.ok(!html.toLowerCase().includes("owner token"));
+  assert.ok(!html.includes('localStorage.setItem("mehr-customer-token"'));
+  assert.ok(!html.includes("mehr-api-token"));
+  assert.ok(!html.toLowerCase().includes("owner token"));
   assert.ok(html.includes('"Authorization":"Bearer "+c.token'));
 });
 
@@ -75,7 +77,10 @@ test("Live Room script parses and stops local media on page exit", () => {
 
 
 test("dashboard ships with Persian RTL before scripts execute and valid CSS rule separators", () => {
-  assert.ok(html.startsWith('<!doctype html>\n<html lang="fa" dir="rtl">'));
-  assert.ok(html.includes('.tools label[for="upload"],#upload{display:none!important}\n.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
-  assert.ok(!html.includes('\\n.card[data-template='));
+  assert.ok(html.startsWith('<!doctype html>
+<html lang="fa" dir="rtl">'));
+  assert.ok(html.includes('.tools label[for="upload"],#upload{display:none!important}
+.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
+  assert.ok(!html.includes('\
+.card[data-template='));
 });
