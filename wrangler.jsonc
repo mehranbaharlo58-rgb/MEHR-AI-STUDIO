@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mehr-ai-studio",
+  "name": "mehr-ai-studio-staging",
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-11-28",
   "workers_dev": true,
