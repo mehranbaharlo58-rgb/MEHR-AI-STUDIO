@@ -32,7 +32,7 @@ test("dashboard defaults to Persian RTL and exposes only the two construction MV
   assert.ok(html.includes('language("fa");'));
   assert.ok(html.includes('data-template="report"'));
   assert.ok(html.includes('data-template="documents"'));
-  assert.ok(html.includes('.card[data-template="actions"]{display:none!important}'));
+  assert.ok(html.includes('.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
 });
 
 test("dashboard warns that file selection is not a real upload", () => {
