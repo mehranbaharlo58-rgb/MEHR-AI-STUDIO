@@ -1,0 +1,80 @@
+name: isolated staging live validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mehr-ai-studio-staging-live-validation
+  cancel-in-progress: false
+
+jobs:
+  staging-live-validation:
+    if: github.ref == 'refs/heads/feat/customer-auth-usage-controls'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MEHR_API_TOKEN: ${{ secrets.MEHR_API_TOKEN }}
+      LIVE_PROBE_TOKEN: ${{ secrets.LIVE_PROBE_TOKEN }}
+      STAGING_BASE_URL: https://mehr-ai-studio-staging.mehran-baharlo58.workers.dev
+      STAGING_ALLOWED_ORIGIN: https://mehranbaharlo58-rgb.github.io
+    steps:
+      - name: Enforce staging branch and validate secret presence
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "feat/customer-auth-usage-controls" || {
+            echo "::error::This workflow may run only from feat/customer-auth-usage-controls."
+            exit 1
+          }
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID MEHR_API_TOKEN LIVE_PROBE_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required staging environment secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          if ! printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -Eq '^[a-fA-F0-9]{32}$'; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be a 32-character hexadecimal ID."
+            exit 1
+          fi
+          if [ "${#MEHR_API_TOKEN}" -lt 32 ] || [ "${#LIVE_PROBE_TOKEN}" -lt 32 ]; then
+            echo "::error::Staging owner and probe credentials must each be at least 32 characters."
+            exit 1
+          fi
+          echo "Required staging secret names are present; values are not printed."
+
+      - uses: actions/checkout@v4
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Verify Cloudflare token and account access
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/user/tokens/verify")"
+          test "$(printf '%s' "$response" | jq -r '.success // false')" = "true"
+          test "$(printf '%s' "$response" | jq -r '.result.status // empty')" = "active"
+          echo "Cloudflare API token is active."
+
+      - name: Apply migrations to isolated staging D1
+        run: wrangler d1 migrations apply mehr-ai-studio-staging-isolated --remote --config wrangler.jsonc
+
+      - name: Install staging-only Worker secrets
+        shell: bash
+        run: |
+          printf '%s' "$MEHR_API_TOKEN" | wrangler secret put MEHR_API_TOKEN --config wrangler.jsonc
+          printf '%s' "$LIVE_PROBE_TOKEN" | wrangler secret put LIVE_PROBE_TOKEN --config wrangler.jsonc
+
+      - name: Deploy isolated staging Worker
+        run: wrangler deploy --config wrangler.jsonc
+
+      - name: Run live auth, tenant isolation, Durable Object quota and inference checks
+        run: node tests/staging-live-validation.mjs
