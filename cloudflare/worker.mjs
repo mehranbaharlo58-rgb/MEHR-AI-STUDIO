@@ -290,6 +290,16 @@ export default {
       return finish({ ok: false, error: "invalid_input", diagnosticCode: "invalid_messages" }, 422, cors, "invalid_input");
     }
 
+    stage = "model_readiness";
+    if (!env.AI || typeof env.AI.run !== "function") {
+      return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "ai_binding_missing" }, 503, cors, "provider_unavailable");
+    }
+
+    model = env.AI_MODEL || DEFAULT_MODEL;
+    if (typeof model !== "string" || !/^@cf\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(model)) {
+      return finish({ ok: false, error: "invalid_model", diagnosticCode: "model_configuration" }, 500, cors, "invalid_model");
+    }
+
     stage = "tenant_usage_reservation";
     if (principal.role === "customer") {
       if (!env.TENANT_LIMITER) return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "tenant_limiter_binding_missing" }, 503, cors, "provider_unavailable");
@@ -303,16 +313,6 @@ export default {
         logEvent({ context, stage, errorCode: usage.error, status, startedAt, model });
         return response;
       }
-    }
-
-    stage = "model_readiness";
-    if (!env.AI || typeof env.AI.run !== "function") {
-      return finish({ ok: false, error: "provider_unavailable", diagnosticCode: "ai_binding_missing" }, 503, cors, "provider_unavailable");
-    }
-
-    model = env.AI_MODEL || DEFAULT_MODEL;
-    if (typeof model !== "string" || !/^@cf\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(model)) {
-      return finish({ ok: false, error: "invalid_model", diagnosticCode: "model_configuration" }, 500, cors, "invalid_model");
     }
 
     stage = "model_inference";
