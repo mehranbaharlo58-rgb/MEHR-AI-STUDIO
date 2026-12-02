@@ -139,6 +139,22 @@ def test_provider_failure_releases_reservation(tmp_path):
     assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 0}
 
 
+def test_missing_adapter_fails_before_provider_call_and_releases_reservation(tmp_path):
+    manager, _ = setup_manager(tmp_path)
+    manager.grant_credits("tenant-a", 2, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="missing-adapter",
+    )
+    manager.adapters.pop("test-image-model")
+
+    result = manager.execute_job("tenant-a", job["job_id"])
+
+    assert result["status"] == "failed"
+    assert result["error_code"] == "provider_not_configured"
+    assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 0}
+
+
 def test_unknown_provider_outcome_retains_reservation(tmp_path):
     manager, _ = setup_manager(tmp_path, FakeAdapter(timeout=True))
     manager.grant_credits("tenant-a", 2, "grant-1")
