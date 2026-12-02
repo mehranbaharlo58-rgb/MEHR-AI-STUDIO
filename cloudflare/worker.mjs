@@ -1,5 +1,5 @@
-import liveApi, { LiveSessionRegistry } from "./live-api.mjs";
-export { LiveSessionRegistry };
+import liveApi, { LiveSessionRegistry, LiveSessionControl } from "./live-api.mjs";
+export { LiveSessionRegistry, LiveSessionControl };
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
