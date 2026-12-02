@@ -29,7 +29,17 @@ class FakeServer:
         return fake_mcp_asgi
 
 
-def configure_app(monkeypatch, verifier=None):
+class FakeRateLimiter:
+    def __init__(self, denied_actions=()):
+        self.denied_actions = set(denied_actions)
+        self.calls = []
+
+    def consume(self, tenant_id, action, limits):
+        self.calls.append((tenant_id, action, limits))
+        return action not in self.denied_actions, 17 if action in self.denied_actions else 0
+
+
+def configure_app(monkeypatch, verifier=None, rate_limiter=None):
     verifier = verifier or FakeVerifier()
     monkeypatch.setattr(
         http_server,
@@ -41,7 +51,7 @@ def configure_app(monkeypatch, verifier=None):
         "build_authenticated_server",
         lambda **kwargs: FakeServer(),
     )
-    return http_server.create_app()
+    return http_server.create_app(rate_limiter=rate_limiter or FakeRateLimiter())
 
 
 def request(app, method, path, **kwargs):
@@ -234,3 +244,40 @@ def test_mcp_endpoint_remains_mounted_alongside_image_rest_routes(monkeypatch):
     app = configure_app(monkeypatch)
     response = request(app, "GET", "/mcp")
     assert response.status_code == 204
+
+
+def test_image_generation_rate_limit_returns_429_before_creating_job(monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        http_server, "build_image_manager",
+        lambda tenant_id: called.append(tenant_id),
+    )
+    limiter = FakeRateLimiter(denied_actions={"image.generate"})
+    app = configure_app(monkeypatch, rate_limiter=limiter)
+    response = request(
+        app, "POST", "/api/image/jobs",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "catalog_model_id": "image-model",
+            "prompt": "must not run",
+            "idempotency_key": "limited",
+        },
+    )
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "17"
+    assert response.json()["error"] == "rate_limited"
+    assert called == []
+    assert limiter.calls == [
+        ("tenant-a", "image.generate", ((60, 3), (86400, 20)))
+    ]
+
+
+def test_image_read_rate_limit_is_tenant_scoped(monkeypatch):
+    limiter = FakeRateLimiter(denied_actions={"image.read"})
+    app = configure_app(monkeypatch, rate_limiter=limiter)
+    response = request(
+        app, "GET", "/api/image/credits",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+    assert response.status_code == 429
+    assert limiter.calls[0][0:2] == ("tenant-a", "image.read")
