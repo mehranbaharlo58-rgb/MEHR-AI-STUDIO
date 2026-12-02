@@ -18,11 +18,11 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
 from .auth_context import tenant_id_from_access_token
-from .config import settings
 from .authenticated_server import (
     build_authenticated_server,
     build_oidc_auth_components_from_env,
 )
+from .config import settings
 from .image_pipeline import ImagePipelineError
 from .image_rate_limit import SQLiteTenantRateLimiter
 from .image_runtime import build_image_manager
