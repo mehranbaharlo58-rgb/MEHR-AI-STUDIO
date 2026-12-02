@@ -10,7 +10,8 @@ from mehr_ai_studio import http_server
 
 
 async def fake_mcp_asgi(scope, receive, send):
-    return None
+    await send({"type": "http.response.start", "status": 204, "headers": []})
+    await send({"type": "http.response.body", "body": b""})
 
 
 class FakeVerifier:
@@ -198,3 +199,9 @@ def test_create_app_normalizes_trailing_slash_and_deduplicates_origins(monkeypat
     app = configure_app(monkeypatch)
     assert isinstance(app, CORSMiddleware)
     assert app.allow_origins == ["https://studio.example.test"]
+
+
+def test_mcp_endpoint_remains_mounted_alongside_image_rest_routes(monkeypatch):
+    app = configure_app(monkeypatch)
+    response = request(app, "GET", "/mcp")
+    assert response.status_code == 204
