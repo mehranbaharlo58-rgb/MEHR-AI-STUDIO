@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -93,6 +95,154 @@ def _tools_from_result(result: Any) -> list[Any]:
     return tools
 
 
+_SCHEMA_ANNOTATIONS = frozenset({
+    "$schema", "$id", "title", "description", "default", "examples",
+    "deprecated", "readOnly", "writeOnly",
+})
+_SCHEMA_KEYWORDS = _SCHEMA_ANNOTATIONS | frozenset({
+    "type", "properties", "required", "additionalProperties", "enum", "const",
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+    "minLength", "maxLength", "pattern", "minItems", "maxItems", "uniqueItems",
+    "items", "minProperties", "maxProperties",
+})
+_JSON_TYPES = frozenset({"object", "array", "string", "integer", "number", "boolean", "null"})
+
+
+def _validate_schema_node(schema: Any, path: str) -> None:
+    if not isinstance(schema, Mapping):
+        raise ToolContractError(f"invalid_input_schema:{path}")
+    unsupported = set(schema) - _SCHEMA_KEYWORDS
+    if unsupported:
+        raise ToolContractError(f"unsupported_schema_keyword:{path}:{sorted(unsupported)[0]}")
+    value_type = schema.get("type")
+    if value_type not in _JSON_TYPES:
+        raise ToolContractError(f"unsupported_schema_type:{path}")
+    if "enum" in schema and (
+        not isinstance(schema["enum"], list) or not schema["enum"]
+    ):
+        raise ToolContractError(f"invalid_schema_enum:{path}")
+    if value_type == "object":
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        if not isinstance(properties, Mapping) or not isinstance(required, list):
+            raise ToolContractError(f"invalid_object_schema:{path}")
+        if any(not isinstance(key, str) for key in properties):
+            raise ToolContractError(f"invalid_property_name:{path}")
+        if any(not isinstance(key, str) or key not in properties for key in required):
+            raise ToolContractError(f"invalid_required_fields:{path}")
+        additional = schema.get("additionalProperties", True)
+        if not isinstance(additional, bool) and not isinstance(additional, Mapping):
+            raise ToolContractError(f"invalid_additional_properties:{path}")
+        for key, child in properties.items():
+            _validate_schema_node(child, f"{path}.{key}")
+        if isinstance(additional, Mapping):
+            _validate_schema_node(additional, f"{path}.*")
+    if value_type == "array":
+        if "items" not in schema:
+            raise ToolContractError(f"array_items_schema_required:{path}")
+        _validate_schema_node(schema["items"], f"{path}[]")
+    for key in ("minLength", "maxLength", "minItems", "maxItems",
+                "minProperties", "maxProperties"):
+        if key in schema and (
+            isinstance(schema[key], bool) or not isinstance(schema[key], int) or schema[key] < 0
+        ):
+            raise ToolContractError(f"invalid_schema_bound:{path}:{key}")
+    for key in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"):
+        if key in schema and (
+            isinstance(schema[key], bool)
+            or not isinstance(schema[key], (int, float))
+            or not math.isfinite(schema[key])
+        ):
+            raise ToolContractError(f"invalid_schema_bound:{path}:{key}")
+    if schema.get("multipleOf", 1) <= 0:
+        raise ToolContractError(f"invalid_schema_bound:{path}:multipleOf")
+    if "pattern" in schema:
+        if not isinstance(schema["pattern"], str):
+            raise ToolContractError(f"invalid_schema_pattern:{path}")
+        try:
+            re.compile(schema["pattern"])
+        except re.error as exc:
+            raise ToolContractError(f"invalid_schema_pattern:{path}") from exc
+
+
+def _matches_json_type(value: Any, value_type: str) -> bool:
+    if value_type == "object":
+        return isinstance(value, Mapping)
+    if value_type == "array":
+        return isinstance(value, list)
+    if value_type == "string":
+        return isinstance(value, str)
+    if value_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if value_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if value_type == "boolean":
+        return isinstance(value, bool)
+    if value_type == "null":
+        return value is None
+    return False
+
+
+def _validate_json_value(value: Any, schema: Mapping[str, Any], path: str = "$") -> None:
+    value_type = schema["type"]
+    if not _matches_json_type(value, value_type):
+        raise ToolContractError(f"argument_type_invalid:{path}:{value_type}")
+    if "enum" in schema and not any(
+        type(value) is type(candidate) and value == candidate for candidate in schema["enum"]
+    ):
+        raise ToolContractError(f"argument_enum_invalid:{path}")
+    if "const" in schema and not (
+        type(value) is type(schema["const"]) and value == schema["const"]
+    ):
+        raise ToolContractError(f"argument_const_invalid:{path}")
+    if value_type == "object":
+        properties = schema.get("properties", {})
+        missing = [key for key in schema.get("required", []) if key not in value]
+        if missing:
+            raise ToolContractError(f"missing_required_arguments:{path}")
+        if "minProperties" in schema and len(value) < schema["minProperties"]:
+            raise ToolContractError(f"too_few_properties:{path}")
+        if "maxProperties" in schema and len(value) > schema["maxProperties"]:
+            raise ToolContractError(f"too_many_properties:{path}")
+        additional = schema.get("additionalProperties", True)
+        for key, item in value.items():
+            if key in properties:
+                _validate_json_value(item, properties[key], f"{path}.{key}")
+            elif additional is False:
+                raise ToolContractError(f"unknown_arguments:{path}.{key}")
+            elif isinstance(additional, Mapping):
+                _validate_json_value(item, additional, f"{path}.{key}")
+    elif value_type == "array":
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            raise ToolContractError(f"too_few_items:{path}")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            raise ToolContractError(f"too_many_items:{path}")
+        if schema.get("uniqueItems") is True:
+            encoded = [json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) for item in value]
+            if len(encoded) != len(set(encoded)):
+                raise ToolContractError(f"duplicate_array_items:{path}")
+        for index, item in enumerate(value):
+            _validate_json_value(item, schema["items"], f"{path}[{index}]")
+    elif value_type == "string":
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            raise ToolContractError(f"string_too_short:{path}")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            raise ToolContractError(f"string_too_long:{path}")
+        if "pattern" in schema and re.search(schema["pattern"], value) is None:
+            raise ToolContractError(f"string_pattern_invalid:{path}")
+    elif value_type in {"integer", "number"}:
+        for key, predicate in (
+            ("minimum", lambda v, b: v >= b),
+            ("maximum", lambda v, b: v <= b),
+            ("exclusiveMinimum", lambda v, b: v > b),
+            ("exclusiveMaximum", lambda v, b: v < b),
+        ):
+            if key in schema and not predicate(value, schema[key]):
+                raise ToolContractError(f"numeric_bound_exceeded:{path}:{key}")
+        if "multipleOf" in schema and not math.isclose(value / schema["multipleOf"], round(value / schema["multipleOf"]), rel_tol=1e-9, abs_tol=1e-9):
+            raise ToolContractError(f"numeric_multiple_invalid:{path}")
+
+
 def _validate_tool_schema(tool: Any) -> None:
     name = tool.get("name") if isinstance(tool, dict) else getattr(tool, "name", None)
     schema = tool.get("inputSchema") if isinstance(tool, dict) else getattr(tool, "inputSchema", None)
@@ -100,24 +250,15 @@ def _validate_tool_schema(tool: Any) -> None:
         raise ToolContractError("mcp_tool_definition_invalid")
     if schema.get("type") != "object":
         raise ToolContractError(f"unsupported_input_schema:{name}")
-    required = schema.get("required", [])
-    properties = schema.get("properties", {})
-    if not isinstance(required, list) or not isinstance(properties, Mapping):
-        raise ToolContractError(f"invalid_input_schema:{name}")
-    if any(not isinstance(item, str) or item not in properties for item in required):
-        raise ToolContractError(f"invalid_required_fields:{name}")
+    _validate_schema_node(schema, name)
 
 
 def _validate_arguments(tool: Any, arguments: Mapping[str, Any]) -> dict[str, Any]:
     _validate_tool_schema(tool)
+    if not isinstance(arguments, Mapping):
+        raise ToolContractError("arguments_must_be_object")
     schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
-    properties = schema["properties"]
-    required = schema.get("required", [])
-    missing = [key for key in required if key not in arguments]
-    if missing:
-        raise ToolContractError("missing_required_arguments")
-    if schema.get("additionalProperties") is False and set(arguments) - set(properties):
-        raise ToolContractError("unknown_arguments")
+    _validate_json_value(arguments, schema)
     return dict(arguments)
 
 
