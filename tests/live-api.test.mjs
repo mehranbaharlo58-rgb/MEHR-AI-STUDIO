@@ -1526,9 +1526,10 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
   const provider = new RelayTestSocket();
   let providerUrl = "";
   let providerHeaders;
+  let browserServer;
   globalThis.Response = RelayTestResponse;
   globalThis.WebSocketPair = class {
-    constructor() { this[0] = new RelayTestSocket(); this[1] = new RelayTestSocket(); }
+    constructor() { this[0] = new RelayTestSocket(); this[1] = new RelayTestSocket(); browserServer = this[1]; }
   };
   globalThis.fetch = async (url, init) => {
     providerUrl = String(url);
@@ -1572,7 +1573,13 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
     assert.equal(provider.sent.length, 1);
     const config = JSON.parse(provider.sent[0]);
     assert.equal(config.type, "session.update");
-    assert.equal(config.session.max_response_output_tokens, 512);
+    assert.equal("max_response_output_tokens" in config.session, false);
+    assert.deepEqual(config.session.audio.input.format, { type: "audio/pcm", rate: 24000 });
+    assert.equal(config.session.audio.input.turn_detection.create_response, false);
+    browserServer.emit("message", JSON.stringify({ type: "response.create", response: { max_output_tokens: 200, instructions: "client override" } }));
+    await relay.processing;
+    const forwardedResponse = JSON.parse(provider.sent[1]);
+    assert.deepEqual(forwardedResponse.response, { max_output_tokens: 512, output_modalities: ["audio"] });
     assert.equal(state.values.get("relaySession").ticketConsumed, true);
 
     const replay = await relay.fetch(request);
