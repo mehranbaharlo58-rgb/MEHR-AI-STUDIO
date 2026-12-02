@@ -397,6 +397,7 @@ test("Realtime assistant output updates the guidance card while user speech stay
     Date,
     JSON,
     Set,
+    channel,
     $: selector => nodes.get(selector),
   };
   vm.runInNewContext(source + "\nbindRealtimeEvents(channel);", context);
