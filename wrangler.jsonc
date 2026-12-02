@@ -8,10 +8,10 @@
     "enabled": true,
     "head_sampling_rate": 1,
     "logs": {
-      "enabled": true,
+      "enabled": false,
       "invocation_logs": false,
-      "persist": true,
-      "head_sampling_rate": 1
+      "persist": false,
+      "head_sampling_rate": 0
     },
     "traces": {
       "enabled": false,
