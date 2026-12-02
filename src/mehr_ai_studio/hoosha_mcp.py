@@ -407,9 +407,16 @@ class ApprovalAuthority:
 class HooshaMCPConnector:
     """Allowlisted MCP adapter with approval-gated, non-retryable paid jobs."""
 
-    def __init__(self, session: MCPToolSession, job_store: DurableJobStore) -> None:
+    def __init__(
+        self,
+        session: MCPToolSession,
+        job_store: DurableJobStore,
+        *,
+        approval_authority: ApprovalAuthority | None = None,
+    ) -> None:
         self._session = session
         self._job_store = job_store
+        self._approval_authority = approval_authority
         self._tools: dict[str, Any] = {}
 
     async def discover_tools(self) -> dict[str, dict[str, Any]]:
@@ -451,7 +458,7 @@ class HooshaMCPConnector:
         arguments: Mapping[str, Any],
         idempotency_key: str,
         expected_credits: int,
-        approval: PaidOperationApproval | None,
+        approval: ApprovalReceipt | None,
     ) -> MediaJob:
         if tool_name not in PAID_TOOLS:
             raise HooshaMCPError("operation_not_a_paid_generation")
@@ -464,21 +471,16 @@ class HooshaMCPConnector:
             raise ToolContractError("discover_tools_before_calling")
         payload = _validate_arguments(tool, arguments)
         digest = _canonical_hash(payload)
-        now = datetime.now(UTC)
-        if (
-            approval is None
-            or approval.tenant_id != tenant_id
-            or approval.user_id != user_id
-            or approval.tool_name != tool_name
-            or approval.request_sha256 != digest
-            or approval.approved_credits != expected_credits
-            or approval.approved_at.tzinfo is None
-            or approval.expires_at.tzinfo is None
-            or approval.approved_at > now
-            or approval.expires_at <= now
-            or approval.expires_at - approval.approved_at > timedelta(minutes=15)
-        ):
-            raise ApprovalRequiredError("current_matching_cost_approval_required")
+        if self._approval_authority is None:
+            raise ApprovalRequiredError("server_approval_authority_not_configured")
+        claims = self._approval_authority.verify(
+            approval,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            tool_name=tool_name,
+            request_sha256=digest,
+            expected_credits=expected_credits,
+        )
 
         job = MediaJob(
             tenant_id=tenant_id,
@@ -486,7 +488,9 @@ class HooshaMCPConnector:
             idempotency_key=idempotency_key,
             tool_name=tool_name,
             request_sha256=digest,
-            expected_credits=expected_credits,
+            expected_credits=claims["quoted_credits"],
+            approval_id=claims["approval_id"],
+            quote_id=claims["quote_id"],
         )
         if not await self._job_store.reserve(job):
             existing = await self._job_store.get(tenant_id, idempotency_key)
@@ -496,22 +500,24 @@ class HooshaMCPConnector:
                 f"job_already_exists:{existing.status}"
             )
 
+        submitting = replace(job, status="submitting")
+        await self._job_store.update(submitting)
         try:
             result = await self._session.call_tool(tool_name, payload)
         except Exception:
             # The provider may have accepted the request before the connection failed.
             # Persist ambiguity and require list_generations reconciliation.
-            await self._job_store.update(replace(job, status="unknown", failure_code="provider_response_unknown"))
+            await self._job_store.update(replace(submitting, status="unknown", failure_code="provider_response_unknown"))
             raise
 
         generation_id = _extract_generation_id(result)
         if not generation_id:
-            await self._job_store.update(replace(job, status="unknown", failure_code="provider_id_missing"))
+            await self._job_store.update(replace(submitting, status="unknown", failure_code="provider_id_missing"))
             raise DuplicateOrAmbiguousJobError("provider_result_without_generation_id_reconcile_history")
 
         charged = _extract_credits_charged(result)
         submitted = replace(
-            job,
+            submitting,
             status="submitted",
             provider_generation_id=generation_id,
             credits_charged=charged,
