@@ -1010,7 +1010,7 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
       LIVE_CONTROL: {
         idFromName: () => "tenant-control",
         get: () => ({ fetch: async (request) => {
-          const path = new URL(request.url).pathname;
+          const path = new URL(typeof request === "string" ? request : request.url).pathname;
           if (path === "/reserve" || path === "/attach") return new Response(null, { status: 201 });
           if (path === "/release") return new Response(null, { status: 200 });
           return new Response(null, { status: 404 });
