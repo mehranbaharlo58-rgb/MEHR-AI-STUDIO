@@ -4,6 +4,7 @@ on:
     paths:
       - "cloudflare/**"
       - "tests/cloudflare-worker.test.mjs"
+      - "tests/live-api.test.mjs"
       - "tests/ui-script.test.mjs"
       - "ui/**"
       - "wrangler.jsonc"
@@ -27,4 +28,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/cloudflare-worker.test.mjs tests/ui-script.test.mjs
+      - run: node --test tests/cloudflare-worker.test.mjs tests/live-api.test.mjs tests/live-relay-policy.test.mjs tests/ui-script.test.mjs
+      - name: Validate Wrangler bundle and Durable Object bindings without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc

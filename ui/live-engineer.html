@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fb"><title>MEHR AI STUDIO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{font-family:"DM Sans","Vazirmatn",sans-serif;color:#182238;background:#f5f7fb;--bg:#f5f7fb;--surface:#fff;--surface2:#f8f9fc;--text:#182238;--muted:#7c879b;--line:#e9edf4;--accent:#526de5;--soft:#eef1ff;--shadow:0 12px 36px #192a4b0e}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:14px}button,textarea{font:inherit}.shell{min-height:100vh;display:flex}.sidebar{width:248px;background:var(--surface);border-inline-end:1px solid var(--line);padding:25px 16px 16px;display:flex;flex-direction:column;flex-shrink:0}.brand{display:flex;align-items:center;gap:11px;color:var(--text);text-decoration:none;padding:0 9px 27px}.mark{width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#263c68,#536fe4);display:grid;place-items:center;color:white;font-size:21px;font-weight:700;box-shadow:0 6px 15px #405cc533}.brandcopy{display:flex;flex-direction:column;line-height:1.15;letter-spacing:1.7px}.brandcopy b{font-size:15px}.brandcopy small{font-size:9px;color:var(--muted);letter-spacing:2.5px;margin-top:4px}.workspace{height:43px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);display:flex;align-items:center;gap:9px;padding:0 11px;color:var(--text);font-size:12px}.dot{width:8px;height:8px;background:#6a7fe8;border-radius:50%}.chev{margin-inline-start:auto;color:var(--muted)}.navlabel{font-size:9px;letter-spacing:1.5px;font-weight:700;color:#a0a9b8;padding:27px 11px 10px}.nav{display:grid;gap:4px}.nav button{height:42px;border:0;border-radius:9px;background:transparent;color:#69758b;display:flex;align-items:center;gap:12px;padding:0 11px;font-size:12px;text-align:start;cursor:pointer}.nav button:hover,.nav button.active{background:var(--soft);color:#435ed0}.nav button.active{font-weight:700}.ico{font-size:18px;width:19px;text-align:center}.count{margin-inline-start:auto;background:#e9edff;color:#5268d4;padding:3px 7px;border-radius:6px;font-size:10px}.bottom{margin-top:auto}.help{background:#f4f6ff;border:1px solid #e9edff;border-radius:12px;padding:14px;margin:18px 2px 17px}.help b{font-size:12px}.help p{font-size:10px;line-height:1.6;color:#77839a;margin:5px 0 11px}.help button{border:0;background:none;padding:0;color:#5269d8;font-size:10px;cursor:pointer}.profile{border-top:1px solid var(--line);padding:16px 3px 0;display:flex;align-items:center;gap:9px}.avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#e9edff;color:#5269d8;font-weight:700}.profilecopy{display:flex;flex-direction:column;gap:3px}.profilecopy b{font-size:11px}.profilecopy small{font-size:9px;color:var(--muted)}.main{flex:1;min-width:0}.top{height:70px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,4vw,56px)}.crumb{display:flex;align-items:center;gap:11px;color:#a0a9b8;font-size:11px}.crumb b{color:var(--text)}.actions{display:flex;align-items:center;gap:13px}.status{display:flex;align-items:center;gap:7px;font-size:10px;color:#77849a}.status i,.model i{width:6px;height:6px;background:#31b886;border-radius:50%;box-shadow:0 0 0 3px #31b8861c}.smallbtn{width:32px;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);cursor:pointer}.lang{font-size:12px;font-weight:700}.menu{display:none;border:0;background:none;color:var(--text);font-size:19px}.content{max-width:1110px;margin:auto;padding:43px clamp(20px,4vw,56px) 25px}.welcome{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px}.eyebrow{font-size:9px;letter-spacing:1.7px;color:#8994a8;font-weight:700;margin-bottom:10px}.welcome h1{font-size:clamp(26px,3vw,34px);letter-spacing:-1.2px;margin:0;font-weight:600}.welcome h1 em{font-style:normal;color:#6479dc}.sub{color:var(--muted);font-size:12px;margin:9px 0 0}.primary{background:#526de1;color:white;border:0;border-radius:9px;height:39px;padding:0 15px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;box-shadow:0 5px 12px #526de12a;cursor:pointer}.primary:hover,.send:hover{background:#405bcf}.composer{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:21px 22px 15px;box-shadow:var(--shadow)}.comptop{display:flex;align-items:center;gap:12px;margin-bottom:17px}.orb{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;color:#526de1;background:linear-gradient(145deg,#f0f2ff,#e6eaff);font-size:19px}.comptop b{font-size:12px}.comptop p{font-size:10px;color:var(--muted);margin:4px 0 0}.model{margin-inline-start:auto;display:flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--line);border-radius:20px;padding:7px 10px;font-size:9px;color:#77839a}.composer textarea{width:100%;resize:vertical;min-height:67px;border:0;outline:0;background:transparent;color:var(--text);font-size:13px;line-height:1.7}.composer textarea::placeholder{color:#a5afbf}.compbottom{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.tools{display:flex;gap:14px}.toolbtn{border:0;background:none;color:#8792a5;font-size:10px;cursor:pointer;padding:5px 0}.send{height:34px;border:0;border-radius:8px;background:#526de1;color:white;padding:0 12px;display:flex;align-items:center;gap:15px;font-size:10px;font-weight:600;cursor:pointer}.files{display:flex;gap:6px;flex-wrap:wrap}.filechip{background:var(--soft);color:#5268d4;padding:5px 8px;border-radius:6px;font-size:10px;margin-top:9px}.section{display:flex;align-items:center;justify-content:space-between;margin:34px 0 15px}.section h2{font-size:15px;margin:0;font-weight:650}.section p{font-size:10px;color:var(--muted);margin:5px 0 0}.linkbtn{border:0;background:none;color:#526de1;font-size:10px;font-weight:600;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{position:relative;text-align:start;min-height:139px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:15px;display:flex;flex-direction:column;align-items:flex-start;box-shadow:0 3px 12px #17264205;cursor:pointer;transition:.18s}.card:hover{transform:translateY(-2px);border-color:#cbd3fb;box-shadow:var(--shadow)}.symbol{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;font-size:15px;margin-bottom:13px}.violet{background:#f0edff;color:#8165d8}.blue{background:#e9f3ff;color:#4385d0}.amber{background:#fff4df;color:#c78a2d}.green{background:#e8f8f1;color:#39a77e}.cardtitle{font-size:11px;font-weight:700;color:var(--text)}.desc{font-size:9px;color:var(--muted);margin-top:5px;line-height:1.5}.arrow{position:absolute;top:16px;inset-inline-end:15px;color:#aab3c1}.recent{margin-top:33px}.list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}.row{display:flex;align-items:center;gap:11px;padding:12px 15px;min-height:61px}.row+.row{border-top:1px solid var(--line)}.projecticon{width:30px;height:30px;border-radius:8px;background:#f0edff;color:#8165d8;display:grid;place-items:center}.projectinfo{display:flex;flex-direction:column;gap:4px;min-width:0}.projectinfo b{font-size:10px}.projectinfo small{font-size:9px;color:var(--muted)}.state{margin-inline-start:auto;font-size:9px;padding:5px 8px;border-radius:6px;background:#fff5e5;color:#b78131}.ready{background:#e8f8f1;color:#319b75}.footer{display:flex;justify-content:space-between;color:#a0a9b8;font-size:9px;padding-top:23px}.placeholder{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.placeholder h1{font-size:28px;margin:0}.placeholder p{color:var(--muted);font-size:12px;margin:10px 0 22px}.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#172642;color:#fff;padding:11px 16px;border-radius:9px;font-size:11px;box-shadow:0 8px 25px #0002;transition:.25s;z-index:30}.toast.show{opacity:1;transform:translate(-50%,0)}[hidden]{display:none!important}
+body.dark{--bg:#101827;--surface:#172338;--surface2:#1c2a40;--text:#edf2fb;--muted:#9aa8bd;--line:#293850;--soft:#25345a;--shadow:0 12px 36px #0003}body.dark .help{background:#202e49;border-color:#30415f}body.dark .help p{color:#a6b4c8}body.dark .nav button{color:#a5b2c6}body.dark .nav button.active{color:#b8c6ff}html[dir=rtl] body{font-family:"Vazirmatn","DM Sans",sans-serif}html[dir=rtl] .brandcopy{letter-spacing:0}html[dir=rtl] .eyebrow,html[dir=rtl] .navlabel{letter-spacing:0}html[dir=rtl] .welcome h1{letter-spacing:0}
+@media(max-width:1000px){.sidebar{width:218px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content{padding-top:32px}}
+@media(max-width:700px){.sidebar{position:fixed;z-index:20;inset-block:0;inset-inline-start:0;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 0 100vmax #10182755}.sidebar.open{transform:translateX(0)}html[dir=rtl] .sidebar{transform:translateX(105%)}html[dir=rtl] .sidebar.open{transform:translateX(0)}.top{height:59px;padding:0 16px;gap:10px}.menu{display:block}.crumb{margin-inline-end:auto;font-size:10px}.status{display:none}.actions{gap:7px}.content{padding:29px 16px 22px}.welcome{align-items:flex-start;gap:12px}.welcome h1{font-size:25px}.sub{font-size:11px;max-width:230px;line-height:1.6}.welcome .primary{padding:0 10px;white-space:nowrap;font-size:10px}.composer{padding:16px}.comptop p{max-width:230px;line-height:1.5}.model{display:none}.grid{gap:9px}.card{min-height:133px;padding:12px}.desc{font-size:9px}.footer{gap:10px;line-height:1.6}.footer span:last-child{text-align:end}.section{margin-top:27px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.card{min-height:105px}.symbol{margin-bottom:8px}.welcome h1{font-size:22px}.lang,.smallbtn{width:29px;height:29px}}
+
+/* Warm, calm product layer */
+:root{
+ --bg:#f6f3ed;--surface:#fffefa;--surface2:#f2eee6;--text:#253247;--muted:#788174;
+ --line:#e8e2d7;--accent:#477b72;--soft:#e8f0eb;
+ --shadow:0 14px 38px rgba(63,72,59,.08);
+}
+body{background:radial-gradient(ellipse at 85% 0%,rgba(219,231,220,.48),transparent 38%),var(--bg)}
+.sidebar,.top{background:rgba(255,254,250,.94)}
+.mark{background:linear-gradient(145deg,#294c49,#6c9b88);box-shadow:0 7px 17px #294c4928}
+.dot{background:#6d9a82}
+.nav button:hover,.nav button.active{background:#e8f0eb;color:#376b61}
+.count{background:#e8f0eb;color:#477b72}
+.help{background:#f1f4ed;border-color:#e2e9de}
+.help button,.linkbtn{color:#477b72}
+.avatar{background:#e8f0eb;color:#477b72}
+.status i,.model i{background:#6e9b7e;box-shadow:0 0 0 3px #6e9b7e20}
+.primary,.send{background:#477b72;box-shadow:0 5px 14px #477b7226}
+.primary:hover,.send:hover{background:#37685f}
+.orb{color:#477b72;background:linear-gradient(145deg,#f0f4ed,#e5eee7)}
+.model{background:#f4f2eb}
+.composer{border-color:#e7e1d6;border-radius:18px;box-shadow:0 16px 42px rgba(63,72,59,.075)}
+.card{border-radius:15px;box-shadow:0 4px 15px rgba(63,72,59,.035)}
+.card:hover{border-color:#c4d8cd;box-shadow:0 14px 28px rgba(63,72,59,.09)}
+.violet{background:#f0edf5;color:#88749c}.blue{background:#eaf1f2;color:#5b8790}
+.amber{background:#f7efe2;color:#b18448}.green{background:#e8f1e9;color:#54856a}
+.list{border-radius:15px}
+.state{background:#f6efe2;color:#a77b3d}.ready{background:#e8f1e9;color:#4e8064}
+.toast{background:#294c49}
+button:focus-visible,textarea:focus-visible,label:focus-visible{outline:3px solid #9bbcaf;outline-offset:3px}
+.composer textarea{padding:7px 2px}
+.composer textarea::placeholder{color:#9b9b8f}
+html[dir=rtl] .sidebar{border-inline-end:1px solid var(--line)}
+body.dark{--bg:#151e25;--surface:#1d2a30;--surface2:#24343a;--text:#edf1e9;--muted:#aab8ae;--line:#35464a;--soft:#2a403e;--accent:#83b5a2;--shadow:0 14px 38px #0003}
+body.dark .help{background:#263b3a;border-color:#354d47}
+body.dark .nav button:hover,body.dark .nav button.active{background:#2a403e;color:#c3e0d1}
+body.dark .count{background:#2a403e;color:#c3e0d1}
+body.dark .model{background:#24343a}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Dashboard redesign v2 — warm editorial workspace */
+:root{
+ --bg:#f4f1e9;--surface:#fffdf8;--surface2:#f1eee5;--text:#26352f;--muted:#78847b;
+ --line:#e6e2d8;--accent:#386d60;--soft:#e6eee8;
+ --shadow:0 18px 48px rgba(43,62,52,.075);
+}
+html{scroll-behavior:smooth}
+body{background:linear-gradient(135deg,#f6f3ec 0%,#f0f2eb 54%,#f5f0e7 100%);font-size:14px}
+.shell{max-width:1800px;margin:0 auto}
+.sidebar{width:260px;padding:28px 18px 18px;background:rgba(255,253,248,.88);backdrop-filter:blur(18px);border-color:#e5e0d5}
+.brand{padding:0 10px 30px;gap:12px}
+.mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#244b42,#6b9a83);box-shadow:0 9px 20px #315e4d2b}
+.brandcopy b{font-size:16px;letter-spacing:1.5px}
+.brandcopy small{font-size:9px;letter-spacing:3px}
+.workspace{height:46px;border-radius:12px;background:#f7f5ef;border-color:#e9e4d9}
+.navlabel{padding:29px 12px 11px;color:#a0a69b;font-size:9px;letter-spacing:1.8px}
+.nav{gap:5px}
+.nav button{height:43px;border-radius:11px;padding:0 12px;font-size:12px;color:#68766d;transition:background .18s,color .18s,transform .18s}
+.nav button:hover{background:#f0f2eb;transform:translateX(2px)}
+.nav button.active{background:#e7efe8;color:#315f52;box-shadow:inset 3px 0 #568574}
+html[dir=rtl] .nav button.active{box-shadow:inset -3px 0 #568574}
+.help{border-radius:15px;padding:16px;background:linear-gradient(145deg,#eff3eb,#f7f5ed);border-color:#e4e9de}
+.help b{font-size:12px;color:#395a4d}
+.help p{font-size:10px;line-height:1.8}
+.profile{padding-top:18px}
+.avatar{background:#e7eee6;color:#386d60}
+.top{height:74px;padding:0 clamp(24px,4.2vw,64px);background:rgba(255,253,248,.74);backdrop-filter:blur(16px);border-color:#e7e2d8}
+.crumb{font-size:11px;letter-spacing:.1px}
+.smallbtn{width:35px;height:35px;border-radius:11px;background:#fffdf8;border-color:#e8e3d9}
+.smallbtn:hover{background:#edf2eb;border-color:#cddbd0}
+.content{max-width:1240px;padding:48px clamp(24px,4.2vw,64px) 32px}
+.welcome{margin-bottom:30px;align-items:center}
+.eyebrow{color:#71877a;font-size:9px;letter-spacing:2px;margin-bottom:12px}
+.welcome h1{font-size:clamp(29px,3.4vw,41px);line-height:1.25;letter-spacing:-1.5px;font-weight:600;color:#263a32}
+.welcome h1 em{color:#4e806c}
+.sub{font-size:12px;line-height:1.8;color:#7b877d;margin-top:10px}
+.primary{height:43px;border-radius:12px;padding:0 17px;background:#3d7565;box-shadow:0 8px 18px #3d756522;font-size:11px}
+.primary:hover{background:#2e6254;transform:translateY(-1px)}
+.composer{position:relative;overflow:hidden;border:1px solid #e5e4d9;border-radius:20px;padding:24px 25px 17px;background:linear-gradient(120deg,#fffefa 0%,#fffefa 66%,#f0f4ed 100%);box-shadow:0 18px 45px rgba(46,65,53,.075)}
+.composer:before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:4px;background:linear-gradient(#6f9c83,#3d7565)}
+.comptop{margin-bottom:18px;gap:13px}
+.orb{width:41px;height:41px;border-radius:14px;background:#e8f0e8;color:#3d7565;font-size:20px}
+.comptop b{font-size:13px;color:#2d4339}
+.comptop p{font-size:10px;line-height:1.7;color:#829087}
+.model{border:1px solid #e1e8df;background:#f7f8f2;color:#6c7d70;padding:8px 11px;font-size:9px}
+.composer textarea{min-height:82px;font-size:13px;line-height:1.9;color:#30453a}
+.composer textarea::placeholder{color:#a2aaa0}
+.compbottom{padding-top:13px;border-color:#ece9df}
+.toolbtn{font-size:10px;color:#718276}
+.toolbtn:hover{color:#356c5c}
+.send{height:37px;border-radius:10px;padding:0 15px;background:#3d7565;font-size:10px}
+.section{margin:39px 0 16px}
+.section h2{font-size:16px;letter-spacing:-.2px;color:#2d4036}
+.section p{font-size:10px;line-height:1.7;color:#879188}
+.linkbtn{color:#477b68}
+.grid{gap:14px}
+.card{min-height:154px;padding:18px;border:1px solid #e8e5db;border-radius:16px;background:rgba(255,253,248,.93);box-shadow:0 5px 18px rgba(54,68,55,.035);transition:transform .2s,border-color .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);border-color:#c8d8cb;box-shadow:0 16px 30px rgba(54,68,55,.09)}
+.symbol{width:36px;height:36px;border-radius:12px;margin-bottom:16px;font-size:16px}
+.violet{background:#f0edf3;color:#82718f}.blue{background:#eaf1ef;color:#56847c}.amber{background:#f5efe3;color:#ad8952}.green{background:#e8f0e8;color:#56836a}
+.cardtitle{font-size:12px;color:#30443a}
+.desc{font-size:10px;line-height:1.7;color:#879188;margin-top:6px}
+.arrow{color:#a6b0a4}
+.recent{margin-top:40px}
+.list{border:1px solid #e7e4da;border-radius:16px;background:rgba(255,253,248,.9);box-shadow:0 5px 18px rgba(54,68,55,.03)}
+.row{min-height:68px;padding:14px 18px;gap:13px}
+.row+.row{border-color:#efede5}
+.projecticon{width:35px;height:35px;border-radius:11px;background:#edf1e9;color:#5b806c}
+.projectinfo b{font-size:11px;color:#34483d}
+.projectinfo small{font-size:9px;color:#939b91}
+.state{border-radius:8px;background:#f4eee1;color:#9a7949}
+.ready{background:#eaf1e9;color:#5d8065}
+.footer{padding-top:27px;color:#98a095;font-size:9px}
+.placeholder{min-height:70vh}
+.toast{background:#294f45;border-radius:12px;padding:12px 17px}
+button:focus-visible,textarea:focus-visible,label:focus-visible{outline:3px solid #91b6a1;outline-offset:3px}
+body.dark{--bg:#141e1d;--surface:#1c2a27;--surface2:#23342f;--text:#edf2eb;--muted:#aab9ad;--line:#354640;--soft:#2b4037;--accent:#83b59d;--shadow:0 18px 48px #0003;background:linear-gradient(135deg,#141e1d,#182722)}
+body.dark .sidebar,body.dark .top{background:rgba(28,42,39,.94);border-color:#354640}
+body.dark .workspace,body.dark .smallbtn{background:#23342f;border-color:#354640}
+body.dark .nav button:hover,body.dark .nav button.active{background:#2b4037;color:#c7e0d0}
+body.dark .help{background:#233a32;border-color:#354d42}
+body.dark .help b,body.dark .welcome h1,body.dark .section h2,body.dark .cardtitle,body.dark .projectinfo b,body.dark .comptop b{color:#e5eee5}
+body.dark .composer,body.dark .card,body.dark .list{background:#1d2d29;border-color:#394b42}
+body.dark .composer{background:linear-gradient(120deg,#1d2d29,#21362e)}
+body.dark .model{background:#253a32;border-color:#3b5145;color:#b8cbbd}
+body.dark .composer textarea{color:#e5eee5}
+body.dark .composer textarea::placeholder{color:#82958a}
+body.dark .row+.row{border-color:#354640}
+body.dark .projectinfo small,body.dark .desc,body.dark .sub,body.dark .section p{color:#a3b2a7}
+body.dark .orb,body.dark .avatar{background:#2b4037;color:#b8d9c3}
+body.dark .state{background:#453a27;color:#e3c58f}
+body.dark .ready{background:#294438;color:#a8d2b3}
+@media(max-width:1000px){.sidebar{width:230px}.content{padding-top:36px}.grid{gap:11px}}
+@media(max-width:700px){
+ .top{height:62px;padding:0 16px}
+ .content{padding:30px 16px 24px}
+ .welcome{gap:14px;margin-bottom:23px}
+ .welcome h1{font-size:27px;line-height:1.35}
+ .sub{font-size:11px;max-width:245px}
+ .welcome .primary{height:39px;padding:0 11px}
+ .composer{padding:18px 17px 14px;border-radius:17px}
+ .comptop{align-items:flex-start}
+ .comptop p{max-width:230px}
+ .composer textarea{min-height:90px}
+ .section{margin-top:30px}
+ .grid{gap:10px}
+ .card{min-height:143px;padding:14px}
+ .symbol{margin-bottom:12px}
+ .recent{margin-top:31px}
+ .row{padding:12px;min-height:65px}
+}
+@media(max-width:390px){.welcome h1{font-size:23px}.welcome .primary{font-size:9px}.grid{grid-template-columns:1fr}.card{min-height:112px}.symbol{margin-bottom:8px}}
+
+
+/* API connection and generated response */
+.connection-form{width:min(100%,560px);display:flex;flex-direction:column;gap:9px;text-align:start;margin:20px auto;padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+.connection-form label{font-size:11px;font-weight:700;color:var(--text);margin-top:6px}
+.connection-form input{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 12px;background:var(--surface2);color:var(--text);font:inherit;font-size:12px}
+.connection-actions{display:flex;gap:10px;align-items:center;margin-top:8px}
+#connectionStatus{font-size:11px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
+#resultPanel{display:none;margin-top:14px;padding:18px 20px;border:1px solid #d9e7dc;border-radius:14px;background:#f2f6ef;color:#2e463a;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font-size:12px}
+#resultPanel.show{display:block}
+body.dark #resultPanel{background:#233a32;border-color:#3b5145;color:#e5eee5}
+
+/* MEHR AI STUDIO — premium AI workspace visual system */
+:root{
+ --bg:#f3f5fb;--surface:#ffffff;--surface2:#f7f8fc;--text:#18243a;--muted:#7e899f;
+ --line:#e7eaf2;--accent:#5968df;--soft:#eef0ff;--shadow:0 16px 42px rgba(27,39,75,.075);
+}
+body{background:radial-gradient(ellipse at 78% 0%,rgba(215,220,255,.42),transparent 34%),var(--bg);color:var(--text)}
+.sidebar{background:#111a2b;color:#edf1ff;border-color:#202b40}
+.brand{color:#f5f7ff}
+.brandcopy small{color:#9aa8c4}
+.mark{background:linear-gradient(145deg,#5869e8,#8b70ed);box-shadow:0 8px 20px #5869e844}
+.workspace{background:#1a263b;border-color:#2b3850;color:#e3e9f8}
+.navlabel{color:#7888a7}
+.nav button{color:#a9b5cc}
+.nav button:hover{background:#1c2b44;color:#fff;transform:translateX(2px)}
+.nav button.active{background:linear-gradient(90deg,#29365a,#202c48);color:#fff;box-shadow:inset 3px 0 #8790ff}
+html[dir=rtl] .nav button.active{box-shadow:inset -3px 0 #8790ff}
+.count{background:#35416c;color:#d9ddff}
+.help{background:linear-gradient(145deg,#1d2c47,#202a40);border-color:#34425f}
+.help b{color:#f0f3ff}.help p{color:#aab6ce}.help button{color:#b5bcff}
+.profile{border-color:#2b3850}.avatar{background:#34416a;color:#e5e8ff}
+.profilecopy b{color:#f2f5ff}.profilecopy small{color:#9aa8c4}
+.top{background:rgba(255,255,255,.88);backdrop-filter:blur(18px);border-color:#e7eaf2}
+.content{max-width:1280px}
+.welcome h1{color:#1a2740}
+.welcome h1 em{color:#5968df}
+.eyebrow{color:#6877d8}
+.primary,.send{background:linear-gradient(115deg,#5667dc,#7668e8);box-shadow:0 8px 18px #5968df30}
+.primary:hover,.send:hover{background:linear-gradient(115deg,#4658cf,#6758d9)}
+.composer{background:linear-gradient(120deg,#fff 0%,#fff 72%,#f1f2ff 100%);border-color:#e3e7f3;box-shadow:0 18px 48px rgba(33,45,91,.08)}
+.composer:before{background:linear-gradient(#8a78f1,#5268dc)}
+.orb{background:linear-gradient(145deg,#eef0ff,#e8eaff);color:#5d68d9}
+.comptop b,.section h2{color:#1c2941}
+.model{background:#f4f5ff;border-color:#e4e6fb;color:#6874c9}
+.grid{gap:14px}
+.card{background:#fff;border-color:#e6e9f2;border-radius:16px;box-shadow:0 5px 18px rgba(31,43,83,.035)}
+.card:hover{border-color:#c9cef8;box-shadow:0 16px 34px rgba(44,56,120,.10)}
+.violet{background:#f0edff;color:#7864d8}.blue{background:#eaf2ff;color:#4e7ed0}
+.amber{background:#fff4e5;color:#c38a3c}.green{background:#e9f7f0;color:#3f9a78}
+.list{background:#fff;border-color:#e6e9f2}
+.projecticon{background:#eef0ff;color:#5b69d9}
+.state{background:#fff4e5;color:#a97831}.ready{background:#e9f7f0;color:#358a69}
+.linkbtn{color:#5868d9}
+.toast{background:#17233a}
+body.dark{--bg:#0f1727;--surface:#172338;--surface2:#1c2b43;--text:#edf2ff;--muted:#9eacc5;--line:#2a3954;--soft:#29345b;--accent:#8992ff;--shadow:0 18px 48px #0004;background:radial-gradient(ellipse at 78% 0%,rgba(79,86,160,.18),transparent 34%),var(--bg)}
+body.dark .sidebar{background:#0c1423;border-color:#202d44}
+body.dark .top{background:rgba(23,35,56,.9);border-color:#2a3954}
+body.dark .workspace{background:#172338;border-color:#2a3954}
+body.dark .nav button:hover,body.dark .nav button.active{background:#27345a;color:#fff}
+body.dark .help{background:#1a2a43;border-color:#30415e}
+body.dark .composer,body.dark .card,body.dark .list{background:#172338;border-color:#2a3954}
+body.dark .composer{background:linear-gradient(120deg,#172338,#1e2b4b)}
+body.dark .welcome h1,body.dark .comptop b,body.dark .section h2,body.dark .cardtitle,body.dark .projectinfo b{color:#edf2ff}
+body.dark .model{background:#202d4d;border-color:#39466f;color:#c3c9ff}
+body.dark .orb,body.dark .projecticon{background:#29345b;color:#c5caff}
+body.dark .row+.row{border-color:#2a3954}
+body.dark .state{background:#493b27;color:#f1cf91}
+body.dark .ready{background:#1d4236;color:#a7dfc4}
+html[dir=rtl] .brandcopy{letter-spacing:0}
+@media(max-width:700px){.sidebar{background:#111a2b}.content{padding-top:30px}.composer{border-radius:17px}.card{border-radius:14px}}
+
+
+.live-room{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:16px;align-items:start}
+.live-stage,.live-side{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.live-video-wrap{position:relative;aspect-ratio:16/9;background:#17251f;border-radius:13px;overflow:hidden;display:grid;place-items:center;color:#dce8df}
+.live-video-wrap video{width:100%;height:100%;object-fit:cover}
+.live-video-placeholder{position:absolute;text-align:center;padding:20px;color:#dce8df;font-size:12px;line-height:1.8}
+.live-status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;margin:0 0 14px}
+.live-status i{width:8px;height:8px;border-radius:50%;background:#c69a54}
+.live-controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.live-controls button{border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);padding:10px 13px;cursor:pointer;font-size:11px}
+.live-controls button:disabled{opacity:.45;cursor:not-allowed}
+.live-note{font-size:10px;color:var(--muted);line-height:1.8;margin:13px 0 0}
+.live-device{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:11px}
+.live-device:last-child{border-bottom:0}
+.live-device span:last-child{color:var(--muted)}
+.live-transcript{min-height:135px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:13px;color:var(--muted);font-size:11px;line-height:1.9}
+.live-title{font-size:19px;margin:0 0 8px;color:var(--text)}
+.live-subtitle{font-size:11px;color:var(--muted);line-height:1.8;margin:0 0 20px}
+@media(max-width:800px){.live-room{grid-template-columns:1fr}.live-stage,.live-side{padding:14px}.live-title{font-size:17px}}
+
+/* Agent catalogue workspace */
+.agent-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.agent-toolbar input,.agent-toolbar select{min-width:180px;flex:1;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);padding:0 12px;font:inherit;font-size:11px}.agent-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.agent-stat{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:13px}.agent-stat b{display:block;font-size:21px;color:var(--text)}.agent-stat span{font-size:10px;color:var(--muted)}.agent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.agent-card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px;min-width:0}.agent-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.agent-card h3{font-size:12px;margin:0;color:var(--text)}.agent-provider{font-size:9px;color:var(--muted);margin:6px 0 10px}.agent-chip{display:inline-block;border-radius:5px;background:var(--soft);color:#5268d4;font-size:9px;padding:4px 7px;margin:0 4px 4px 0}.agent-state{font-size:9px;border-radius:5px;padding:4px 7px;background:#fff4df;color:#a9772a;white-space:nowrap}.agent-state.tested{background:#e8f8f1;color:#319b75}.agent-note{font-size:10px;color:var(--muted);line-height:1.7;margin:15px 0}.agent-empty{padding:35px;text-align:center;color:var(--muted);font-size:12px;grid-column:1/-1}@media(max-width:900px){.agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.agent-grid{grid-template-columns:1fr}.agent-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Authenticated MCP agent control plane */
+.mcp-connect-panel{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto auto;gap:10px;align-items:end;margin:18px 0;padding:17px;border:1px solid var(--line);border-radius:15px;background:var(--surface)}
+.mcp-connect-panel label{display:flex;flex-direction:column;gap:7px;font-size:10px;color:var(--muted)}
+.mcp-connect-panel input,.mcp-taskbar input{height:40px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:0 11px;background:var(--surface2);color:var(--text);font:inherit;font-size:11px}
+.mcp-connect-panel button,.mcp-taskbar button{min-height:39px;border:1px solid var(--line);border-radius:9px;padding:0 12px;background:var(--surface2);color:var(--text);font:inherit;font-size:10px;cursor:pointer}
+.mcp-connect-panel button.primary,.mcp-taskbar button.primary{background:#5968df;color:white;border-color:#5968df}
+.mcp-state{grid-column:1/-1;margin:0;color:var(--muted);font-size:10px;line-height:1.7}
+.mcp-fanout{display:flex;align-items:center;gap:8px;white-space:nowrap}.mcp-fanout select{min-width:76px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}.mcp-taskbar{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:10px;margin:12px 0 18px}
+.mcp-output{display:none;margin:10px 0 18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:11px/1.8 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.mcp-output.show{display:block}
+@media(max-width:760px){.mcp-connect-panel{grid-template-columns:1fr 1fr}.mcp-taskbar{grid-template-columns:1fr}}
+@media(max-width:420px){.mcp-connect-panel{grid-template-columns:1fr}}
+
+.agent-config-panel{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.agent-config-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.agent-config-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.agent-config-fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.agent-config-fields input:not([type=checkbox]),.agent-config-fields select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)}
+.agent-auth-toggle{flex-direction:row!important;align-items:center;align-self:end;padding:10px}
+.agent-config-help{font-size:12px;line-height:1.6;color:var(--muted);margin:12px 0}
+.agent-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.agent-card-actions button{font-size:12px;padding:7px 10px}
+
+
+/* Live Engineer guidance and visual evidence */
+#livePanel .live-guidance{margin-top:16px;padding:17px 18px;border:1px solid #3a566b;border-radius:15px;background:linear-gradient(125deg,rgba(43,75,91,.62),rgba(22,39,58,.92));color:#eaf3f4;min-height:145px}
+#livePanel .live-guidance-head,#livePanel .live-guidance-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#livePanel .live-guidance-head{font-size:11px;font-weight:700;color:#c5e0d9}
+#livePanel .live-guidance-head>span:first-child{display:flex;align-items:center;gap:9px}
+#livePanel .live-guidance-mark{width:8px;height:8px;border-radius:50%;background:#76c9ae;box-shadow:0 0 0 5px rgba(118,201,174,.13)}
+#livePanel #liveGuidanceState{font-size:10px;font-weight:500;color:#b9c9d4}
+#livePanel #liveGuidanceText{min-height:55px;margin:15px 0;color:#f2f6f7;font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+#livePanel .live-guidance-foot{padding-top:10px;border-top:1px solid rgba(202,225,230,.14);font-size:9px;letter-spacing:.6px;color:#91a9b8}
+#livePanel .live-evidence{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:13px;padding:11px 13px;border:1px solid #34495e;border-radius:11px;background:rgba(9,20,34,.45);color:#b9cad8;font-size:10px}
+#livePanel .live-evidence b{color:#e6f3ef;font-weight:650}
+#livePanel .live-evidence span{display:inline-flex;gap:5px}
+#livePanel .live-side .live-transcript{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:700px){#livePanel .live-guidance{padding:14px;min-height:130px}#livePanel #liveGuidanceText{font-size:12px;min-height:48px}#livePanel .live-evidence{gap:8px 12px}}
+
+/* MEHR Live Engineer — immersive engineering workspace */
+#livePanel{max-width:1600px}
+#livePanel .eyebrow{color:#8aa99c;letter-spacing:2px}
+#livePanel .live-title{font-size:clamp(22px,2.4vw,30px);font-weight:650;letter-spacing:-.4px}
+#livePanel .live-subtitle{max-width:920px;font-size:12px;line-height:1.9;margin-bottom:22px}
+#livePanel .live-room{grid-template-columns:minmax(0,1.9fr) minmax(290px,.82fr);gap:18px;align-items:stretch}
+#livePanel .live-stage{background:linear-gradient(145deg,#17263a 0%,#101b2c 100%);border:1px solid #2a3d55;border-radius:22px;padding:20px;box-shadow:0 22px 55px rgba(8,18,32,.18);color:#eaf1f7}
+#livePanel .live-side{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 45px rgba(20,35,48,.08)}
+#livePanel .live-status{color:#b9c9d8;font-size:11px;min-height:28px}
+#livePanel .live-status i{background:#d7a85d;box-shadow:0 0 0 5px rgba(215,168,93,.13)}
+#livePanel .live-video-wrap{aspect-ratio:16/9;min-height:300px;border:1px solid #344a63;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,#263d55 0%,#15243a 60%,#0d1728 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#livePanel .live-video-placeholder{max-width:340px;color:#c5d3df;font-size:13px}
+#livePanel .live-controls{gap:9px;margin-top:16px}
+#livePanel .live-controls button{min-height:42px;padding:10px 15px;border-radius:11px;border:1px solid #40556c;background:#22364d;color:#e8f0f7;font-size:11px;transition:background .18s,border-color .18s,transform .18s}
+#livePanel .live-controls button:hover:not(:disabled){background:#2c4962;border-color:#6a8ca4;transform:translateY(-1px)}
+#livePanel .live-controls button:disabled{opacity:.42}
+#livePanel #liveStopAll{background:#4b3037;border-color:#754650;color:#ffe8eb}
+#livePanel .live-stage .live-note{color:#aebfd0;font-size:10px}
+#livePanel .live-side h2{font-size:14px!important;font-weight:700;margin:3px 0 12px!important}
+#livePanel .live-side button{min-height:40px;border-radius:10px;padding:9px 13px;font-size:11px}
+#livePanel #liveOidcLogin,#livePanel #liveConnect{width:100%;background:#376f65;border:1px solid #4d8c7e;color:#fff}
+#livePanel #liveDisconnect{width:100%;margin-top:8px;background:var(--surface2);border:1px solid var(--line);color:var(--text)}
+#livePanel .live-side .live-note{font-size:10px;line-height:1.8}
+#livePanel .live-device{padding:11px 2px;font-size:11px}
+#livePanel .live-device span:last-child{font-weight:650;color:var(--text)}
+#livePanel .live-transcript{min-height:150px;max-height:260px;overflow:auto;border-radius:13px;padding:14px;font-size:11px;line-height:2}
+#livePanel details{margin:12px 0;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--surface2)}
+#livePanel details summary{cursor:pointer;font-size:11px;font-weight:650}
+#livePanel details label{display:block;margin:10px 0 6px;font-size:10px;color:var(--muted)}
+#livePanel details input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text)}
+#livePanel audio{width:100%;height:28px;margin-top:8px}
+body.dark #livePanel .live-side{background:#1b2a38;border-color:#34485b}
+body.dark #livePanel .live-transcript,body.dark #livePanel details{background:#152333;border-color:#34485b}
+@media(max-width:900px){
+ #livePanel .live-room{grid-template-columns:minmax(0,1fr) minmax(250px,.8fr);gap:12px}
+ #livePanel .live-stage,#livePanel .live-side{padding:14px}
+ #livePanel .live-video-wrap{min-height:230px}
+}
+@media(max-width:700px){
+ #livePanel .live-room{grid-template-columns:1fr}
+ #livePanel .live-stage,#livePanel .live-side{border-radius:17px;padding:14px}
+ #livePanel .live-video-wrap{min-height:190px;aspect-ratio:4/3}
+ #livePanel .live-controls button{flex:1 1 calc(50% - 9px);min-height:44px}
+ #livePanel .live-title{font-size:22px}
+ #livePanel .live-subtitle{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){#livePanel .live-controls button{transition:none}}
+
+</style></head>
+<body><div class="shell">
+<aside class="sidebar" id="sidebar"><a class="brand" href="#"><span class="mark">M</span><span class="brandcopy"><b>MEHR</b><small>AI STUDIO</small></span></a>
+<div class="workspace"><i class="dot"></i><span data-k="workspace">Personal workspace</span><span class="chev">⌄</span></div>
+<div class="navlabel" data-k="workspaceNav">WORKSPACE</div><nav class="nav">
+<button class="active" data-page="home"><span class="ico">⌂</span><span data-k="home">Overview</span></button>
+<button data-page="projects"><span class="ico">▦</span><span data-k="projects">Projects</span></button>
+<button data-page="automations"><span class="ico">⌘</span><span data-k="automations">Automations</span></button>
+<button data-page="agents"><span class="ico">✳</span><span data-k="agents">AI assistants</span></button><button data-page="live"><span class="ico">◉</span><span data-k="live">Live voice & vision</span><span class="count">NEW</span></button>
+<button data-page="files"><span class="ico">▤</span><span data-k="files">Files</span></button></nav>
+<div class="navlabel" data-k="manage">MANAGE</div><nav class="nav"><button data-page="activity"><span class="ico">◷</span><span data-k="activity">Activity</span></button><button data-page="settings"><span class="ico">⚙</span><span data-k="settings">Settings</span></button></nav>
+<div class="bottom"><div class="help"><b data-k="needHelp">Need a hand?</b><p data-k="helpText">Explore the quick guide to get started.</p><button id="guide" data-k="openGuide">Open quick guide ↗</button></div><div class="profile"><div class="avatar">M</div><div class="profilecopy"><b>Mehran</b><small data-k="owner">Workspace owner</small></div></div></div></aside>
+<main class="main"><header class="top"><button class="menu" id="menu">☰</button><div class="crumb"><span data-k="workspace">Personal workspace</span><span>/</span><b id="crumb">Overview</b></div><div class="actions"><span class="status"><i></i><span data-k="allSystems">All systems operational</span></span><button class="smallbtn" id="theme" title="Theme">◐</button><button class="smallbtn lang" id="lang">فا</button><div class="avatar" style="width:30px;height:30px">M</div></div></header>
+<section class="content" id="home">
+<div class="welcome"><div><div class="eyebrow" data-k="goodDay">YOUR WORKSPACE</div><h1 data-k="welcome">Make room for <em>great work.</em></h1><p class="sub" data-k="welcomeSub">What would you like to get done today?</p></div><button class="primary" id="new">＋ <span data-k="newProject">New project</span></button></div>
+<div class="composer"><div class="comptop"><div class="orb">✳</div><div><b data-k="askMehr">Ask MEHR</b><p data-k="askSub">Describe a task. Your AI workspace will help you move it forward.</p></div><span class="model"><i></i> <span data-k="workspacePreview">Workspace preview</span></span></div>
+<form id="form"><label for="prompt" hidden>Prompt</label><textarea id="prompt" rows="2" data-placeholder="promptPlaceholder" placeholder="Tell MEHR what you need..."></textarea><div class="compbottom"><div class="tools"><label class="toolbtn" for="upload">＋ <span data-k="addFile">Add file</span></label><input id="upload" type="file" hidden multiple><button class="toolbtn" type="button" id="template">▤ <span data-k="useTemplate">Use a template</span></button></div><button class="send" type="submit"><span data-k="startTask">Start task</span> ↗</button></div></form><div class="files" id="files"></div></div><div id="resultPanel" aria-live="polite"></div>
+<div class="section"><div><h2 data-k="quickStart">A good place to start</h2><p data-k="quickSub">Purpose-built tools for your everyday work.</p></div><button class="linkbtn" data-goto="automations" data-k="viewAll">View all ↗</button></div>
+<div class="grid">
+<button class="card" data-template="report"><span class="symbol violet">▤</span><span class="cardtitle" data-k="dailyReport">Daily site report</span><span class="desc" data-k="dailyReportSub">Turn site notes into a clear report.</span><span class="arrow">↗</span></button>
+<button class="card" data-template="documents"><span class="symbol blue">▧</span><span class="cardtitle" data-k="documentReview">Document review</span><span class="desc" data-k="documentReviewSub">Summarize and organize project files.</span><span class="arrow">↗</span></button>
+<button class="card" data-template="actions"><span class="symbol amber">◎</span><span class="cardtitle" data-k="actionTracker">Action tracker</span><span class="desc" data-k="actionTrackerSub">Extract decisions, owners and next steps.</span><span class="arrow">↗</span></button>
+<button class="card" data-template="custom"><span class="symbol green">✳</span><span class="cardtitle" data-k="customWorkflow">Custom workflow</span><span class="desc" data-k="customWorkflowSub">Build a process around your needs.</span><span class="arrow">↗</span></button></div>
+<div class="section recent"><div><h2 data-k="recentProjects">Recent projects</h2><p data-k="recentSub">Pick up where you left off.</p></div><button class="linkbtn" data-goto="projects" data-k="allProjects">All projects ↗</button></div>
+<div class="list"><div class="row"><span class="projecticon">▤</span><div class="projectinfo"><b data-k="sampleProject">Construction reporting pilot</b><small data-k="updatedToday">Updated just now</small></div><span class="state" data-k="draft">Draft</span></div><div class="row"><span class="projecticon" style="background:#e9f3ff;color:#4385d0">▧</span><div class="projectinfo"><b data-k="sampleProject2">Project document review</b><small data-k="updatedYesterday">Updated yesterday</small></div><span class="state ready" data-k="ready">Ready</span></div></div>
+<div class="footer"><span>MEHR AI STUDIO · <span data-k="previewLabel">Early access preview</span></span><span data-k="humanReview">AI outputs should be reviewed before use.</span></div></section>
+
+<section class="content" id="agentsPanel" hidden>
+ <div class="welcome"><div><div class="eyebrow">MEHR · AGENT CONTROL PLANE</div><h1 data-k="agentHeading">Your AI <em>workforce.</em></h1><p class="sub" data-k="agentIntro">One workspace to discover, compare and manage AI models and agents.</p></div><button class="primary" id="refreshAgents" type="button">↻ <span data-k="refreshCatalog">Refresh catalogue</span></button></div>
+ <div class="agent-stats"><div class="agent-stat"><b id="agentTotal">—</b><span data-k="catalogued">Catalogued entries</span></div><div class="agent-stat"><b id="agentReady">0</b><span data-k="operational">Operational</span></div><div class="agent-stat"><b id="agentTested">0</b><span data-k="verified">Integration tested</span></div><div class="agent-stat"><b id="agentPending">—</b><span data-k="notConnected">Not connected yet</span></div></div>
+ <p class="agent-note" id="agentNotice" role="status">Catalogue entries are discovery records, not active integrations. An agent becomes operational only after credentials are configured and a live test succeeds.</p>
+
+ <div class="mcp-connect-panel" aria-label="Authenticated agent control plane">
+  <label>Authenticated MCP endpoint
+   <input id="mcpEndpoint" type="url" inputmode="url" placeholder="https://your-api.example.com/mcp" autocomplete="url">
+  </label>
+  <label>OIDC access token · memory only
+   <input id="mcpToken" type="password" autocomplete="off" placeholder="Paste short-lived access token">
+  </label>
+  <button type="button" class="primary" id="mcpConnect">Connect control plane</button>
+  <button type="button" id="mcpDisconnect" disabled>Disconnect</button>
+  <p class="mcp-state" id="mcpStatus" role="status" aria-live="polite">Not connected to the authenticated registry. Static catalogue remains available.</p>
+ </div>
+ <div class="mcp-taskbar">
+  <input id="mcpTask" type="text" maxlength="4000" placeholder="Describe a task to match and execute with configured agents…">
+  <label class="mcp-fanout"><span data-k="maxAgentsLabel">Agents to run</span><select id="mcpAgentLimit"><option>1</option><option selected>3</option><option>5</option><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+  <button type="button" class="primary" id="mcpRunTask" disabled>Match &amp; run task</button>
+ </div>
+ <div class="mcp-output" id="mcpOutput" role="status" aria-live="polite"></div>
+ <div class="agent-config-panel" id="agentConfigPanel" hidden>
+  <div class="agent-config-heading"><strong id="agentConfigTitle" data-k="configureModel">Configure model</strong><button type="button" id="agentConfigClose" data-k="close">Close</button></div>
+  <div class="agent-config-fields">
+   <label><span data-k="modelApiId">Model API identifier</span><input id="agentModelId" maxlength="200" autocomplete="off" placeholder="provider-model-name"></label>
+   <label><span data-k="apiEndpoint">API endpoint</span><input id="agentEndpoint" maxlength="1000" type="url" placeholder="https://api.provider.com/v1"></label>
+   <label><span data-k="connectorType">Connector type</span><select id="agentAccessMode"><option value="openai_compatible" data-k="openaiCompatible">OpenAI-compatible API</option><option value="local_runtime" data-k="localRuntime">Local runtime</option></select></label>
+   <label class="agent-auth-toggle"><input id="agentAuthRequired" type="checkbox" checked> <span data-k="apiKeyRequired">API key required</span></label>
+  </div>
+  <p class="agent-config-help" id="agentCredentialHelp" data-k="credentialHint">Provider credentials are never entered here. Add the server-side environment variable shown after selecting a model, then restart the MCP service.</p>
+  <button type="button" class="primary" id="agentConfigSave" data-k="saveConfig">Save model configuration</button>
+  <p class="mcp-state" id="agentConfigStatus" role="status" aria-live="polite"></p>
+ </div>
+ <div class="agent-toolbar"><input id="agentSearch" type="search" data-placeholder="searchAgents" placeholder="Search agents, providers or capabilities"><select id="agentCategory" aria-label="Filter by category"><option value="">All categories</option></select><select id="agentStatus" aria-label="Filter by status"><option value="">All states</option><option value="catalog_only">Catalog only</option><option value="configured">Configured</option><option value="tested">Tested</option><option value="degraded">Degraded</option><option value="disabled">Disabled</option></select></div>
+ <div class="agent-grid" id="agentGrid"><div class="agent-empty">Loading catalogue…</div></div>
+</section>
+<section class="content" id="livePanel" hidden>
+  <a class="primary" href="./live-room.html" style="display:inline-flex;width:max-content;text-decoration:none;margin:12px 0">باز کردن M.B Live Room فشرده ↗</a>
+  <div class="eyebrow">MEHR LIVE · VOICE & VISION</div>
+  <h1 class="live-title">اتاق ارتباط زنده</h1>
+  <p class="live-subtitle">گفت‌وگوی صوتی بلادرنگ از طریق WebRTC. با فعال‌کردن دوربین، فریم‌های ثابتِ نمونه‌برداری‌شده برای تحلیل تصویری ارسال می‌شوند؛ ویدئوی پیوسته به مدل ارسال نمی‌شود.</p>
+  <div class="live-room">
+    <div class="live-stage">
+      <div class="live-status"><i></i><span id="liveStatus">آماده آزمایش تجهیزات · ارتباط هوش مصنوعی متصل نیست</span></div>
+      <div class="live-video-wrap">
+        <video id="liveCameraPreview" autoplay playsinline muted hidden></video>
+        <div class="live-video-placeholder" id="liveVideoPlaceholder">◉<br>پیش‌نمایش دوربین پس از اجازه شما اینجا نمایش داده می‌شود</div>
+      </div>
+      <section class="live-guidance" aria-live="polite" aria-atomic="false">
+        <div class="live-guidance-head">
+          <span><i class="live-guidance-mark"></i>راهنمای مرحله جاری</span>
+          <span id="liveGuidanceState">در انتظار اتصال</span>
+        </div>
+        <p id="liveGuidanceText">پس از اتصال، دستور بعدی ایجنت مهندسی در این قسمت نمایش داده می‌شود. هر مرحله را انجام دهید و اجازه دهید تصویر یا نتیجه جدید بررسی شود.</p>
+        <div class="live-guidance-foot"><span>MEHR LIVE ENGINEER</span><span id="liveGuidanceTime">هنوز پاسخی دریافت نشده</span></div>
+      </section>
+      <div class="live-controls">
+        <button type="button" id="liveMicStart">فعال‌سازی میکروفون</button>
+        <button type="button" id="liveMicToggle" disabled>قطع میکروفون</button>
+        <button type="button" id="liveCameraStart">فعال‌سازی دوربین</button>
+        <button type="button" id="liveCameraStop" disabled>توقف دوربین</button>
+        <button type="button" id="liveStopAll">پایان آزمایش</button>
+      </div>
+      <div class="live-evidence" aria-live="polite">
+        <span>وضعیت تصویر: <b id="liveVisionState">غیرفعال</b></span>
+        <span>فریم‌های ارسالی: <b id="liveVisionFrames">۰</b></span>
+        <span>آخرین ارسال: <b id="liveVisionLastFrame">—</b></span>
+      </div>
+      <p class="live-note">صدا فقط هنگام اتصال به مدل ارسال می‌شود؛ تصویر به‌صورت فریم‌های نمونه‌برداری‌شده ارسال می‌شود، نه ویدئوی پیوسته. برای توقف کامل، «پایان آزمایش» را بزنید.</p>
+    </div>
+    <aside class="live-side">
+      <h2 class="live-title" style="font-size:15px">اتصال واقعی به سرور</h2>
+      <button type="button" id="liveOidcLogin">ورود امن با حساب کاربری (OIDC)</button>
+      <p class="live-note" id="liveAuthStatus" role="status">برای ورود، تنظیمات OIDC باید روی Worker پیکربندی شده باشد.</p>
+      <details><summary>توکن موقت توسعه (اختیاری)</summary>
+        <label for="liveOidcToken">توکن دسترسی OIDC</label>
+        <input id="liveOidcToken" type="password" autocomplete="off" placeholder="OIDC access token">
+      </details>
+      <button type="button" id="liveConnect">شروع ارتباط زنده</button>
+      <button type="button" id="liveDisconnect" disabled>قطع ارتباط زنده</button>
+      <audio id="liveRemoteAudio" autoplay playsinline></audio>
+      <p class="live-note">ابتدا میکروفون را فعال کنید. در صورت فعال‌کردن دوربین، تصویر هر ۳ ثانیه به‌صورت فریم ثابت برای مدل ارسال می‌شود. کلید اصلی API فقط روی Worker باقی می‌ماند.</p>
+      <h2 class="live-title" style="font-size:15px">وضعیت دستگاه‌ها</h2>
+      <div class="live-device"><span>میکروفون</span><span id="liveMicState">خاموش</span></div>
+      <div class="live-device"><span>دوربین</span><span id="liveCameraState">خاموش</span></div>
+      <div class="live-device"><span>اتصال به ایجنت</span><span id="liveAgentState">قطع</span></div>
+      <h2 class="live-title" style="font-size:15px;margin-top:20px">رونوشت مکالمه</h2>
+      <div class="live-transcript" id="liveTranscript">پس از اتصال موتور گفت‌وگوی بلادرنگ، متن مکالمه و رویدادهای ایجنت در این بخش نمایش داده می‌شود.</div>
+      <p class="live-note">ورود یکپارچه با Authorization Code + PKCE آماده است؛ برای فعال‌سازی، تنظیمات ارائه‌دهنده هویت و نشانی‌های مجاز Worker باید پیکربندی شوند.</p>
+    </aside>
+  </div>
+</section>
+<section class="content placeholder" id="settingsPanel" hidden>
+<div class="orb" style="width:58px;height:58px;font-size:25px">⚙</div>
+<div class="eyebrow">MEHR AI STUDIO</div>
+<h1>API connection / اتصال موتور</h1>
+<p>Enter your private Worker URL and owner token. These values stay in this browser session and are not committed to GitHub.</p>
+<form id="connectionForm" class="connection-form">
+<label for="apiUrl">Worker URL / نشانی Worker</label>
+<input id="apiUrl" type="url" inputmode="url" placeholder="https://your-worker.workers.dev" autocomplete="url" required>
+<label for="apiToken">Private access token / توکن خصوصی</label>
+<input id="apiToken" type="password" autocomplete="off" placeholder="Paste the owner token" required minlength="32">
+<div class="connection-actions"><button class="primary" type="submit">Save connection / ذخیره اتصال</button><button class="smallbtn" type="button" id="testConnection">Test / آزمایش</button></div>
+<p id="connectionStatus" role="status" aria-live="polite">No connection configured / هنوز اتصالی تنظیم نشده است.</p>
+</form>
+<button class="primary" id="settingsBack" type="button">Back to overview / بازگشت</button>
+</section>
+<section class="content placeholder" id="other" hidden><div class="orb" style="width:58px;height:58px;font-size:25px">✳</div><div class="eyebrow">MEHR AI STUDIO</div><h1 id="otherTitle">Projects</h1><p data-k="pageText">This section is part of the interface prototype.</p><button class="primary" id="back" data-k="backHome">Back to overview</button></section>
+</main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const words={
+en:{agentConfigure:"Configure",maxAgentsLabel:"Agents to run",configureModel:"Configure model",modelApiId:"Model API identifier",apiEndpoint:"API endpoint",connectorType:"Connector type",openaiCompatible:"OpenAI-compatible API",localRuntime:"Local runtime",apiKeyRequired:"API key required",credentialHint:"Provider credentials are never entered here. Add the server-side environment variable shown after selecting a model, then restart the MCP service.",saveConfig:"Save model configuration",close:"Close",agentHeading:"Your AI <em>workforce.</em>",agentIntro:"One workspace to discover, compare and manage AI models and agents.",refreshCatalog:"Refresh catalogue",catalogued:"Catalogued entries",operational:"Operational",verified:"Integration tested",notConnected:"Not connected yet",searchAgents:"Search agents, providers or capabilities",workspace:"Personal workspace",workspacePreview:"Workspace preview",workspaceNav:"WORKSPACE",home:"Overview",projects:"Projects",automations:"Automations",agents:"AI assistants",live:"Live voice & vision",files:"Files",manage:"MANAGE",activity:"Activity",settings:"Settings",needHelp:"Need a hand?",helpText:"A calm place to start. You can explore at your own pace.",openGuide:"Open quick guide ↗",owner:"Workspace owner",allSystems:"Preview mode · backend not connected",goodDay:"YOUR WORKSPACE",welcome:"Make room for <em>great work.</em>",welcomeSub:"Take a breath. Tell us what you need, and we’ll help you shape the next step.",newProject:"New project",askMehr:"Ask MEHR",askSub:"Start with a rough idea. You do not need the perfect prompt — we’ll help you organize it.",promptPlaceholder:"Tell MEHR what you need...",addFile:"Add file",useTemplate:"Use a template",startTask:"Start task",quickStart:"A good place to start",quickSub:"Simple starting points. Choose one, or describe your own task above.",viewAll:"View all ↗",dailyReport:"Daily site report",dailyReportSub:"Turn site notes into a clear report.",documentReview:"Document review",documentReviewSub:"Summarize and organize project files.",actionTracker:"Action tracker",actionTrackerSub:"Extract decisions, owners and next steps.",customWorkflow:"Custom workflow",customWorkflowSub:"Build a process around your needs.",recentProjects:"Recent projects",recentSub:"Pick up where you left off.",allProjects:"All projects ↗",sampleProject:"Example · Construction reporting",updatedToday:"Sample data · not connected",draft:"Draft",sampleProject2:"Example · Project document review",updatedYesterday:"Sample data · not connected",ready:"Ready",previewLabel:"Early access preview",humanReview:"AI outputs should be reviewed before use.",backHome:"Back to overview",pageText:"This section is included in the navigation prototype. Its real data view will be connected in a later step.",empty:"Describe the task first.",captured:"Demo only: task text captured. The workflow engine is not connected yet.",filesAdded:"file(s) attached",templateAdded:"Template inserted into the prompt.",newProjectToast:"Project creation will be connected in the next integration step.",guideToast:"Quick guide will be added during onboarding."},
+fa:{agentConfigure:"پیکربندی",maxAgentsLabel:"تعداد ایجنت برای اجرا",configureModel:"پیکربندی مدل",modelApiId:"شناسه مدل در API",apiEndpoint:"نشانی API",connectorType:"نوع اتصال‌دهنده",openaiCompatible:"سازگار با OpenAI",localRuntime:"اجرای محلی",apiKeyRequired:"کلید API لازم است",credentialHint:"کلید ارائه‌دهنده در این بخش وارد نمی‌شود. متغیر محیطی نمایش‌داده‌شده را در فایل محرمانه سمت سرور تنظیم و سرویس MCP را راه‌اندازی مجدد کنید.",saveConfig:"ذخیره پیکربندی مدل",close:"بستن",agentHeading:"نیروی هوشمند <em>مهر</em>",agentIntro:"یک محیط یکپارچه برای شناسایی، مقایسه و مدیریت مدل‌ها و ایجنت‌ها.",refreshCatalog:"به‌روزرسانی فهرست",catalogued:"مدخل‌های فهرست‌شده",operational:"قابل استفاده",verified:"آزمایش‌شده",notConnected:"هنوز متصل نشده",searchAgents:"جست‌وجوی ایجنت، ارائه‌دهنده یا توانایی",workspace:"فضای کاری شخصی",workspacePreview:"پیش‌نمایش فضای کاری",workspaceNav:"فضای کاری",home:"نمای کلی",projects:"پروژه‌ها",automations:"اتوماسیون‌ها",agents:"دستیارهای هوشمند",live:"ارتباط صوتی و تصویری",files:"فایل‌ها",manage:"مدیریت",activity:"فعالیت‌ها",settings:"تنظیمات",needHelp:"راهنما می‌خواهید؟",helpText:"اینجا می‌توانید بدون عجله و به‌سادگی شروع کنید.",openGuide:"مشاهده راهنمای سریع ↗",owner:"مدیر فضای کاری",allSystems:"حالت پیش‌نمایش · موتور هنوز متصل نیست",goodDay:"فضای کاری شما",welcome:"برای <em>کارهای بزرگ</em> آماده‌اید؟",welcomeSub:"با خیال راحت شروع کنید؛ درخواستتان را بنویسید تا قدم بعدی را با هم مشخص کنیم.",newProject:"پروژه جدید",askMehr:"از مهر بپرسید",askSub:"لازم نیست درخواستتان از ابتدا کامل باشد؛ ایده خام را بنویسید تا آن را مرتب و روشن کنیم.",promptPlaceholder:"درخواست خود را برای مهر بنویسید...",addFile:"افزودن فایل",useTemplate:"استفاده از الگو",startTask:"شروع کار",quickStart:"از اینجا شروع کنید",quickSub:"برای شروع یکی را انتخاب کنید یا درخواست دلخواهتان را در کادر بالا بنویسید.",viewAll:"مشاهده همه ↗",dailyReport:"گزارش روزانه کارگاه",dailyReportSub:"یادداشت‌های کارگاه را به گزارش تبدیل کنید.",documentReview:"بررسی اسناد",documentReviewSub:"اسناد پروژه را خلاصه و دسته‌بندی کنید.",actionTracker:"پیگیری اقدامات",actionTrackerSub:"تصمیم‌ها، مسئولان و گام‌های بعدی را استخراج کنید.",customWorkflow:"گردش‌کار اختصاصی",customWorkflowSub:"فرایندی متناسب با نیاز خود بسازید.",recentProjects:"پروژه‌های اخیر",recentSub:"کارهای قبلی خود را ادامه دهید.",allProjects:"همه پروژه‌ها ↗",sampleProject:"نمونه · گزارش کارگاه",updatedToday:"داده نمونه · متصل نیست",draft:"پیش‌نویس",sampleProject2:"نمونه · بررسی اسناد پروژه",updatedYesterday:"داده نمونه · متصل نیست",ready:"آماده",previewLabel:"پیش‌نمایش دسترسی زودهنگام",humanReview:"خروجی هوش مصنوعی پیش از استفاده باید بررسی شود.",backHome:"بازگشت به نمای کلی",pageText:"این بخش در نمونه رابط قرار دارد و در مرحله بعد به داده‌های واقعی متصل می‌شود.",empty:"ابتدا درخواست خود را بنویسید.",captured:"فقط نمونه رابط: درخواست ثبت شد؛ موتور گردش‌کار هنوز متصل نیست.",filesAdded:"فایل پیوست شد",templateAdded:"الگو به متن درخواست اضافه شد.",newProjectToast:"ایجاد پروژه در مرحله اتصال بعدی فعال می‌شود.",guideToast:"راهنمای سریع در مرحله راه‌اندازی اضافه خواهد شد."}
+};
+let lang="en",timer;const $=s=>document.querySelector(s);function tr(k){return words[lang][k]||k}
+function say(msg){$("#toast").textContent=msg;$("#toast").classList.add("show");clearTimeout(timer);timer=setTimeout(()=>$("#toast").classList.remove("show"),2700)}
+function language(next){lang=next;document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";document.querySelectorAll("[data-k]").forEach(el=>{const v=tr(el.dataset.k);el.innerHTML=v});document.querySelectorAll("[data-placeholder]").forEach(el=>el.placeholder=tr(el.dataset.placeholder));$("#lang").textContent=lang==="en"?"فا":"EN";$("#crumb").textContent=tr($("#crumb").dataset.key||"home")}
+function page(p){if(p!=="live"&&typeof stopLiveDevices==="function"){if(typeof disconnectLiveSession==="function")void disconnectLiveSession();stopLiveDevices();}$("#home").hidden=p!=="home";$("#livePanel").hidden=p!=="live";$("#agentsPanel").hidden=p!=="agents";$("#settingsPanel").hidden=p!=="settings";$("#other").hidden=p==="home"||p==="settings"||p==="live"||p==="agents";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("#crumb").textContent=tr(p);$("#crumb").dataset.key=p;if(p!=="home"&&p!=="settings"&&p!=="live"&&p!=="agents")$("#otherTitle").textContent=tr(p);if(p==="settings"){const c=getConnection();$("#apiUrl").value=c.url;$("#apiToken").value=c.token;}if(p==="agents")void (mcpConnected?loadAgentRegistry():loadAgentCatalogue());}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>{page(b.dataset.page);$("#sidebar").classList.remove("open")}));
+document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.goto)));$("#back").onclick=()=>page("home");$("#settingsBack").onclick=()=>page("home");$("#menu").onclick=()=>$("#sidebar").classList.toggle("open");
+$("#lang").onclick=()=>language(lang==="en"?"fa":"en");$("#theme").onclick=()=>{document.body.classList.toggle("dark");localStorage.setItem("mehr-theme",document.body.classList.contains("dark")?"dark":"light")};if(localStorage.getItem("mehr-theme")==="dark")document.body.classList.add("dark");
+$("#new").onclick=()=>say(tr("newProjectToast"));$("#guide").onclick=()=>say(tr("guideToast"));
+const templates={report:{en:"Create a structured daily construction site report. Organize activities, manpower, equipment, delays, safety observations and pending actions. Flag missing information for human review.",fa:"یک گزارش روزانه ساختاریافته از کارگاه تهیه کن. فعالیت‌ها، نیروی انسانی، تجهیزات، تأخیرها، مشاهدات ایمنی و اقدامات باقی‌مانده را دسته‌بندی کن و اطلاعات ناقص را برای بررسی انسانی مشخص کن."},documents:{en:"Review these project documents. Summarize key points, risks and missing information: ",fa:"این اسناد پروژه را بررسی کن و نکات کلیدی، ریسک‌ها و اطلاعات ناقص را خلاصه کن: "},actions:{en:"Extract decisions, action owners, due dates and next steps from: ",fa:"تصمیم‌ها، مسئول هر اقدام، موعد و گام بعدی را از این متن استخراج کن: "},custom:{en:"Help me design a repeatable workflow for: ",fa:"برای این کار یک گردش‌کار تکرارپذیر طراحی کن: "}};
+function insertTemplate(k){$("#prompt").value=templates[k][lang];$("#prompt").focus();say(tr("templateAdded"))}
+document.querySelectorAll("[data-template]").forEach(b=>b.addEventListener("click",()=>insertTemplate(b.dataset.template)));$("#template").onclick=()=>insertTemplate("report");
+$("#upload").addEventListener("change",e=>{$("#files").innerHTML=[...e.target.files].map(f=>'<span class="filechip">'+f.name.replace(/[&<>"\']/g,"")+"</span>").join("");if(e.target.files.length)say("File names shown only; upload/content processing is not implemented yet.");});
+
+
+let agentCatalogue=[];
+let mcpAccessToken=null,mcpSessionId=null,mcpRequestId=0,mcpConnected=false;
+const mcpActiveControllers=new Set();
+function mcpEndpoint(){
+ const value=$("#mcpEndpoint").value.trim();
+ if(!value)throw new Error("Enter the authenticated MCP endpoint.");
+ let parsed;
+ try{parsed=new URL(value);}catch{throw new Error("Enter a valid absolute MCP endpoint URL.");}
+ if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)
+  throw new Error("MCP endpoint must use HTTPS without credentials, query parameters or fragments.");
+ const path=parsed.pathname.replace(/\/+$/,"");
+ parsed.pathname=path?(path.endsWith("/mcp")?path:path+"/mcp"):"/mcp";
+ return parsed.toString();
+}
+function showMcpOutput(value){
+ const panel=$("#mcpOutput");
+ panel.textContent=typeof value==="string"?value:JSON.stringify(value,null,2);
+ panel.classList.add("show");
+}
+let mcpProtocolVersion="2025-03-26";
+async function readMcpResponse(response){
+ const type=response.headers.get("content-type")||"";
+ if(type.includes("text/event-stream")){
+  const body=await response.text();
+  const data=body.split(/\r?\n/).filter(line=>line.startsWith("data:")).map(line=>line.slice(5).trim()).filter(Boolean);
+  if(!data.length)return null;
+  return JSON.parse(data[data.length-1]);
+ }
+ const body=await response.text();
+ if(!body)return null;
+ try{return JSON.parse(body);}catch{throw new Error("MCP server returned an invalid JSON response.");}
+}
+async function mcpRpc(method,params={},notification=false){
+ if(!mcpAccessToken)throw new Error("Connect with a short-lived OIDC access token first.");
+ const id=notification?undefined:++mcpRequestId;
+ const headers={"Authorization":"Bearer "+mcpAccessToken,"Content-Type":"application/json","Accept":"application/json, text/event-stream"};
+ if(mcpSessionId){headers["Mcp-Session-Id"]=mcpSessionId;headers["Mcp-Protocol-Version"]=mcpProtocolVersion;}
+ const controller=new AbortController();
+ mcpActiveControllers.add(controller);
+ let timedOut=false;
+ const timeout=setTimeout(()=>{timedOut=true;controller.abort();},20000);
+ try{
+  const response=await fetch(mcpEndpoint(),{method:"POST",headers,signal:controller.signal,body:JSON.stringify({jsonrpc:"2.0",...(notification?{}:{id}),method,params})});
+  if(!response.ok)throw new Error("MCP "+method+" failed (HTTP "+response.status+"). Check token, CORS and server logs.");
+  const session=response.headers.get("Mcp-Session-Id");
+  if(session)mcpSessionId=session;
+  if(notification)return null;
+  const payload=await readMcpResponse(response);
+  if(!payload)throw new Error("MCP "+method+" returned an empty response.");
+  if(payload.jsonrpc!=="2.0"||payload.id!==id)throw new Error("MCP "+method+" returned a mismatched JSON-RPC response.");
+  if(payload.error)throw new Error(payload.error.message||"MCP request failed.");
+  return payload.result??null;
+ }catch(error){
+  if(error.name==="AbortError")throw new Error(timedOut?"MCP "+method+" timed out after 20 seconds.":"MCP "+method+" was cancelled because the control plane disconnected.");
+  throw error;
+ }finally{mcpActiveControllers.delete(controller);clearTimeout(timeout);}
+}
+async function closeMcpSession(endpoint,token,sessionId,protocolVersion=mcpProtocolVersion){
+ if(!endpoint||!token||!sessionId)return false;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+ try{
+  const response=await fetch(endpoint,{method:"DELETE",headers:{
+   "Authorization":"Bearer "+token,
+   "Mcp-Session-Id":sessionId,
+   "Mcp-Protocol-Version":protocolVersion
+  },signal:controller.signal});
+  return response.ok||response.status===404;
+ }catch{return false;}
+ finally{clearTimeout(timeout);}
+}
+async function mcpTool(name,args={}){
+ const result=await mcpRpc("tools/call",{name,arguments:args});
+ if(result&&result.isError)throw new Error((result.content||[]).map(item=>item.text||"").join("\n")||"MCP tool failed.");
+ if(result&&result.structuredContent)return result.structuredContent;
+ const content=(result&&result.content||[]).filter(item=>item.type==="text").map(item=>item.text).join("\n");
+ if(!content)return result;
+ try{return JSON.parse(content);}catch{return {text:content};}
+}
+function setMcpStatus(message){$("#mcpStatus").textContent=message;}
+function updateAgentCounts(counts){
+ $("#agentTotal").textContent=counts.total??agentCatalogue.length;
+ $("#agentReady").textContent=(counts.configured||0)+(counts.tested||0);
+ $("#agentTested").textContent=counts.tested||0;
+ $("#agentPending").textContent=counts.catalog_only||0;
+}
+async function loadAgentRegistry(){
+ const result=await mcpTool("list_ai_models");
+ agentCatalogue=Array.isArray(result.models)?result.models:[];
+ updateAgentCounts(result.counts||{total:agentCatalogue.length});
+ const categories=[...new Set(agentCatalogue.map(item=>item.category).filter(Boolean))].sort();
+ const current=$("#agentCategory").value;
+ $("#agentCategory").innerHTML='<option value="">All categories</option>'+categories.map(value=>'<option value="'+safeText(value)+'">'+safeText(value)+'</option>').join("");
+ if(categories.includes(current))$("#agentCategory").value=current;
+ $("#agentNotice").textContent=lang==="fa"?"داده‌ها از رجیستری احراز هویت‌شده دریافت شدند. وضعیت عملیاتی فقط از سرور خوانده می‌شود.":"Live tenant registry loaded from the authenticated MCP server. Operational state is server-reported.";
+ renderAgentCatalogue();
+}
+async function connectMcpControlPlane(){
+ const endpoint=mcpEndpoint(),token=$("#mcpToken").value.trim();
+ if(!token)throw new Error("Enter an OIDC access token. It will not be stored.");
+ $("#mcpToken").value="";
+ mcpAccessToken=token;mcpSessionId=null;mcpConnected=false;mcpProtocolVersion="2025-03-26";
+ try{
+  const initialized=await mcpRpc("initialize",{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"MEHR AI STUDIO Web",version:"0.4.1"}});
+  if(!initialized||!initialized.serverInfo||!initialized.protocolVersion)throw new Error("MCP initialize response is invalid.");
+  mcpProtocolVersion=initialized.protocolVersion;
+  await mcpRpc("notifications/initialized",{},true);
+  const tools=await mcpRpc("tools/list",{});
+  const names=new Set((tools&&tools.tools||[]).map(item=>item.name));
+  for(const required of ["list_ai_models","seed_ai_catalog","execute_ai_task"])if(!names.has(required))throw new Error("MCP server is missing required tool: "+required);
+  mcpConnected=true;$("#mcpConnect").disabled=true;$("#mcpDisconnect").disabled=false;$("#mcpRunTask").disabled=false;
+  setMcpStatus("Connected · "+initialized.serverInfo.name+" · "+((tools.tools||[]).length)+" tools available. Token remains in page memory only.");
+  await loadAgentRegistry();
+  if(!agentCatalogue.length){
+   await mcpTool("seed_ai_catalog");
+   await loadAgentRegistry();
+   setMcpStatus("Connected · catalogue seeded for this tenant. Entries remain catalogue-only until individually configured and tested.");
+  }
+ }catch(error){
+  const failedToken=mcpAccessToken,failedSession=mcpSessionId;
+  mcpAccessToken=null;mcpSessionId=null;mcpConnected=false;
+  await closeMcpSession(endpoint,failedToken,failedSession,mcpProtocolVersion);
+  throw error;
+ }
+}
+async function disconnectMcpControlPlane(){
+ const endpoint=(()=>{try{return mcpEndpoint();}catch{return "";}})();
+ const token=mcpAccessToken,session=mcpSessionId,protocol=mcpProtocolVersion;
+ for(const controller of mcpActiveControllers)controller.abort();
+ mcpActiveControllers.clear();
+ mcpAccessToken=null;mcpSessionId=null;mcpConnected=false;
+ $("#mcpToken").value="";$("#mcpConnect").disabled=false;$("#mcpDisconnect").disabled=true;$("#mcpRunTask").disabled=true;
+ setMcpStatus("Disconnected. Access token cleared; closing server session…");
+ agentCatalogue=[];void loadAgentCatalogue();
+ const closed=await closeMcpSession(endpoint,token,session,protocol);
+ setMcpStatus(closed?"Disconnected. Access token cleared and MCP session closed.":"Disconnected locally. The server session could not be explicitly closed and will expire according to server policy.");
+}
+$("#mcpConnect").addEventListener("click",async()=>{
+ const button=$("#mcpConnect");button.disabled=true;setMcpStatus("Authenticating and initializing MCP session…");
+ try{await connectMcpControlPlane();say("Authenticated agent control plane connected.");}
+ catch(error){mcpAccessToken=null;mcpSessionId=null;mcpConnected=false;button.disabled=false;$("#mcpToken").value="";$("#mcpDisconnect").disabled=true;$("#mcpRunTask").disabled=true;setMcpStatus("Connection failed: "+error.message);}
+});
+$("#mcpDisconnect").addEventListener("click",disconnectMcpControlPlane);
+$("#mcpRunTask").addEventListener("click",async()=>{
+ const task=$("#mcpTask").value.trim();if(task.length<2){say("Describe the task first.");return;}
+ const button=$("#mcpRunTask");button.disabled=true;showMcpOutput("Matching configured agents and dispatching the task…");
+ try{const result=await mcpTool("execute_ai_task",{task,limit:Number($("#mcpAgentLimit").value)});showMcpOutput(result);await loadAgentRegistry();}
+ catch(error){showMcpOutput("Execution error: "+error.message);}
+ finally{button.disabled=!mcpConnected;}
+});
+
+const safeText=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+function renderAgentCatalogue(){
+ const query=$("#agentSearch").value.trim().toLowerCase(),category=$("#agentCategory").value,status=$("#agentStatus").value;
+ const filtered=agentCatalogue.filter(item=>{const hay=[item.name,item.provider,item.category,...(item.capabilities||[]),...(item.task_tags||[])].join(" ").toLowerCase();return (!query||hay.includes(query))&&(!category||item.category===category)&&(!status||item.status===status);});
+ $("#agentGrid").innerHTML=filtered.length?filtered.map(item=>{
+  const state=item.status||"catalog_only";
+  const tags=(item.capabilities||[]).slice(0,3).map(tag=>'<span class="agent-chip">'+safeText(tag)+'</span>').join("");
+  const actions=mcpConnected?'<div class="agent-card-actions"><button type="button" data-configure-model="'+safeText(item.id)+'">'+tr("agentConfigure")+'</button>'+(["configured","tested","degraded"].includes(state)?'<button type="button" data-test-model="'+safeText(item.id)+'">Test connector</button>':"")+'</div>':"";
+  return '<article class="agent-card"><div class="agent-card-top"><h3>'+safeText(item.name)+'</h3><span class="agent-state '+(state==="tested"?"tested":"")+'">'+safeText(state.replaceAll("_"," "))+'</span></div><div class="agent-provider">'+safeText(item.provider)+' · '+safeText(item.category)+' · '+safeText(item.access_mode)+'</div><div>'+tags+'</div>'+actions+'</article>';
+ }).join(""):'<div class="agent-empty">No matching catalogue entries.</div>';
+}
+async function loadAgentCatalogue(){
+ const grid=$("#agentGrid");if(!agentCatalogue.length)grid.innerHTML='<div class="agent-empty">Loading catalogue…</div>';
+ try{const response=await fetch("./ai-catalog.json",{cache:"no-store"});if(!response.ok)throw new Error("catalogue_http_"+response.status);const data=await response.json();if(!Array.isArray(data))throw new Error("catalogue_format_invalid");agentCatalogue=data;const counts={catalog_only:0,configured:0,tested:0,degraded:0,disabled:0};data.forEach(item=>{if(Object.hasOwn(counts,item.status))counts[item.status]++;});$("#agentTotal").textContent=data.length;$("#agentReady").textContent=counts.configured+counts.tested;$("#agentTested").textContent=counts.tested;$("#agentPending").textContent=counts.catalog_only;const categories=[...new Set(data.map(item=>item.category).filter(Boolean))].sort();$("#agentCategory").innerHTML='<option value="">All categories</option>'+categories.map(value=>'<option value="'+safeText(value)+'">'+safeText(value)+'</option>').join("");$("#agentNotice").textContent=lang==="fa"?"این فهرست شامل "+data.length+" مدخل است؛ تعداد متصل و آزمایش‌شده جداگانه نمایش داده می‌شود. ثبت در فهرست به معنی اتصال فعال نیست.":"Catalogue loaded: "+data.length+" entries. Configured and tested integrations are counted separately; catalogue presence does not mean a live connection.";renderAgentCatalogue();}
+ catch(error){grid.innerHTML='<div class="agent-empty">Catalogue could not be loaded: '+safeText(error.message)+'</div>';$("#agentNotice").textContent="Static catalogue unavailable. Check that ui/ai-catalog.json is deployed beside index.html.";}
+}
+let editingAgentId=null;
+function providerSecretName(provider){
+ const slug=String(provider||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+ return "MEHR_AI_API_KEY_"+slug;
+}
+function openAgentConfig(modelId){
+ const item=agentCatalogue.find(entry=>entry.id===modelId);if(!item)return;
+ editingAgentId=modelId;
+ $("#agentConfigTitle").textContent="Configure · "+item.name;
+ $("#agentModelId").value=item.model_id||"";
+ $("#agentEndpoint").value=item.endpoint||"";
+ $("#agentAccessMode").value=["openai_compatible","local_runtime"].includes(item.access_mode)?item.access_mode:"openai_compatible";
+ $("#agentAuthRequired").checked=item.auth_required!==false;
+ $("#agentCredentialHelp").textContent=item.auth_required===false
+  ?(lang==="fa"?"برای این مدل کلید ارائه‌دهنده لازم نیست. دسترسی سرور MCP به endpoint را بررسی کنید.":"No provider key is requested by this model. Confirm the endpoint is reachable from the MCP server.")
+  :(lang==="fa"?"کلید در داشبورد وارد نمی‌شود. ابتدا متغیر "+providerSecretName(item.provider)+" را در فایل محرمانه سمت سرور تنظیم و سرویس MCP را راه‌اندازی مجدد کنید؛ سپس پیکربندی را ذخیره کنید.":"No API key is entered in this dashboard. First provision "+providerSecretName(item.provider)+" in the server-side .env.mcp file and restart the MCP service; then save this configuration.");
+ $("#agentConfigStatus").textContent="";
+ $("#agentConfigPanel").hidden=false;
+ $("#agentConfigPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+$("#agentConfigClose").addEventListener("click",()=>{$("#agentConfigPanel").hidden=true;editingAgentId=null;});
+$("#agentConfigSave").addEventListener("click",async()=>{
+ if(!mcpConnected||!editingAgentId)return;
+ const current=agentCatalogue.find(entry=>entry.id===editingAgentId);if(!current)return;
+ const modelId=$("#agentModelId").value.trim(),endpoint=$("#agentEndpoint").value.trim();
+ if(!modelId||!endpoint){$("#agentConfigStatus").textContent="Model identifier and endpoint are required.";return;}
+ let parsed;try{parsed=new URL(endpoint);}catch{$("#agentConfigStatus").textContent="Enter a valid absolute endpoint URL.";return;}
+ const mode=$("#agentAccessMode").value;
+ if(parsed.protocol!=="https:"&&!(mode==="local_runtime"&&parsed.protocol==="http:"&&["localhost","127.0.0.1","::1"].includes(parsed.hostname))){$("#agentConfigStatus").textContent="Use HTTPS; HTTP is allowed only for a local runtime loopback endpoint.";return;}
+ const payload={...current,model_id:modelId,endpoint,access_mode:mode,auth_required:$("#agentAuthRequired").checked,status:"configured",verification_status:"unverified",last_verified_at:null,latency_ms:null};
+ const button=$("#agentConfigSave");button.disabled=true;$("#agentConfigStatus").textContent="Saving configuration to the authenticated tenant registry…";
+ try{const result=await mcpTool("register_ai_model",{model:payload});if(!result.saved){if(result.error==="provider_credentials_missing")throw new Error("Provision "+providerSecretName(current.provider)+" in the server-side .env.mcp file and restart MCP before saving.");throw new Error(result.error||"Model configuration was rejected.");}await loadAgentRegistry();$("#agentConfigStatus").textContent="Configuration saved. Ensure the server-side provider key is provisioned, then run Test connector.";say("Model configuration saved.");}
+ catch(error){$("#agentConfigStatus").textContent="Save failed: "+error.message;}
+ finally{button.disabled=false;}
+});
+$("#agentGrid").addEventListener("click",async event=>{
+ const configure=event.target.closest("[data-configure-model]");
+ if(configure&&mcpConnected){openAgentConfig(configure.dataset.configureModel);return;}
+ const button=event.target.closest("[data-test-model]");
+ if(!button||!mcpConnected)return;
+ button.disabled=true;
+ try{const result=await mcpTool("test_ai_connector",{model_id:button.dataset.testModel});showMcpOutput(result);await loadAgentRegistry();}
+ catch(error){showMcpOutput("Connector test failed: "+error.message);}
+ finally{button.disabled=false;}
+});
+$("#agentSearch").addEventListener("input",renderAgentCatalogue);$("#agentCategory").addEventListener("change",renderAgentCatalogue);$("#agentStatus").addEventListener("change",renderAgentCatalogue);$("#refreshAgents").addEventListener("click",()=>{agentCatalogue=[];void (mcpConnected?loadAgentRegistry():loadAgentCatalogue());});
+function getConnection(){return {url:sessionStorage.getItem("mehr-api-url")||"",token:sessionStorage.getItem("mehr-api-token")||""}}
+function showResult(message,isError=false){const panel=$("#resultPanel");panel.textContent=message;panel.classList.add("show");panel.style.borderColor=isError?"#d9a7a0":"#d9e7dc";}
+async function callHealth(){const c=getConnection();if(!c.url||!c.token)throw new Error("Configure the Worker URL and private token in Settings first.");const base=c.url.replace(/\/+$/,"");const r=await fetch(base+"/api/health",{headers:{Authorization:"Bearer "+c.token}});if(!r.ok)throw new Error("Health check failed (HTTP "+r.status+").");return await r.json();}
+$("#connectionForm").addEventListener("submit",e=>{e.preventDefault();const url=$("#apiUrl").value.trim().replace(/\/+$/,"");const token=$("#apiToken").value.trim();try{const parsed=new URL(url);if(parsed.protocol!=="https:")throw new Error("HTTPS is required.");if(token.length<32)throw new Error("Token must contain at least 32 characters.");sessionStorage.setItem("mehr-api-url",url);sessionStorage.setItem("mehr-api-token",token);$("#connectionStatus").textContent="Saved in this browser session. Use Test to verify.";say("Connection settings saved for this session.");}catch(err){$("#connectionStatus").textContent=err.message;}});
+$("#testConnection").addEventListener("click",async()=>{const status=$("#connectionStatus");status.textContent="Testing connection…";try{const url=$("#apiUrl").value.trim().replace(/\/+$/,"");const token=$("#apiToken").value.trim();const parsed=new URL(url);if(parsed.protocol!=="https:"||token.length<32)throw new Error("Enter a valid HTTPS Worker URL and a token of at least 32 characters.");const r=await fetch(url+"/api/health",{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw new Error("Health check failed (HTTP "+r.status+").");const data=await r.json();status.textContent=data.provider_configured?"Connected. Provider settings detected.":"Worker reachable, but AI provider secrets are not configured.";if(data.provider_configured)document.querySelector(".status span").textContent="API connected";}catch(err){status.textContent=err.message;}});
+$("#form").addEventListener("submit",async e=>{e.preventDefault();const prompt=$("#prompt").value.trim();if(!prompt){say(tr("empty"));$("#prompt").focus();return;}const c=getConnection();if(!c.url||!c.token){page("settings");say("Configure the private API connection first.");return;}const send=$("#form button[type=submit]");send.disabled=true;send.style.opacity=".6";showResult("Working…");try{const r=await fetch(c.url+"/api/generate",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+c.token},body:JSON.stringify({prompt})});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||("Request failed (HTTP "+r.status+")."));showResult(data.generated.text);document.querySelector(".status span").textContent="API connected";say("Generation completed.");}catch(err){showResult("Connection error: "+err.message,true);say("The request could not be completed.");}finally{send.disabled=false;send.style.opacity="";}});
+
+
+const liveState={mic:null,camera:null,muted:false};
+function updateLiveState(){
+ const micOn=!!liveState.mic?.getAudioTracks().some(t=>t.readyState==="live");
+ const camOn=!!liveState.camera?.getVideoTracks().some(t=>t.readyState==="live");
+ $("#liveMicState").textContent=micOn?(liveState.muted?"بی‌صدا":"فعال"):"خاموش";
+ $("#liveCameraState").textContent=camOn?"فعال":"خاموش";
+ $("#liveVisionState").textContent=camOn?(liveConnection?"دوربین متصل؛ ارسال نمونه‌ای":"پیش‌نمایش محلی؛ ارسال نشده"):"غیرفعال";
+ $("#liveMicToggle").disabled=!micOn;
+ $("#liveCameraStop").disabled=!camOn;
+ if(!liveConnection)$("#liveStatus").textContent=micOn||camOn?"تجهیزات محلی فعال · هنوز ارتباط شبکه‌ای شروع نشده":"آماده آزمایش تجهیزات · ارتباط هوش مصنوعی متصل نیست";
+}
+$("#liveMicStart").addEventListener("click",async()=>{
+ try{if(!navigator.mediaDevices?.getUserMedia)throw new Error("مرورگر یا اتصال امن از دسترسی رسانه پشتیبانی نمی‌کند.");if(liveState.mic)liveState.mic.getTracks().forEach(t=>t.stop());liveState.mic=await navigator.mediaDevices.getUserMedia({audio:true,video:false});liveState.muted=false;updateLiveState();say("میکروفون محلی فعال شد؛ ارسال شبکه‌ای انجام نمی‌شود.");}
+ catch(err){say("دسترسی میکروفون ناموفق: "+err.message);}
+});
+$("#liveMicToggle").addEventListener("click",()=>{
+ if(!liveState.mic)return;liveState.muted=!liveState.muted;liveState.mic.getAudioTracks().forEach(t=>t.enabled=!liveState.muted);updateLiveState();
+});
+$("#liveCameraStart").addEventListener("click",async()=>{
+ try{if(!navigator.mediaDevices?.getUserMedia)throw new Error("مرورگر یا اتصال امن از دسترسی رسانه پشتیبانی نمی‌کند.");if(liveState.camera)liveState.camera.getTracks().forEach(t=>t.stop());liveState.camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}}});$("#liveCameraPreview").srcObject=liveState.camera;$("#liveCameraPreview").hidden=false;$("#liveVideoPlaceholder").hidden=true;await $("#liveCameraPreview").play();updateLiveState();if(liveConnection){startSfuVideoBridge(liveConnection).catch(error=>{if(liveConnection)startLiveCameraSampling();$("#liveStatus").textContent="پل ویدئوی SFU آماده نشد؛ ارسال فریم‌های نمونه‌برداری‌شده فعال شد: "+error.message;});}say(liveConnection?"دوربین فعال شد؛ در حال اتصال مسیر ویدئوی SFU هستم.":"پیش‌نمایش دوربین فعال شد؛ هنوز ارسال شبکه‌ای انجام نمی‌شود.");}
+ catch(err){say("دسترسی دوربین ناموفق: "+err.message);}
+});
+function stopLiveCamera(){
+ const active=liveConnection;
+ if(active?.frameTimer){clearInterval(active.frameTimer);active.frameTimer=null;}
+ if(active?.sfuStarting)active.sfuCancel=true;
+ if(active?.sfu)stopSfuVideoBridge(active).catch(()=>null);
+ if(liveState.camera){liveState.camera.getTracks().forEach(t=>t.stop());liveState.camera=null;}
+ $("#liveCameraPreview").srcObject=null;$("#liveCameraPreview").hidden=true;$("#liveVideoPlaceholder").hidden=false;
+ if(active)$("#liveStatus").textContent="گفت‌وگوی صوتی همچنان متصل است؛ ارسال تصویر متوقف شد.";
+ updateLiveState();
+}
+function stopLiveDevices(){
+ stopLiveCamera();
+ if(liveState.mic){liveState.mic.getTracks().forEach(t=>t.stop());liveState.mic=null;}
+ liveState.muted=false;updateLiveState();
+}
+$("#liveCameraStop").addEventListener("click",stopLiveCamera);
+$("#liveStopAll").addEventListener("click",async()=>{await disconnectLiveSession();stopLiveDevices();say("تمام دسترسی‌های رسانه و ارتباط شبکه‌ای متوقف شد.");});
+window.addEventListener("pagehide",()=>{disconnectLiveSession();stopLiveDevices();});
+
+let liveConnection=null;
+let liveAccessToken=null;
+async function liveApi(path, options={}){
+ const token=liveAccessToken||$("#liveOidcToken").value.trim();
+ const base=getConnection().url.replace(/\/+$/,"");
+ if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
+ if(!token)throw new Error("توکن OIDC معتبر را وارد کنید.");
+ const response=await fetch(base+path,{...options,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok===false)throw new Error(data.error||("HTTP "+response.status));
+ return data;
+}
+function base64Url(bytes){
+ let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+async function getOidcPkceConfig(){
+ const base=getConnection().url.replace(/\/+$/,"");
+ if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
+ const response=await fetch(base+"/api/live/oidc/config");
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.ok)throw new Error(data.error||"تنظیمات ورود امن در سرور موجود نیست.");
+ return data;
+}
+async function beginOidcLogin(){
+ const config=await getOidcPkceConfig();
+ const random=new Uint8Array(32);crypto.getRandomValues(random);
+ const verifier=base64Url(random);
+ const stateBytes=new Uint8Array(24);crypto.getRandomValues(stateBytes);
+ const state=base64Url(stateBytes);
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+ const challenge=base64Url(new Uint8Array(digest));
+ sessionStorage.setItem("mehr-oidc-verifier",verifier);
+ sessionStorage.setItem("mehr-oidc-state",state);
+ const authorize=new URL(config.authorization_url);
+ authorize.searchParams.set("response_type","code");
+ authorize.searchParams.set("client_id",config.client_id);
+ authorize.searchParams.set("redirect_uri",config.redirect_uri);
+ authorize.searchParams.set("scope",config.scopes);
+ authorize.searchParams.set("state",state);
+ authorize.searchParams.set("code_challenge",challenge);
+ authorize.searchParams.set("code_challenge_method","S256");
+ location.assign(authorize.toString());
+}
+async function completeOidcCallback(){
+ const params=new URLSearchParams(location.search);
+ const code=params.get("code");
+ if(!code)return;
+ const status=$("#liveAuthStatus");
+ try{
+  const expectedState=sessionStorage.getItem("mehr-oidc-state");
+  const verifier=sessionStorage.getItem("mehr-oidc-verifier");
+  if(!expectedState||!verifier||params.get("state")!==expectedState)throw new Error("اعتبارسنجی state ناموفق بود.");
+  const config=await getOidcPkceConfig();
+  const form=new URLSearchParams({
+   grant_type:"authorization_code",code,redirect_uri:config.redirect_uri,
+   client_id:config.client_id,code_verifier:verifier
+  });
+  const tokenResponse=await fetch(config.token_url,{
+   method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()
+  });
+  const tokens=await tokenResponse.json().catch(()=>({}));
+  if(!tokenResponse.ok||typeof tokens.access_token!=="string"||!tokens.access_token)throw new Error(tokens.error_description||tokens.error||"تبادل کد ورود ناموفق بود.");
+  liveAccessToken=tokens.access_token;
+  status.textContent="ورود موفق؛ توکن فقط در حافظه همین صفحه نگهداری می‌شود.";
+  sessionStorage.removeItem("mehr-oidc-verifier");
+  sessionStorage.removeItem("mehr-oidc-state");
+ }catch(error){
+  status.textContent="ورود ناموفق: "+error.message;
+ }finally{
+  history.replaceState(null,"",location.pathname+location.hash);
+ }
+}
+$("#liveOidcLogin").addEventListener("click",async()=>{
+ const button=$("#liveOidcLogin");button.disabled=true;
+ try{await beginOidcLogin();}catch(error){$("#liveAuthStatus").textContent="ورود امن فعال نیست: "+error.message;button.disabled=false;}
+});
+void completeOidcCallback();
+function waitForPeerConnected(pc,timeoutMs){
+ if(pc.connectionState==="connected")return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>{pc.removeEventListener("connectionstatechange",check);reject(new Error("WebRTC connection timeout: "+pc.connectionState));},timeoutMs);
+  function check(){
+   if(pc.connectionState==="connected"){clearTimeout(timeout);pc.removeEventListener("connectionstatechange",check);resolve();}
+   else if(pc.connectionState==="failed"||pc.connectionState==="closed"){clearTimeout(timeout);pc.removeEventListener("connectionstatechange",check);reject(new Error("WebRTC connection "+pc.connectionState));}
+  }
+  pc.addEventListener("connectionstatechange",check);
+ });
+}
+function waitForIceGathering(pc){
+ if(pc.iceGatheringState==="complete")return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>{pc.removeEventListener("icegatheringstatechange",check);reject(new Error("ICE gathering timeout"));},12000);
+  function check(){if(pc.iceGatheringState==="complete"){clearTimeout(timeout);pc.removeEventListener("icegatheringstatechange",check);resolve();}}
+  pc.addEventListener("icegatheringstatechange",check);
+ });
+}
+async function disconnectLiveSession(){
+ const active=liveConnection;liveConnection=null;
+ if(active?.relay){if(active.frameTimer)clearInterval(active.frameTimer);try{active.socket?.close(1000,"user disconnected");}catch{}try{active.worklet?.disconnect();active.source?.disconnect();active.silentOutput?.disconnect();}catch{}if(active.audioContext)await active.audioContext.close().catch(()=>{});$("#liveRemoteAudio").srcObject=null;updateLiveGuidanceState("جلسه قطع است");$("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;$("#liveAgentState").textContent="قطع";updateLiveState();return;}
+ if(active?.frameTimer)clearInterval(active.frameTimer);
+ if(active?.sfuStarting)active.sfuCancel=true;
+ if(active?.sfu)await stopSfuVideoBridge(active).catch(()=>null);
+ if(active?.pc){active.pc.ontrack=null;active.pc.close();}
+ $("#liveRemoteAudio").srcObject=null;
+ updateLiveGuidanceState("جلسه قطع است");
+ $("#liveVisionState").textContent=liveState.camera?"پیش‌نمایش محلی؛ ارسال نشده":"غیرفعال";
+ $("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;
+ $("#liveAgentState").textContent="قطع";
+ updateLiveState();
+}
+async function createRealtimeCall(sdp,cameraConsent){
+ const token=liveAccessToken||$("#liveOidcToken").value.trim();
+ const base=getConnection().url.replace(/\/+$/,"");
+ if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
+ if(!token)throw new Error("توکن OIDC معتبر را وارد کنید.");
+ const response=await fetch(base+"/api/live/realtime/calls",{
+  method:"POST",
+  headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({sessionDescription:sdp,consent:{microphone:true,camera:cameraConsent}})
+ });
+ if(!response.ok){
+  const data=await response.json().catch(()=>({}));
+  throw new Error(data.error||("HTTP "+response.status));
+ }
+ const answer=await response.text();
+ if(!answer.startsWith("v=0")||answer.length<20)throw new Error("پاسخ SDP سرویس معتبر نیست.");
+ return answer;
+}
+let liveVisionFramesSent=0;
+function updateLiveGuidanceState(label){
+ const state=$("#liveGuidanceState");
+ if(state)state.textContent=label;
+}
+function appendLiveGuidance(text,reset=false){
+ const panel=$("#liveGuidanceText");
+ if(!panel)return;
+ if(reset||panel.textContent.startsWith("پس از اتصال، دستور بعدی"))panel.textContent="";
+ if(!text)return;
+ panel.textContent+=text;
+ const time=$("#liveGuidanceTime");
+ if(time)time.textContent="آخرین پاسخ · "+new Date().toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function recordLiveFrameSent(){
+ liveVisionFramesSent+=1;
+ $("#liveVisionFrames").textContent=liveVisionFramesSent.toLocaleString("fa-IR");
+ $("#liveVisionLastFrame").textContent=new Date().toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ $("#liveVisionState").textContent="ارسال فریم نمونه‌ای";
+}
+function appendLiveTranscript(text){
+ if(!text)return;
+ const panel=$("#liveTranscript");
+ if(panel.textContent.startsWith("پس از اتصال"))panel.textContent="";
+ panel.textContent=(panel.textContent+" "+text).trim();
+ panel.scrollTop=panel.scrollHeight;
+}
+function bindRealtimeEvents(channel){
+ const streamedItems=new Set();
+ channel.addEventListener("open",()=>{
+  updateLiveGuidanceState("ارتباط رویداد برقرار است");
+ });
+ channel.addEventListener("message",event=>{
+  let data;try{data=JSON.parse(event.data);}catch{return;}
+  const itemKey=data.item_id||data.response_id||"";
+  if(data.type==="response.created"){
+   appendLiveGuidance("",true);
+   updateLiveGuidanceState("در حال تحلیل و آماده‌سازی پاسخ");
+  }else if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){
+   if(itemKey&&!streamedItems.has(itemKey)){streamedItems.add(itemKey);appendLiveTranscript("MEHR: ");}
+   appendLiveGuidance(data.delta||"");
+   appendLiveTranscript(data.delta||"");
+  }else if(data.type==="conversation.item.input_audio_transcription.delta"){
+   if(itemKey&&!streamedItems.has(itemKey)){streamedItems.add(itemKey);appendLiveTranscript("شما: ");}
+   appendLiveTranscript(data.delta||"");
+  }else if(data.type==="conversation.item.input_audio_transcription.completed"||data.type==="response.output_audio_transcript.done"){
+   if(itemKey&&streamedItems.has(itemKey)){appendLiveTranscript("\n");streamedItems.delete(itemKey);}
+   else if(data.transcript)appendLiveTranscript("\n"+data.transcript);
+  }else if(data.type==="response.done"){
+   updateLiveGuidanceState("پاسخ آماده است");
+  }else if(data.type==="error"){
+   const message=data.error?.message||"خطای نامشخص در موتور بلادرنگ";
+   updateLiveGuidanceState("نیازمند بررسی اتصال");
+   $("#liveStatus").textContent="خطای موتور زنده: "+message;
+   console.warn("Realtime event error:",message);
+  }
+ });
+ channel.addEventListener("close",()=>updateLiveGuidanceState("کانال رویداد بسته شد"));
+}
+async function stopSfuVideoBridge(active){
+ const sfu=active?.sfu;
+ if(!sfu)return;
+ active.sfu=null;
+ if(sfu.socket&&sfu.socket.readyState<2)try{sfu.socket.close(1000,"camera stopped");}catch{}
+ if(sfu.pc)try{sfu.pc.close();}catch{}
+ if(sfu.sessionId)await liveApi("/api/live/sessions/"+encodeURIComponent(sfu.sessionId),{method:"DELETE"});
+}
+async function startSfuVideoBridge(active){
+ if(!active||active.sfu||active.sfuStarting||!liveState.camera||!liveState.mic)return;
+ active.sfuCancel=false;
+ active.sfuStarting=(async()=>{
+  let sessionId=null,pc=null,socket=null;
+  try{
+   const micTrack=liveState.mic.getAudioTracks().find(track=>track.readyState==="live");
+   const cameraTrack=liveState.camera.getVideoTracks().find(track=>track.readyState==="live");
+   if(!micTrack||!cameraTrack)throw new Error("میکروفون و دوربین باید فعال باشند.");
+   const created=await liveApi("/api/live/sessions",{method:"POST",body:JSON.stringify({mode:"voice_vision",consent:{microphone:true,camera:true}})});
+   sessionId=created.session?.id;
+   if(!sessionId)throw new Error("شناسه نشست SFU دریافت نشد.");
+   pc=new RTCPeerConnection();
+   const micSender=pc.addTrack(micTrack,liveState.mic);
+   const cameraSender=pc.addTrack(cameraTrack,liveState.camera);
+   const offer=await pc.createOffer();
+   await pc.setLocalDescription(offer);
+   await waitForIceGathering(pc);
+   const transceivers=pc.getTransceivers();
+   const micMid=transceivers.find(item=>item.sender===micSender)?.mid;
+   const cameraMid=transceivers.find(item=>item.sender===cameraSender)?.mid;
+   if(micMid===null||micMid===undefined||cameraMid===null||cameraMid===undefined)throw new Error("شناسه ترک‌های WebRTC آماده نشد.");
+   const published=await liveApi("/api/live/sessions/"+encodeURIComponent(sessionId)+"/publish",{
+    method:"POST",body:JSON.stringify({sessionDescription:{type:"offer",sdp:pc.localDescription.sdp},tracks:[
+     {location:"local",mid:String(micMid),trackName:"microphone"},
+     {location:"local",mid:String(cameraMid),trackName:"camera"}
+    ]})
+   });
+   if(published.partial)throw new Error("انتشار همه ترک‌های صوت/تصویر کامل نشد.");
+   await pc.setRemoteDescription(published.sessionDescription);
+   if(published.sessionDescription.type==="offer"){
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering(pc);
+    await liveApi("/api/live/sessions/"+encodeURIComponent(sessionId)+"/renegotiate",{
+     method:"PUT",body:JSON.stringify({sessionDescription:{type:"answer",sdp:pc.localDescription.sdp}})
+    });
+   }
+   await waitForPeerConnected(pc,20000);
+   if(active.sfuCancel||liveConnection!==active||!liveState.camera)throw new Error("ارسال دوربین پیش از تکمیل لغو شد.");
+   const adapter=await liveApi("/api/live/sessions/"+encodeURIComponent(sessionId)+"/video-adapter",{method:"POST",body:"{}"});
+   if(typeof adapter.viewer_url!=="string"||!adapter.viewer_url.startsWith("wss://"))throw new Error("نشانی امن دریافت فریم معتبر نیست.");
+   if(typeof adapter.viewer_ticket!=="string"||! /^[a-f0-9]{64}$/.test(adapter.viewer_ticket))throw new Error("مجوز یک‌بارمصرف دریافت تصویر معتبر نیست.");
+   socket=new WebSocket(adapter.viewer_url,["mehr.viewer","mehr-ticket."+adapter.viewer_ticket]);socket.binaryType="arraybuffer";
+   await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error("مهلت اتصال دریافت تصویر تمام شد.")),10000);
+    socket.addEventListener("open",()=>{clearTimeout(timeout);resolve();},{once:true});
+    socket.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("اتصال دریافت تصویر برقرار نشد."));},{once:true});
+   });
+   if(active.sfuCancel||liveConnection!==active)throw new Error("نشست ویدئو لغو شد.");
+   socket.addEventListener("message",async event=>{
+    if(document.hidden||!active.channel||active.channel.readyState!=="open"||active.channel.bufferedAmount>512*1024)return;
+    if(!(event.data instanceof ArrayBuffer)||event.data.byteLength>1024*1024)return;
+    const blob=new Blob([event.data],{type:"image/jpeg"});
+    const imageUrl=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>resolve(null);reader.readAsDataURL(blob);});
+    if(typeof imageUrl!=="string"||active.channel.readyState!=="open"||active.channel.bufferedAmount>512*1024)return;
+    active.channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}}));
+    recordLiveFrameSent();
+   });
+   socket.addEventListener("close",()=>{
+    if(active.sfu?.socket!==socket)return;
+    $("#liveStatus").textContent="مسیر تصویر SFU قطع شد؛ در حال فعال‌سازی مسیر جایگزین تصویر هستم.";
+    void stopSfuVideoBridge(active).finally(()=>{
+     if(liveConnection===active&&liveState.camera){
+      startLiveCameraSampling();
+      $("#liveStatus").textContent="صوت زنده برقرار است؛ تصویر از مسیر جایگزین فریم‌های نمونه‌ای ارسال می‌شود.";
+     }
+    });
+   });
+   active.sfu={sessionId,pc,socket};
+   if(active.frameTimer){clearInterval(active.frameTimer);active.frameTimer=null;}
+   $("#liveStatus").textContent="صوت زنده متصل است؛ تصویر دوربین از مسیر SFU با فریم‌های JPEG دریافت می‌شود.";
+  }catch(error){
+   if(socket&&socket.readyState<2)try{socket.close();}catch{}
+   if(pc)try{pc.close();}catch{}
+   if(sessionId)await liveApi("/api/live/sessions/"+encodeURIComponent(sessionId),{method:"DELETE"}).catch(()=>null);
+   throw error;
+  }finally{active.sfuStarting=null;}
+ })();
+ return active.sfuStarting;
+}
+function startLiveCameraSampling(){
+ const active=liveConnection;
+ if(!active||active.frameTimer||!active.channel||!liveState.camera)return;
+ active.frameTimer=setInterval(()=>sendSampledCameraFrame(active.channel),3000);
+ sendSampledCameraFrame(active.channel);
+}
+function sendSampledCameraFrame(channel){
+ if(document.hidden||channel.readyState!=="open"||channel.bufferedAmount>512*1024||!liveState.camera||!$("#liveCameraPreview").videoWidth)return;
+ const video=$("#liveCameraPreview");
+ const scale=Math.min(1,640/video.videoWidth);
+ const canvas=document.createElement("canvas");
+ canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+ canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+ const context=canvas.getContext("2d");
+ context.drawImage(video,0,0,canvas.width,canvas.height);
+ const imageUrl=canvas.toDataURL("image/jpeg",0.62);
+ channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}}));
+ recordLiveFrameSent();
+}
+
+/* Experimental primary WebSocket relay. Enable only with ?primaryRelay=1; WebRTC remains default. */
+function primaryRelayEnabled(){return new URLSearchParams(location.search).get("primaryRelay")==="1";}
+function relaySend(active,event){if(active?.socket?.readyState!==WebSocket.OPEN)throw new Error("کانال رله آماده نیست.");active.socket.send(JSON.stringify(event));}
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return btoa(binary);}
+async function startPrimaryRelay(){
+ let socket=null,active=null,audioContext=null;
+ try{
+ const micTrack=liveState.mic?.getAudioTracks().find(t=>t.readyState==="live");
+ if(!micTrack)throw new Error("ابتدا میکروفون را فعال کنید.");
+ if(liveConnection)throw new Error("یک جلسهٔ زنده از قبل برقرار است.");
+ const base=getConnection().url.replace(/\/+$/,"");
+ const token=liveAccessToken||$("#liveOidcToken").value.trim();
+ if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
+ if(!token)throw new Error("ابتدا ورود OIDC را انجام دهید.");
+ const cameraTrack=liveState.camera?.getVideoTracks().find(t=>t.readyState==="live");
+ const consent={microphone:true,camera:!!cameraTrack};
+ const ticketResponse=await fetch(base+"/api/live/relay/tickets",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({consent})});
+ const ticket=await ticketResponse.json().catch(()=>({}));
+ if(!ticketResponse.ok||!ticket.websocket_url||!Array.isArray(ticket.websocket_protocols))throw new Error(ticket.error||("صدور مجوز رله ناموفق؛ HTTP "+ticketResponse.status));
+ socket=new WebSocket(ticket.websocket_url,ticket.websocket_protocols);
+ socket.binaryType="arraybuffer";
+ await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error("مهلت اتصال رله تمام شد.")),12000);socket.addEventListener("open",()=>{clearTimeout(timeout);resolve();},{once:true});socket.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("اتصال رله برقرار نشد."));},{once:true});});
+ active={relay:true,socket,frameTimer:null,audioContext:null,worklet:null,source:null,nextPlayTime:0};
+ liveConnection=active;
+ socket.addEventListener("message",event=>{
+  let data;try{data=JSON.parse(event.data);}catch{return;}
+  if(data.type==="input_audio_buffer.speech_stopped"){try{relaySend(active,{type:"response.create",response:{max_output_tokens:512,output_modalities:["audio"]}});}catch(error){$("#liveStatus").textContent=error.message;}}
+  else if(data.type==="response.output_audio.delta"&&typeof data.delta==="string"){try{playRelayPcm(active,data.delta);}catch(error){$("#liveStatus").textContent="پخش صوت ناموفق: "+error.message;}}
+  else if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){appendLiveGuidance(data.delta||"");appendLiveTranscript(data.delta||"");}
+  else if(data.type==="conversation.item.input_audio_transcription.delta"){appendLiveTranscript("شما: "+(data.delta||""));}
+  else if(data.type==="response.created"){appendLiveGuidance("",true);updateLiveGuidanceState("در حال پاسخ‌گویی");}
+  else if(data.type==="response.done"){updateLiveGuidanceState("پاسخ آماده است");}
+  else if(data.type==="error"){$("#liveStatus").textContent="خطای رله: "+(data.error?.message||"نامشخص");}
+ });
+ socket.addEventListener("close",()=>{if(liveConnection===active){updateLiveGuidanceState("رله قطع شد");$("#liveAgentState").textContent="قطع";}});
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ audioContext=new AudioContextClass();
+ await audioContext.resume();
+ const source=audioContext.createMediaStreamSource(liveState.mic);
+ const workletSource=`class MehrPcmCapture extends AudioWorkletProcessor{constructor(){super();this.buf=[];this.pos=0;this.prev=0;this.hasPrev=false;}process(inputs){const x=inputs[0]?.[0];if(!x)return true;const step=sampleRate/24000;for(let i=0;i<x.length;i++){const cur=x[i];if(!this.hasPrev){this.prev=cur;this.hasPrev=true;continue;}while(this.pos<1){const v=this.prev+(cur-this.prev)*this.pos;const clamped=Math.max(-1,Math.min(1,v));this.buf.push(clamped<0?clamped*32768:clamped*32767);this.pos+=step;}this.pos-=1;this.prev=cur;}while(this.buf.length>=2048){const chunk=this.buf.splice(0,2048);const b=new ArrayBuffer(chunk.length*2),v=new DataView(b);for(let i=0;i<chunk.length;i++)v.setInt16(i*2,chunk[i],true);this.port.postMessage(b,[b]);}return true;}}
+registerProcessor("mehr-pcm-capture",MehrPcmCapture);`;
+ const moduleUrl=URL.createObjectURL(new Blob([workletSource],{type:"text/javascript"}));
+ try{await audioContext.audioWorklet.addModule(moduleUrl);}finally{URL.revokeObjectURL(moduleUrl);}
+ const worklet=new AudioWorkletNode(audioContext,"mehr-pcm-capture");
+ worklet.port.onmessage=e=>{if(liveConnection!==active||socket.readyState!==WebSocket.OPEN)return;try{relaySend(active,{type:"input_audio_buffer.append",audio:bytesToBase64(new Uint8Array(e.data))});}catch(error){$("#liveStatus").textContent=error.message;}};
+ const silentOutput=audioContext.createGain();silentOutput.gain.value=0;source.connect(worklet);worklet.connect(silentOutput);silentOutput.connect(audioContext.destination);
+ active.audioContext=audioContext;active.source=source;active.worklet=worklet;active.silentOutput=silentOutput;
+ if(cameraTrack){active.frameTimer=setInterval(()=>sendPrimaryRelayFrame(active),3000);sendPrimaryRelayFrame(active);}
+ $("#liveDisconnect").disabled=false;$("#liveAgentState").textContent="متصل";updateLiveGuidanceState("رله صوتی برقرار است");
+ $("#liveStatus").textContent="رله آزمایشی فعال است؛ برای قطع، از دکمه قطع ارتباط استفاده کنید.";
+ }catch(error){
+  if(active?.frameTimer)clearInterval(active.frameTimer);
+  try{active?.worklet?.disconnect();active?.source?.disconnect();active?.silentOutput?.disconnect();}catch{}
+  if(audioContext)await audioContext.close().catch(()=>{});
+  if(socket&&socket.readyState<2)try{socket.close(1011,"relay setup failed");}catch{}
+  if(liveConnection===active)liveConnection=null;
+  throw error;
+ }
+}
+function playRelayPcm(active,encoded){
+ const binary=atob(encoded),samples=new Int16Array(binary.length/2);
+ for(let i=0;i<samples.length;i++)samples[i]=(binary.charCodeAt(i*2)|(binary.charCodeAt(i*2+1)<<8));
+ const ctx=active.audioContext;if(!ctx||!samples.length)return;
+ const buffer=ctx.createBuffer(1,samples.length,24000),channel=buffer.getChannelData(0);
+ for(let i=0;i<samples.length;i++)channel[i]=samples[i]/32768;
+ const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);
+ const start=Math.max(ctx.currentTime+0.03,active.nextPlayTime||0);node.start(start);active.nextPlayTime=start+buffer.duration;
+}
+function sendPrimaryRelayFrame(active){
+ if(document.hidden||active.socket.readyState!==WebSocket.OPEN||active.socket.bufferedAmount>512*1024||!liveState.camera)return;
+ const video=$("#liveCameraPreview");if(!video.videoWidth)return;
+ const scale=Math.min(1,640/video.videoWidth),canvas=document.createElement("canvas");
+ canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+ const context=canvas.getContext("2d");context.drawImage(video,0,0,canvas.width,canvas.height);
+ const imageUrl=canvas.toDataURL("image/jpeg",0.58);
+ if(imageUrl.length>690000)return;
+ try{relaySend(active,{type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}});recordLiveFrameSent();}catch(error){$("#liveStatus").textContent=error.message;}
+}
+
+$("#liveConnect").addEventListener("click",async()=>{
+ const connect=$("#liveConnect");
+ if(primaryRelayEnabled()){connect.disabled=true;try{await startPrimaryRelay();say("رله آزمایشی متصل شد.");}catch(error){$("#liveStatus").textContent="اتصال رله ناموفق: "+error.message;$("#liveAgentState").textContent="خطا";}finally{connect.disabled=!!liveConnection;}return;}
+ if(liveConnection){say("ارتباط صوتی از قبل برقرار است.");return;}
+ connect.disabled=true;
+ liveVisionFramesSent=0;
+ $("#liveVisionFrames").textContent="۰";
+ $("#liveVisionLastFrame").textContent="—";
+ updateLiveGuidanceState("در حال برقراری ارتباط");
+ let pc=null,channel=null;
+ try{
+  const audioTrack=liveState.mic?.getAudioTracks().find(t=>t.readyState==="live");
+  if(!audioTrack)throw new Error("ابتدا میکروفون را فعال کنید.");
+  const cameraTrack=liveState.camera?.getVideoTracks().find(t=>t.readyState==="live");
+  pc=new RTCPeerConnection();
+  const remoteStream=new MediaStream();
+  pc.ontrack=event=>{
+   remoteStream.addTrack(event.track);
+   const playback=$("#liveRemoteAudio");
+   playback.srcObject=event.streams?.[0]||remoteStream;
+   const playResult=playback.play();
+   if(playResult?.catch)playResult.catch(()=>{$("#liveStatus").textContent="صدا دریافت شده؛ برای فعال‌شدن پخش، صدای مرورگر را مجاز کنید.";});
+  };
+  pc.addEventListener("connectionstatechange",()=>{
+   if(liveConnection?.pc!==pc)return;
+   if(pc.connectionState==="disconnected")$("#liveStatus").textContent="اختلال شبکه؛ WebRTC در حال تلاش برای بازیابی است.";
+   if(pc.connectionState==="failed"||pc.connectionState==="closed"){
+    $("#liveStatus").textContent="ارتباط صوتی به‌دلیل خطای شبکه قطع شد؛ منابع نشست در حال پاک‌سازی هستند.";
+    void disconnectLiveSession().finally(()=>{
+     $("#liveAgentState").textContent="قطع";
+     $("#liveStatus").textContent="ارتباط صوتی قطع شد و منابع نشست پاک‌سازی شدند؛ دوباره متصل شوید.";
+     updateLiveState();
+    });
+   }
+  });
+  pc.addTrack(audioTrack,liveState.mic);
+  channel=pc.createDataChannel("oai-events");
+  bindRealtimeEvents(channel);
+  channel.addEventListener("close",()=>{
+   if(liveConnection?.channel===channel)$("#liveStatus").textContent="کانال رویداد بسته شد؛ وضعیت صوت را جداگانه بررسی کنید.";
+  });
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitForIceGathering(pc);
+  const answer=await createRealtimeCall(pc.localDescription.sdp,!!cameraTrack);
+  await pc.setRemoteDescription({type:"answer",sdp:answer});
+  await waitForPeerConnected(pc,20000);
+  liveConnection={pc,channel,frameTimer:null};
+  $("#liveDisconnect").disabled=false;
+  $("#liveAgentState").textContent="متصل";
+  if(cameraTrack){
+   try{await startSfuVideoBridge(liveConnection);}
+   catch(error){startLiveCameraSampling();$("#liveStatus").textContent="پل ویدئوی SFU آماده نشد؛ حالت فریم ثابت فعال شد: "+error.message;}
+  }else $("#liveStatus").textContent="گفت‌وگوی صوتی بلادرنگ متصل است.";
+  say("ارتباط صوتی با موتور بلادرنگ برقرار شد.");
+ }catch(err){
+  if(pc)pc.close();
+  $("#liveAgentState").textContent="خطا";
+  $("#liveStatus").textContent="اتصال زنده ناموفق: "+err.message;
+  say("ارتباط زنده برقرار نشد.");
+ }finally{connect.disabled=!!liveConnection;}
+});
+$("#liveDisconnect").addEventListener("click",async()=>{await disconnectLiveSession();$("#liveStatus").textContent="ارتباط با مدل قطع شد؛ پیش‌نمایش‌های محلی مستقل هستند.";});
+language("fa");
+page("live");
+</script></body></html>
