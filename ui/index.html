@@ -283,6 +283,21 @@ html[dir=rtl] .brandcopy{letter-spacing:0}
 .agent-card-actions button{font-size:12px;padding:7px 10px}
 
 
+/* Live Engineer guidance and visual evidence */
+#livePanel .live-guidance{margin-top:16px;padding:17px 18px;border:1px solid #3a566b;border-radius:15px;background:linear-gradient(125deg,rgba(43,75,91,.62),rgba(22,39,58,.92));color:#eaf3f4;min-height:145px}
+#livePanel .live-guidance-head,#livePanel .live-guidance-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#livePanel .live-guidance-head{font-size:11px;font-weight:700;color:#c5e0d9}
+#livePanel .live-guidance-head>span:first-child{display:flex;align-items:center;gap:9px}
+#livePanel .live-guidance-mark{width:8px;height:8px;border-radius:50%;background:#76c9ae;box-shadow:0 0 0 5px rgba(118,201,174,.13)}
+#livePanel #liveGuidanceState{font-size:10px;font-weight:500;color:#b9c9d4}
+#livePanel #liveGuidanceText{min-height:55px;margin:15px 0;color:#f2f6f7;font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+#livePanel .live-guidance-foot{padding-top:10px;border-top:1px solid rgba(202,225,230,.14);font-size:9px;letter-spacing:.6px;color:#91a9b8}
+#livePanel .live-evidence{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:13px;padding:11px 13px;border:1px solid #34495e;border-radius:11px;background:rgba(9,20,34,.45);color:#b9cad8;font-size:10px}
+#livePanel .live-evidence b{color:#e6f3ef;font-weight:650}
+#livePanel .live-evidence span{display:inline-flex;gap:5px}
+#livePanel .live-side .live-transcript{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:700px){#livePanel .live-guidance{padding:14px;min-height:130px}#livePanel #liveGuidanceText{font-size:12px;min-height:48px}#livePanel .live-evidence{gap:8px 12px}}
+
 /* MEHR Live Engineer — immersive engineering workspace */
 #livePanel{max-width:1600px}
 #livePanel .eyebrow{color:#8aa99c;letter-spacing:2px}
@@ -406,6 +421,14 @@ body.dark #livePanel .live-transcript,body.dark #livePanel details{background:#1
         <video id="liveCameraPreview" autoplay playsinline muted hidden></video>
         <div class="live-video-placeholder" id="liveVideoPlaceholder">◉<br>پیش‌نمایش دوربین پس از اجازه شما اینجا نمایش داده می‌شود</div>
       </div>
+      <section class="live-guidance" aria-live="polite" aria-atomic="false">
+        <div class="live-guidance-head">
+          <span><i class="live-guidance-mark"></i>راهنمای مرحله جاری</span>
+          <span id="liveGuidanceState">در انتظار اتصال</span>
+        </div>
+        <p id="liveGuidanceText">پس از اتصال، دستور بعدی ایجنت مهندسی در این قسمت نمایش داده می‌شود. هر مرحله را انجام دهید و اجازه دهید تصویر یا نتیجه جدید بررسی شود.</p>
+        <div class="live-guidance-foot"><span>MEHR LIVE ENGINEER</span><span id="liveGuidanceTime">هنوز پاسخی دریافت نشده</span></div>
+      </section>
       <div class="live-controls">
         <button type="button" id="liveMicStart">فعال‌سازی میکروفون</button>
         <button type="button" id="liveMicToggle" disabled>قطع میکروفون</button>
@@ -413,7 +436,12 @@ body.dark #livePanel .live-transcript,body.dark #livePanel details{background:#1
         <button type="button" id="liveCameraStop" disabled>توقف دوربین</button>
         <button type="button" id="liveStopAll">پایان آزمایش</button>
       </div>
-      <p class="live-note">صدا فقط هنگام اتصال به مدل ارسال می‌شود؛ در صورت فعال‌بودن دوربین، فریم‌های ثابت هر ۳ ثانیه ارسال می‌شوند. برای توقف، «پایان آزمایش» را بزنید.</p>
+      <div class="live-evidence" aria-live="polite">
+        <span>وضعیت تصویر: <b id="liveVisionState">غیرفعال</b></span>
+        <span>فریم‌های ارسالی: <b id="liveVisionFrames">۰</b></span>
+        <span>آخرین ارسال: <b id="liveVisionLastFrame">—</b></span>
+      </div>
+      <p class="live-note">صدا فقط هنگام اتصال به مدل ارسال می‌شود؛ تصویر به‌صورت فریم‌های نمونه‌برداری‌شده ارسال می‌شود، نه ویدئوی پیوسته. برای توقف کامل، «پایان آزمایش» را بزنید.</p>
     </div>
     <aside class="live-side">
       <h2 class="live-title" style="font-size:15px">اتصال واقعی به سرور</h2>
@@ -699,6 +727,7 @@ function updateLiveState(){
  const camOn=!!liveState.camera?.getVideoTracks().some(t=>t.readyState==="live");
  $("#liveMicState").textContent=micOn?(liveState.muted?"بی‌صدا":"فعال"):"خاموش";
  $("#liveCameraState").textContent=camOn?"فعال":"خاموش";
+ $("#liveVisionState").textContent=camOn?(liveConnection?"دوربین متصل؛ ارسال نمونه‌ای":"پیش‌نمایش محلی؛ ارسال نشده"):"غیرفعال";
  $("#liveMicToggle").disabled=!micOn;
  $("#liveCameraStop").disabled=!camOn;
  if(!liveConnection)$("#liveStatus").textContent=micOn||camOn?"تجهیزات محلی فعال · هنوز ارتباط شبکه‌ای شروع نشده":"آماده آزمایش تجهیزات · ارتباط هوش مصنوعی متصل نیست";
@@ -837,6 +866,8 @@ async function disconnectLiveSession(){
  if(active?.sfu)await stopSfuVideoBridge(active).catch(()=>null);
  if(active?.pc){active.pc.ontrack=null;active.pc.close();}
  $("#liveRemoteAudio").srcObject=null;
+ updateLiveGuidanceState("جلسه قطع است");
+ $("#liveVisionState").textContent=liveState.camera?"پیش‌نمایش محلی؛ ارسال نشده":"غیرفعال";
  $("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;
  $("#liveAgentState").textContent="قطع";
  updateLiveState();
@@ -859,6 +890,25 @@ async function createRealtimeCall(sdp,cameraConsent){
  if(!answer.startsWith("v=0")||answer.length<20)throw new Error("پاسخ SDP سرویس معتبر نیست.");
  return answer;
 }
+let liveVisionFramesSent=0;
+function updateLiveGuidanceState(label){
+ const state=$("#liveGuidanceState");
+ if(state)state.textContent=label;
+}
+function appendLiveGuidance(text,reset=false){
+ const panel=$("#liveGuidanceText");
+ if(!panel||!text)return;
+ if(reset||panel.textContent.startsWith("پس از اتصال، دستور بعدی"))panel.textContent="";
+ panel.textContent+=text;
+ const time=$("#liveGuidanceTime");
+ if(time)time.textContent="آخرین پاسخ · "+new Date().toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function recordLiveFrameSent(){
+ liveVisionFramesSent+=1;
+ $("#liveVisionFrames").textContent=liveVisionFramesSent.toLocaleString("fa-IR");
+ $("#liveVisionLastFrame").textContent=new Date().toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+ $("#liveVisionState").textContent="ارسال فریم نمونه‌ای";
+}
 function appendLiveTranscript(text){
  if(!text)return;
  const panel=$("#liveTranscript");
@@ -868,19 +918,35 @@ function appendLiveTranscript(text){
 }
 function bindRealtimeEvents(channel){
  const streamedItems=new Set();
+ channel.addEventListener("open",()=>{
+  updateLiveGuidanceState("ارتباط رویداد برقرار است");
+ });
  channel.addEventListener("message",event=>{
   let data;try{data=JSON.parse(event.data);}catch{return;}
   const itemKey=data.item_id||data.response_id||"";
-  if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"||data.type==="conversation.item.input_audio_transcription.delta"){
-   if(itemKey)streamedItems.add(itemKey);
-   appendLiveTranscript(data.delta);
+  if(data.type==="response.created"){
+   appendLiveGuidance("",true);
+   updateLiveGuidanceState("در حال تحلیل و آماده‌سازی پاسخ");
+  }else if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){
+   if(itemKey&&!streamedItems.has(itemKey)){streamedItems.add(itemKey);appendLiveTranscript("MEHR: ");}
+   appendLiveGuidance(data.delta||"");
+   appendLiveTranscript(data.delta||"");
+  }else if(data.type==="conversation.item.input_audio_transcription.delta"){
+   if(itemKey&&!streamedItems.has(itemKey)){streamedItems.add(itemKey);appendLiveTranscript("شما: ");}
+   appendLiveTranscript(data.delta||"");
   }else if(data.type==="conversation.item.input_audio_transcription.completed"||data.type==="response.output_audio_transcript.done"){
    if(itemKey&&streamedItems.has(itemKey)){appendLiveTranscript("\n");streamedItems.delete(itemKey);}
-   else appendLiveTranscript("\n"+(data.transcript||""));
+   else if(data.transcript)appendLiveTranscript("\n"+data.transcript);
+  }else if(data.type==="response.done"){
+   updateLiveGuidanceState("پاسخ آماده است");
   }else if(data.type==="error"){
-   console.warn("Realtime event error:",data.error?.message||"unknown");
+   const message=data.error?.message||"خطای نامشخص در موتور بلادرنگ";
+   updateLiveGuidanceState("نیازمند بررسی اتصال");
+   $("#liveStatus").textContent="خطای موتور زنده: "+message;
+   console.warn("Realtime event error:",message);
   }
  });
+ channel.addEventListener("close",()=>updateLiveGuidanceState("کانال رویداد بسته شد"));
 }
 async function stopSfuVideoBridge(active){
  const sfu=active?.sfu;
@@ -945,6 +1011,7 @@ async function startSfuVideoBridge(active){
     const imageUrl=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>resolve(null);reader.readAsDataURL(blob);});
     if(typeof imageUrl!=="string"||active.channel.readyState!=="open"||active.channel.bufferedAmount>512*1024)return;
     active.channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}}));
+    recordLiveFrameSent();
    });
    socket.addEventListener("close",()=>{
     if(active.sfu?.socket!==socket)return;
@@ -985,11 +1052,16 @@ function sendSampledCameraFrame(channel){
  context.drawImage(video,0,0,canvas.width,canvas.height);
  const imageUrl=canvas.toDataURL("image/jpeg",0.62);
  channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}}));
+ recordLiveFrameSent();
 }
 $("#liveConnect").addEventListener("click",async()=>{
  const connect=$("#liveConnect");
  if(liveConnection){say("ارتباط صوتی از قبل برقرار است.");return;}
  connect.disabled=true;
+ liveVisionFramesSent=0;
+ $("#liveVisionFrames").textContent="۰";
+ $("#liveVisionLastFrame").textContent="—";
+ updateLiveGuidanceState("در حال برقراری ارتباط");
  let pc=null,channel=null;
  try{
   const audioTrack=liveState.mic?.getAudioTracks().find(t=>t.readyState==="live");
