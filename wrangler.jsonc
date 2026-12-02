@@ -35,6 +35,10 @@
       {
         "name": "LIVE_CONTROL",
         "class_name": "LiveSessionControl"
+      },
+      {
+        "name": "LIVE_PRIMARY_RELAY",
+        "class_name": "LivePrimaryRelay"
       }
     ]
   },
@@ -44,6 +48,12 @@
       "new_sqlite_classes": [
         "LiveSessionRegistry",
         "LiveSessionControl"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "LivePrimaryRelay"
       ]
     }
   ]
