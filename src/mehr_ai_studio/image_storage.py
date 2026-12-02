@@ -68,9 +68,9 @@ class R2AssetStorage:
         self.client = client
 
     @classmethod
-    def from_env(cls) -> "R2AssetStorage":
-        import os
+    def from_env(cls) -> R2AssetStorage:
         import boto3
+        import os
 
         account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
         access_key = os.getenv("R2_ACCESS_KEY_ID", "").strip()
