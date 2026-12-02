@@ -27,6 +27,8 @@ from .connectors import (
 from .core import assess_text, build_content_brief
 from .oidc import OIDCJWTTokenVerifier
 from .provider import ProviderError, ProviderNotConfigured, generate_text
+from .image_pipeline import ImagePipelineError
+from .image_runtime import build_image_manager
 from .store import StudioStore
 from .workflow import resume_content_workflow as execute_resume_content_workflow
 from .workflow import run_content_workflow as execute_content_workflow
@@ -412,6 +414,55 @@ def build_authenticated_server(
             "latency_ms": probe["latency_ms"],
             "response": probe["response"],
         }
+
+
+    @mcp.tool()
+    def image_credit_balance() -> dict:
+        """Read image credits only for the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        return build_image_manager(tenant_id).credit_balance(tenant_id)
+
+    @mcp.tool()
+    def create_image_job(
+        catalog_model_id: str,
+        prompt: str,
+        idempotency_key: str,
+    ) -> dict:
+        """Explicitly create and execute one paid image job in the caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        try:
+            job = manager.create_job(
+                tenant_id=tenant_id,
+                catalog_model_id=catalog_model_id,
+                prompt=prompt,
+                idempotency_key=idempotency_key,
+            )
+            result = manager.execute_job(tenant_id, job["job_id"])
+            return {
+                "job": result,
+                "assets": manager.list_assets(tenant_id) if result["status"] == "succeeded" else [],
+                "credit_balance": manager.credit_balance(tenant_id),
+            }
+        except ImagePipelineError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def read_image_job(job_id: str) -> dict:
+        """Read an image job only within the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        try:
+            return {"job": manager.get_job(tenant_id, job_id)}
+        except ImagePipelineError:
+            return {"found": False, "job_id": job_id}
+
+    @mcp.tool()
+    def list_image_assets(limit: int = 50) -> dict:
+        """List image assets only within the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        return {"assets": manager.list_assets(tenant_id, limit=limit)}
 
     return mcp
 
