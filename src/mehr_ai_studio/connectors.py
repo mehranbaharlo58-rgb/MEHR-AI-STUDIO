@@ -96,6 +96,16 @@ def _provider_key_name(provider: str) -> str:
     return f"MEHR_AI_API_KEY_{slug}"
 
 
+def _provider_endpoint_name(provider: str) -> str:
+    slug = re.sub(r"[^A-Z0-9]+", "_", provider.upper()).strip("_")
+    return f"MEHR_AI_API_BASE_URL_{slug}"
+
+
+def _is_loopback_endpoint(endpoint: str) -> bool:
+    parts = urlsplit(endpoint.strip())
+    return parts.scheme == "http" and parts.hostname in {"localhost", "127.0.0.1", "::1"}
+
+
 def build_adapters(
     models: Sequence[AIModel],
     *,
@@ -104,7 +114,13 @@ def build_adapters(
     default_api_key: str | None = None,
     timeout_s: float | None = None,
 ) -> dict[str, OpenAICompatibleAdapter]:
-    """Build only configured API/local adapters; never infer connectivity from catalogue data."""
+    """Build adapters only for explicitly trusted endpoint bindings.
+
+    Provider API keys are never sent to a model-supplied URL. A hosted provider
+    must have an environment-configured base URL matching the model endpoint,
+    or use the single configured fallback endpoint. Local runtimes are limited
+    to loopback HTTP and never receive hosted provider credentials.
+    """
     env = os.environ if environ is None else environ
     fallback_endpoint = settings.provider_base_url if default_endpoint is None else default_endpoint
     fallback_key = settings.provider_api_key if default_api_key is None else default_api_key
@@ -113,13 +129,31 @@ def build_adapters(
     for model in models:
         if model.access_mode not in {"openai_compatible", "local_runtime"}:
             continue
-        endpoint = model.endpoint or fallback_endpoint
         model_name = model.model_id
-        if not endpoint or not model_name:
+        if not model_name:
             continue
-        api_key = env.get(_provider_key_name(model.provider), "")
-        if not api_key and endpoint.rstrip("/") == fallback_endpoint.rstrip("/"):
-            api_key = fallback_key or ""
+
+        requested_endpoint = (model.endpoint or "").strip().rstrip("/")
+        provider_endpoint = (env.get(_provider_endpoint_name(model.provider), "") or "").strip().rstrip("/")
+        trusted_fallback = (fallback_endpoint or "").strip().rstrip("/")
+        if model.access_mode == "local_runtime":
+            endpoint = requested_endpoint or provider_endpoint
+            if not endpoint or not _is_loopback_endpoint(endpoint):
+                continue
+            api_key = ""
+        else:
+            endpoint = requested_endpoint or provider_endpoint or trusted_fallback
+            if not endpoint:
+                continue
+            if provider_endpoint and endpoint == provider_endpoint:
+                api_key = env.get(_provider_key_name(model.provider), "") or ""
+            elif trusted_fallback and endpoint == trusted_fallback:
+                api_key = fallback_key or ""
+            else:
+                # A custom endpoint is not trusted merely because a provider
+                # key exists in the process environment.
+                continue
+
         if model.auth_required and not api_key:
             continue
         adapters[model.id] = OpenAICompatibleAdapter(
