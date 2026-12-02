@@ -34,6 +34,7 @@ Optional settings:
 - `MEHR_IMAGE_STORAGE_BACKEND`: `local` (default) or `r2`; unknown values fail closed.\n- `MEHR_IMAGE_ASSET_DIR`: local asset directory; default `mehr_image_assets` (used only by the local backend).\n- For R2: install `pip install '.[r2]'`, then set `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. Create a private bucket and scope the R2 API token to that bucket with object read/write permissions. Never expose R2 credentials to the browser.
 - `MEHR_IMAGE_CREDITS_PER_IMAGE`: credits reserved per job; default `1`
 - `AI_TIMEOUT_SECONDS`: provider timeout, shared with the existing server configuration
+- Tenant API quotas (SQLite-backed, shared across processes using the same persistent volume): `MEHR_IMAGE_READ_PER_MINUTE` (default 120), `MEHR_IMAGE_GENERATE_PER_MINUTE` (default 3), and `MEHR_IMAGE_GENERATE_PER_DAY` (default 20). Exceeded limits return HTTP 429 with `Retry-After`. These are request-count limits, not a provider-spend guarantee.
 
 ## Owner workflow
 
