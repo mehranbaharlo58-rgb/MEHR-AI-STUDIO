@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -11,7 +11,7 @@ from mehr_ai_studio.hoosha_contract import (
 )
 
 
-NOW = datetime(2026, 12, 2, 14, 0, tzinfo=UTC)
+NOW = datetime(2026, 12, 2, 14, 0, tzinfo=timezone.utc)
 
 
 def make_review(**overrides):
