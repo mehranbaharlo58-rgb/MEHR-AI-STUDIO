@@ -5,7 +5,10 @@ import base64
 import httpx
 import pytest
 
-from mehr_ai_studio.image_provider import ImageProviderError, OpenAICompatibleImageAdapter
+from mehr_ai_studio.image_provider import (
+    ImageProviderError,
+    OpenAICompatibleImageAdapter,
+)
 from mehr_ai_studio.provider_registry import ModelCapabilityContract
 
 

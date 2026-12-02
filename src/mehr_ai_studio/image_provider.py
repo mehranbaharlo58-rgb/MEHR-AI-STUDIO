@@ -147,12 +147,18 @@ class OpenAICompatibleImageAdapter:
             or not set(safe_parameters).issubset(properties)
         ):
             raise ValueError("parameters are not declared by the selected model")
-        if "size" in safe_parameters and capability.resolutions:
-            if safe_parameters["size"] not in capability.resolutions:
-                raise ValueError("size is not supported by the selected model")
-        if "aspect_ratio" in safe_parameters and capability.aspect_ratios:
-            if safe_parameters["aspect_ratio"] not in capability.aspect_ratios:
-                raise ValueError("aspect_ratio is not supported by the selected model")
+        if (
+            "size" in safe_parameters
+            and capability.resolutions
+            and safe_parameters["size"] not in capability.resolutions
+        ):
+            raise ValueError("size is not supported by the selected model")
+        if (
+            "aspect_ratio" in safe_parameters
+            and capability.aspect_ratios
+            and safe_parameters["aspect_ratio"] not in capability.aspect_ratios
+        ):
+            raise ValueError("aspect_ratio is not supported by the selected model")
 
         payload = {
             "model": model_id,
