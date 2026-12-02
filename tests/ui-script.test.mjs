@@ -56,3 +56,37 @@ test("Live Room script parses and stops local media on page exit", () => {
   assert.ok(liveScript.includes('window.addEventListener("pagehide",stopMedia)'));
   assert.ok(liveScript.includes('getTracks().forEach(t=>t.stop())'));
 });
+
+
+const imageHtml = readFileSync(new URL("../ui/image-studio.html", import.meta.url), "utf8");
+const imageStart = imageHtml.indexOf("<script>");
+const imageEnd = imageHtml.indexOf("</script>", imageStart);
+const imageScript = imageHtml.slice(imageStart + 8, imageEnd);
+
+test("dashboard links to the authenticated Image Studio page", () => {
+  assert.ok(html.includes('id="imageStudioNav"'));
+  assert.ok(html.includes('window.location.href="./image-studio.html"'));
+});
+
+test("Image Studio script parses and uses session-only bearer credentials", () => {
+  assert.notEqual(imageStart, -1);
+  assert.notEqual(imageEnd, -1);
+  assert.doesNotThrow(() => new vm.Script(imageScript));
+  assert.ok(imageScript.includes('sessionStorage.getItem("mehr-api-token")'));
+  assert.ok(imageScript.includes('Authorization:"Bearer "+token'));
+  assert.ok(!imageHtml.includes('localStorage.setItem("mehr-api-token"'));
+});
+
+test("Image Studio uses authenticated model, credit, job and asset endpoints", () => {
+  for (const endpoint of [
+    '"/api/image/models"',
+    '"/api/image/credits"',
+    '"/api/image/jobs"',
+    '"/api/image/assets?limit=50"',
+    '"/api/image/assets/"+encodeURIComponent(asset.asset_id)',
+  ]) {
+    assert.ok(imageScript.includes(endpoint), endpoint);
+  }
+  assert.ok(imageScript.includes("pendingKey=crypto.randomUUID()"));
+  assert.ok(imageScript.includes("idempotency_key:pendingKey"));
+});
