@@ -862,6 +862,7 @@ function waitForIceGathering(pc){
 }
 async function disconnectLiveSession(){
  const active=liveConnection;liveConnection=null;
+ if(active?.relay){if(active.frameTimer)clearInterval(active.frameTimer);try{active.socket?.close(1000,"user disconnected");}catch{}try{active.worklet?.disconnect();active.source?.disconnect();}catch{}if(active.audioContext)await active.audioContext.close().catch(()=>{});$("#liveRemoteAudio").srcObject=null;updateLiveGuidanceState("جلسه قطع است");$("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;$("#liveAgentState").textContent="قطع";updateLiveState();return;}
  if(active?.frameTimer)clearInterval(active.frameTimer);
  if(active?.sfuStarting)active.sfuCancel=true;
  if(active?.sfu)await stopSfuVideoBridge(active).catch(()=>null);
@@ -1056,8 +1057,76 @@ function sendSampledCameraFrame(channel){
  channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}}));
  recordLiveFrameSent();
 }
+
+/* Experimental primary WebSocket relay. Enable only with ?primaryRelay=1; WebRTC remains default. */
+function primaryRelayEnabled(){return new URLSearchParams(location.search).get("primaryRelay")==="1";}
+function relaySend(active,event){if(active?.socket?.readyState!==WebSocket.OPEN)throw new Error("کانال رله آماده نیست.");active.socket.send(JSON.stringify(event));}
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return btoa(binary);}
+async function startPrimaryRelay(){
+ const base=getConnection().url.replace(/\/+$/,"");
+ const token=liveAccessToken||$("#liveOidcToken").value.trim();
+ if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
+ if(!token)throw new Error("ابتدا ورود OIDC را انجام دهید.");
+ const cameraTrack=liveState.camera?.getVideoTracks().find(t=>t.readyState==="live");
+ const consent={microphone:true,camera:!!cameraTrack};
+ const ticketResponse=await fetch(base+"/api/live/relay/tickets",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({consent})});
+ const ticket=await ticketResponse.json().catch(()=>({}));
+ if(!ticketResponse.ok||!ticket.websocket_url||!Array.isArray(ticket.websocket_protocols))throw new Error(ticket.error||("صدور مجوز رله ناموفق؛ HTTP "+ticketResponse.status));
+ const socket=new WebSocket(ticket.websocket_url,ticket.websocket_protocols);
+ socket.binaryType="arraybuffer";
+ await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error("مهلت اتصال رله تمام شد.")),12000);socket.addEventListener("open",()=>{clearTimeout(timeout);resolve();},{once:true});socket.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("اتصال رله برقرار نشد."));},{once:true});});
+ const active={relay:true,socket,frameTimer:null,audioContext:null,worklet:null,source:null,nextPlayTime:0};
+ liveConnection=active;
+ socket.addEventListener("message",event=>{
+  let data;try{data=JSON.parse(event.data);}catch{return;}
+  if(data.type==="input_audio_buffer.speech_stopped"){try{relaySend(active,{type:"response.create",response:{max_output_tokens:512,output_modalities:["audio"]}});}catch(error){$("#liveStatus").textContent=error.message;}}
+  else if(data.type==="response.output_audio.delta"&&typeof data.delta==="string"){try{playRelayPcm(active,data.delta);}catch(error){$("#liveStatus").textContent="پخش صوت ناموفق: "+error.message;}}
+  else if(data.type==="response.output_audio_transcript.delta"||data.type==="response.output_text.delta"){appendLiveGuidance(data.delta||"");appendLiveTranscript(data.delta||"");}
+  else if(data.type==="conversation.item.input_audio_transcription.delta"){appendLiveTranscript("شما: "+(data.delta||""));}
+  else if(data.type==="response.created"){appendLiveGuidance("",true);updateLiveGuidanceState("در حال پاسخ‌گویی");}
+  else if(data.type==="response.done"){updateLiveGuidanceState("پاسخ آماده است");}
+  else if(data.type==="error"){$("#liveStatus").textContent="خطای رله: "+(data.error?.message||"نامشخص");}
+ });
+ socket.addEventListener("close",()=>{if(liveConnection===active){updateLiveGuidanceState("رله قطع شد");$("#liveAgentState").textContent="قطع";}});
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ const audioContext=new AudioContextClass();
+ await audioContext.resume();
+ const source=audioContext.createMediaStreamSource(liveState.mic);
+ const workletSource=`class MehrPcmCapture extends AudioWorkletProcessor{constructor(){super();this.buf=[];this.phase=0;}process(inputs){const x=inputs[0]?.[0];if(!x)return true;const ratio=sampleRate/24000;for(let i=0;i<x.length;i++){this.phase+=1;if(this.phase>=ratio){this.phase-=ratio;let v=Math.max(-1,Math.min(1,x[i]));this.buf.push(v<0?v*32768:v*32767);}}while(this.buf.length>=2048){const chunk=this.buf.splice(0,2048);const b=new ArrayBuffer(chunk.length*2),v=new DataView(b);for(let i=0;i<chunk.length;i++)v.setInt16(i*2,chunk[i],true);this.port.postMessage(b,[b]);}}}
+registerProcessor("mehr-pcm-capture",MehrPcmCapture);`;
+ const moduleUrl=URL.createObjectURL(new Blob([workletSource],{type:"text/javascript"}));
+ try{await audioContext.audioWorklet.addModule(moduleUrl);}finally{URL.revokeObjectURL(moduleUrl);}
+ const worklet=new AudioWorkletNode(audioContext,"mehr-pcm-capture");
+ worklet.port.onmessage=e=>{if(liveConnection!==active||socket.readyState!==WebSocket.OPEN)return;try{relaySend(active,{type:"input_audio_buffer.append",audio:bytesToBase64(new Uint8Array(e.data))});}catch(error){$("#liveStatus").textContent=error.message;}};
+ source.connect(worklet);worklet.connect(audioContext.destination);
+ active.audioContext=audioContext;active.source=source;active.worklet=worklet;
+ if(cameraTrack){active.frameTimer=setInterval(()=>sendPrimaryRelayFrame(active),3000);sendPrimaryRelayFrame(active);}
+ $("#liveDisconnect").disabled=false;$("#liveAgentState").textContent="متصل";updateLiveGuidanceState("رله صوتی برقرار است");
+ $("#liveStatus").textContent="رله آزمایشی فعال است؛ برای قطع، از دکمه قطع ارتباط استفاده کنید.";
+}
+function playRelayPcm(active,encoded){
+ const binary=atob(encoded),samples=new Int16Array(binary.length/2);
+ for(let i=0;i<samples.length;i++)samples[i]=(binary.charCodeAt(i*2)|(binary.charCodeAt(i*2+1)<<8));
+ const ctx=active.audioContext;if(!ctx||!samples.length)return;
+ const buffer=ctx.createBuffer(1,samples.length,24000),channel=buffer.getChannelData(0);
+ for(let i=0;i<samples.length;i++)channel[i]=samples[i]/32768;
+ const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);
+ const start=Math.max(ctx.currentTime+0.03,active.nextPlayTime||0);node.start(start);active.nextPlayTime=start+buffer.duration;
+}
+function sendPrimaryRelayFrame(active){
+ if(document.hidden||active.socket.readyState!==WebSocket.OPEN||active.socket.bufferedAmount>512*1024||!liveState.camera)return;
+ const video=$("#liveCameraPreview");if(!video.videoWidth)return;
+ const scale=Math.min(1,640/video.videoWidth),canvas=document.createElement("canvas");
+ canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+ const context=canvas.getContext("2d");context.drawImage(video,0,0,canvas.width,canvas.height);
+ const imageUrl=canvas.toDataURL("image/jpeg",0.58);
+ if(imageUrl.length>690000)return;
+ try{relaySend(active,{type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_image",detail:"low",image_url:imageUrl}]}});recordLiveFrameSent();}catch(error){$("#liveStatus").textContent=error.message;}
+}
+
 $("#liveConnect").addEventListener("click",async()=>{
  const connect=$("#liveConnect");
+ if(primaryRelayEnabled()){connect.disabled=true;try{await startPrimaryRelay();say("رله آزمایشی متصل شد.");}catch(error){$("#liveStatus").textContent="اتصال رله ناموفق: "+error.message;$("#liveAgentState").textContent="خطا";}finally{connect.disabled=!!liveConnection;}return;}
  if(liveConnection){say("ارتباط صوتی از قبل برقرار است.");return;}
  connect.disabled=true;
  liveVisionFramesSent=0;
