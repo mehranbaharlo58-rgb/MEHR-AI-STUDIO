@@ -1576,10 +1576,17 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
     assert.equal("max_response_output_tokens" in config.session, false);
     assert.deepEqual(config.session.audio.input.format, { type: "audio/pcm", rate: 24000 });
     assert.equal(config.session.audio.input.turn_detection.create_response, false);
+    browserServer.emit("message", JSON.stringify({ type: "input_audio_buffer.append", audio: "AQIDBA==" }));
+    await relay.processing;
+    assert.deepEqual(JSON.parse(provider.sent[1]), { type: "input_audio_buffer.append", audio: "AQIDBA==" });
     browserServer.emit("message", JSON.stringify({ type: "response.create", response: { max_output_tokens: 200, instructions: "client override" } }));
     await relay.processing;
-    const forwardedResponse = JSON.parse(provider.sent[1]);
+    const forwardedResponse = JSON.parse(provider.sent[2]);
     assert.deepEqual(forwardedResponse.response, { max_output_tokens: 512, output_modalities: ["audio"] });
+    provider.emit("message", JSON.stringify({ type: "response.done", event_id: "srv-done-1", response: { usage: { output_tokens: 4 } } }));
+    await relay.processing;
+    assert.equal(JSON.parse(browserServer.sent[0]).type, "response.done");
+    assert.equal(state.values.get("relayCounters").outputTokens, 4);
     assert.equal(state.values.get("relaySession").ticketConsumed, true);
 
     const replay = await relay.fetch(request);
