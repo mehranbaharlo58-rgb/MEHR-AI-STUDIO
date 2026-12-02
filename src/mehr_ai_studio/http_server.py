@@ -16,11 +16,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
+from .auth_context import tenant_id_from_access_token
 from .authenticated_server import (
     build_authenticated_server,
     build_oidc_auth_components_from_env,
 )
-from .auth_context import tenant_id_from_access_token
 from .image_pipeline import ImagePipelineError
 from .image_runtime import build_image_manager
 
@@ -88,7 +88,7 @@ def create_app():
         try:
             body = await request.json()
             if not isinstance(body, dict):
-                raise ValueError("JSON object required")
+                raise TypeError("JSON object required")
             manager = build_image_manager(tenant_id)
             job = manager.create_job(
                 tenant_id=tenant_id,
