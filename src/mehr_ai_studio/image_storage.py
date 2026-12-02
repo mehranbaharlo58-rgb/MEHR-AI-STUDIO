@@ -5,6 +5,7 @@ authorization remains in the application metadata lookup before reads.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -70,7 +71,6 @@ class R2AssetStorage:
     @classmethod
     def from_env(cls) -> R2AssetStorage:
         import boto3
-        import os
 
         account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
         access_key = os.getenv("R2_ACCESS_KEY_ID", "").strip()
