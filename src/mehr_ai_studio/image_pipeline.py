@@ -113,12 +113,13 @@ class ImageGenerationManager:
             raise ValueError("amount must be a positive integer")
         if not isinstance(event_key, str) or not event_key.strip():
             raise ValueError("event_key is required")
+        ledger_key = f"grant:{event_key.strip()}"
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
                 "SELECT amount,event_type FROM image_credit_ledger WHERE tenant_id=? AND event_key=?",
-                (tenant_id, event_key.strip()),
+                (tenant_id, ledger_key),
             ).fetchone()
             if existing:
                 if existing["amount"] != amount or existing["event_type"] != "grant":
@@ -132,7 +133,7 @@ class ImageGenerationManager:
             )
             db.execute(
                 "INSERT INTO image_credit_ledger(tenant_id,event_key,event_type,amount,created_at) VALUES(?,?,?,?,?)",
-                (tenant_id, event_key.strip(), "grant", amount, self._now()),
+                (tenant_id, ledger_key, "grant", amount, self._now()),
             )
             db.commit()
         except Exception:
