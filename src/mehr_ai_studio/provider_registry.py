@@ -166,6 +166,14 @@ class ProviderRegistry:
             items = [item for item in items if item.modality == modality]
         return tuple(item.model_copy(deep=True) for item in items)
 
+    def get_adapter(self, provider_id: str) -> ProviderAdapter:
+        """Return a registered adapter for controlled server-side dispatch."""
+        normalized = self._provider_id(provider_id)
+        try:
+            return self._adapters[normalized]
+        except KeyError as exc:
+            raise ProviderRegistryError(f"unknown provider: {normalized}") from exc
+
     def provider_ids(self) -> tuple[str, ...]:
         """Return registered provider identifiers in stable order."""
         return tuple(sorted(self._adapters))

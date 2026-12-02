@@ -1,0 +1,425 @@
+"""Tenant-scoped image jobs, credit reservations, and durable asset metadata.
+
+The service never retries image generation. Unknown provider outcomes retain
+reserved credits until an explicit reconciliation decision is made.
+"""
+
+import base64
+import binascii
+import json
+import sqlite3
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from .image_provider import ImageProviderError
+from .provider_registry import ProviderRegistry, ProviderRegistryError
+from .store import validate_tenant_id
+
+
+class ImagePipelineError(RuntimeError):
+    """Raised for invalid image-job, credit, or asset operations."""
+
+
+class ImageGenerationManager:
+    """Orchestrate one provider request with atomic credit and job bookkeeping."""
+
+    def __init__(
+        self,
+        *,
+        registry: ProviderRegistry,
+        database_path: str | Path,
+        asset_directory: str | Path,
+        credits_per_image: int = 1,
+        max_image_bytes: int = 25 * 1024 * 1024,
+    ) -> None:
+        if isinstance(credits_per_image, bool) or not isinstance(credits_per_image, int) or credits_per_image < 1:
+            raise ValueError("credits_per_image must be a positive integer")
+        if isinstance(max_image_bytes, bool) or not isinstance(max_image_bytes, int) or max_image_bytes < 1024:
+            raise ValueError("max_image_bytes must be at least 1024")
+        self.registry = registry
+        self.database_path = Path(database_path)
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self.asset_directory = Path(asset_directory).resolve()
+        self.asset_directory.mkdir(parents=True, exist_ok=True)
+        self.credits_per_image = credits_per_image
+        self.max_image_bytes = max_image_bytes
+        self._initialize()
+
+    def _connect(self):
+        db = sqlite3.connect(self.database_path, timeout=15, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def _initialize(self) -> None:
+        with self._connect() as db:
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS image_credit_accounts(
+                    tenant_id TEXT PRIMARY KEY,
+                    available INTEGER NOT NULL CHECK(available >= 0),
+                    reserved INTEGER NOT NULL CHECK(reserved >= 0)
+                );
+                CREATE TABLE IF NOT EXISTS image_credit_ledger(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tenant_id TEXT NOT NULL,
+                    event_key TEXT NOT NULL,
+                    job_id TEXT,
+                    event_type TEXT NOT NULL,
+                    amount INTEGER NOT NULL CHECK(amount > 0),
+                    created_at TEXT NOT NULL,
+                    UNIQUE(tenant_id, event_key)
+                );
+                CREATE TABLE IF NOT EXISTS image_jobs(
+                    tenant_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    provider_id TEXT NOT NULL,
+                    model_id TEXT NOT NULL,
+                    prompt TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    credits_reserved INTEGER NOT NULL,
+                    error_code TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(tenant_id, job_id),
+                    UNIQUE(tenant_id, idempotency_key)
+                );
+                CREATE TABLE IF NOT EXISTS image_assets(
+                    tenant_id TEXT NOT NULL,
+                    asset_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    storage_key TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    byte_size INTEGER NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY(tenant_id, asset_id),
+                    FOREIGN KEY(tenant_id, job_id) REFERENCES image_jobs(tenant_id, job_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_image_jobs_recent
+                    ON image_jobs(tenant_id, updated_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_image_assets_recent
+                    ON image_assets(tenant_id, created_at DESC);
+                """
+            )
+
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(UTC).isoformat()
+
+    def grant_credits(self, tenant_id: str, amount: int, event_key: str) -> dict[str, Any]:
+        """Credit an account through an auditable, idempotent administrative grant."""
+        tenant_id = validate_tenant_id(tenant_id)
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+            raise ValueError("amount must be a positive integer")
+        if not isinstance(event_key, str) or not event_key.strip():
+            raise ValueError("event_key is required")
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT amount,event_type FROM image_credit_ledger WHERE tenant_id=? AND event_key=?",
+                (tenant_id, event_key.strip()),
+            ).fetchone()
+            if existing:
+                if existing["amount"] != amount or existing["event_type"] != "grant":
+                    raise ImagePipelineError("ledger event key was already used")
+                db.commit()
+                return self.credit_balance(tenant_id)
+            db.execute(
+                "INSERT INTO image_credit_accounts(tenant_id,available,reserved) VALUES(?,?,0) "
+                "ON CONFLICT(tenant_id) DO UPDATE SET available=available+excluded.available",
+                (tenant_id, amount),
+            )
+            db.execute(
+                "INSERT INTO image_credit_ledger(tenant_id,event_key,event_type,amount,created_at) "
+                "VALUES(?,?,?,?,?)",
+                (tenant_id, event_key.strip(), "grant", amount, self._now()),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+        return self.credit_balance(tenant_id)
+
+    def credit_balance(self, tenant_id: str) -> dict[str, int]:
+        tenant_id = validate_tenant_id(tenant_id)
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT available,reserved FROM image_credit_accounts WHERE tenant_id=?",
+                (tenant_id,),
+            ).fetchone()
+        return {"available": row["available"], "reserved": row["reserved"]} if row else {"available": 0, "reserved": 0}
+
+    def create_job(
+        self,
+        *,
+        tenant_id: str,
+        model_id: str,
+        prompt: str,
+        idempotency_key: str,
+        parameters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Reserve credits and create a queued job; repeated keys return the same job."""
+        tenant_id = validate_tenant_id(tenant_id)
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000:
+            raise ValueError("prompt must contain 1 to 8000 characters")
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 200:
+            raise ValueError("idempotency_key must contain 1 to 200 characters")
+        try:
+            capability = next(
+                item for item in self.registry.list_capabilities("image")
+                if item.model_id == model_id and "generate" in item.operations
+            )
+            self.registry.get(capability.provider_id, model_id)
+        except (StopIteration, ProviderRegistryError) as exc:
+            raise ImagePipelineError("unknown or unsupported image model") from exc
+        adapter = self.registry.get_adapter(capability.provider_id)
+        if not callable(getattr(adapter, "generate_image", None)):
+            raise ImagePipelineError("registered image adapter cannot generate images")
+        job_id = str(uuid.uuid4())
+        now = self._now()
+        amount = self.credits_per_image
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT * FROM image_jobs WHERE tenant_id=? AND idempotency_key=?",
+                (tenant_id, idempotency_key.strip()),
+            ).fetchone()
+            if existing:
+                db.commit()
+                return dict(existing)
+            account = db.execute(
+                "SELECT available FROM image_credit_accounts WHERE tenant_id=?",
+                (tenant_id,),
+            ).fetchone()
+            if account is None or account["available"] < amount:
+                raise ImagePipelineError("insufficient available credits")
+            db.execute(
+                "UPDATE image_credit_accounts SET available=available-?,reserved=reserved+? WHERE tenant_id=?",
+                (amount, amount, tenant_id),
+            )
+            db.execute(
+                "INSERT INTO image_credit_ledger(tenant_id,event_key,job_id,event_type,amount,created_at) "
+                "VALUES(?,?,?,?,?,?)",
+                (tenant_id, f"reserve:{idempotency_key.strip()}", job_id, "reserve", amount, now),
+            )
+            db.execute(
+                "INSERT INTO image_jobs(tenant_id,job_id,idempotency_key,provider_id,model_id,prompt,status,"
+                "credits_reserved,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (tenant_id, job_id, idempotency_key.strip(), capability.provider_id, model_id,
+                 prompt.strip(), "queued", amount, now, now),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+        return self.get_job(tenant_id, job_id)
+
+    @staticmethod
+    def _decode_image(payload: str, max_bytes: int) -> tuple[bytes, str, str]:
+        try:
+            raw = base64.b64decode(payload, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ImagePipelineError("provider returned invalid base64 image data") from exc
+        if not raw or len(raw) > max_bytes:
+            raise ImagePipelineError("image output is empty or exceeds the size limit")
+        signatures = (
+            (b"\x89PNG\r\n\x1a\n", "image/png", ".png"),
+            (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
+        )
+        for signature, mime, extension in signatures:
+            if raw.startswith(signature):
+                return raw, mime, extension
+        if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            return raw, "image/webp", ".webp"
+        raise ImagePipelineError("provider output is not a supported PNG, JPEG, or WebP image")
+
+    def execute_job(self, tenant_id: str, job_id: str) -> dict[str, Any]:
+        """Run one provider request; unknown outcomes retain reserved credits."""
+        tenant_id = validate_tenant_id(tenant_id)
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            job = db.execute(
+                "SELECT * FROM image_jobs WHERE tenant_id=? AND job_id=?",
+                (tenant_id, job_id),
+            ).fetchone()
+            if job is None:
+                raise ImagePipelineError("image job not found")
+            if job["status"] != "queued":
+                db.commit()
+                return dict(job)
+            db.execute(
+                "UPDATE image_jobs SET status='running',updated_at=? WHERE tenant_id=? AND job_id=?",
+                (self._now(), tenant_id, job_id),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+        job = self.get_job(tenant_id, job_id)
+        adapter = self.registry.get_adapter(job["provider_id"])
+        try:
+            result = adapter.generate_image(
+                model_id=job["model_id"],
+                prompt=job["prompt"],
+                response_format="b64_json",
+            )
+            created_assets = []
+            for output in result.outputs:
+                if not output.b64_json:
+                    raise ImagePipelineError("image adapter did not return base64 output")
+                raw, mime, extension = self._decode_image(output.b64_json, self.max_image_bytes)
+                asset_id = str(uuid.uuid4())
+                filename = f"{asset_id}{extension}"
+                target = (self.asset_directory / filename).resolve()
+                if target.parent != self.asset_directory:
+                    raise ImagePipelineError("invalid asset storage path")
+                temporary = target.with_suffix(target.suffix + ".tmp")
+                temporary.write_bytes(raw)
+                temporary.replace(target)
+                created_assets.append({
+                    "asset_id": asset_id,
+                    "storage_key": filename,
+                    "mime_type": mime,
+                    "byte_size": len(raw),
+                })
+            db = self._connect()
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                current = db.execute(
+                    "SELECT status,credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?",
+                    (tenant_id, job_id),
+                ).fetchone()
+                if current is None or current["status"] != "running":
+                    raise ImagePipelineError("image job state changed during generation")
+                now = self._now()
+                for asset in created_assets:
+                    db.execute(
+                        "INSERT INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size,created_at) "
+                        "VALUES(?,?,?,?,?,?,?)",
+                        (tenant_id, asset["asset_id"], job_id, asset["storage_key"],
+                         asset["mime_type"], asset["byte_size"], now),
+                    )
+                amount = current["credits_reserved"]
+                db.execute(
+                    "UPDATE image_credit_accounts SET reserved=reserved-? WHERE tenant_id=?",
+                    (amount, tenant_id),
+                )
+                db.execute(
+                    "INSERT INTO image_credit_ledger(tenant_id,event_key,job_id,event_type,amount,created_at) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (tenant_id, f"settle:{job_id}", job_id, "settle", amount, now),
+                )
+                db.execute(
+                    "UPDATE image_jobs SET status='succeeded',credits_reserved=0,updated_at=? "
+                    "WHERE tenant_id=? AND job_id=?",
+                    (now, tenant_id, job_id),
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                for asset in created_assets:
+                    (self.asset_directory / asset["storage_key"]).unlink(missing_ok=True)
+                raise
+            finally:
+                db.close()
+        except ImageProviderError as exc:
+            unknown = "outcome is unknown" in str(exc).lower()
+            self._finish_failed_job(tenant_id, job_id, "provider_outcome_unknown" if unknown else "provider_error",
+                                    keep_reserved=unknown)
+            return self.get_job(tenant_id, job_id)
+        except Exception:
+            self._finish_failed_job(tenant_id, job_id, "image_generation_failed", keep_reserved=False)
+            raise
+        return self.get_job(tenant_id, job_id)
+
+    def _finish_failed_job(self, tenant_id: str, job_id: str, error_code: str, *, keep_reserved: bool) -> None:
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            job = db.execute(
+                "SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?",
+                (tenant_id, job_id),
+            ).fetchone()
+            if job is None:
+                raise ImagePipelineError("image job not found")
+            amount = job["credits_reserved"]
+            now = self._now()
+            if not keep_reserved and amount:
+                db.execute(
+                    "UPDATE image_credit_accounts SET available=available+?,reserved=reserved-? WHERE tenant_id=?",
+                    (amount, amount, tenant_id),
+                )
+                db.execute(
+                    "INSERT INTO image_credit_ledger(tenant_id,event_key,job_id,event_type,amount,created_at) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (tenant_id, f"release:{job_id}", job_id, "release", amount, now),
+                )
+            db.execute(
+                "UPDATE image_jobs SET status=?,credits_reserved=?,error_code=?,updated_at=? "
+                "WHERE tenant_id=? AND job_id=?",
+                ("reconcile_required" if keep_reserved else "failed",
+                 amount if keep_reserved else 0, error_code, now, tenant_id, job_id),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def get_job(self, tenant_id: str, job_id: str) -> dict[str, Any]:
+        tenant_id = validate_tenant_id(tenant_id)
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM image_jobs WHERE tenant_id=? AND job_id=?",
+                (tenant_id, job_id),
+            ).fetchone()
+        if row is None:
+            raise ImagePipelineError("image job not found")
+        return dict(row)
+
+    def list_assets(self, tenant_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        tenant_id = validate_tenant_id(tenant_id)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT asset_id,job_id,mime_type,byte_size,created_at FROM image_assets "
+                "WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",
+                (tenant_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def read_asset(self, tenant_id: str, asset_id: str) -> dict[str, Any]:
+        tenant_id = validate_tenant_id(tenant_id)
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT storage_key,mime_type,byte_size,job_id FROM image_assets "
+                "WHERE tenant_id=? AND asset_id=?",
+                (tenant_id, asset_id),
+            ).fetchone()
+        if row is None:
+            raise ImagePipelineError("asset not found")
+        path = (self.asset_directory / row["storage_key"]).resolve()
+        if path.parent != self.asset_directory or not path.is_file():
+            raise ImagePipelineError("asset file is missing or invalid")
+        return {
+            "asset_id": asset_id,
+            "job_id": row["job_id"],
+            "mime_type": row["mime_type"],
+            "byte_size": row["byte_size"],
+            "data": path.read_bytes(),
+        }
