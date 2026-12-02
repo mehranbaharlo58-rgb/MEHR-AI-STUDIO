@@ -236,6 +236,30 @@ async function consumeLiveRateLimit(env, principal, action) {
   return result.status;
 }
 
+
+async function liveControlRequest(env, tenantId, operation, payload = {}) {
+  if (!env.LIVE_CONTROL) throw new Error("live_control_not_configured");
+  const id = env.LIVE_CONTROL.idFromName("tenant:" + tenantId);
+  return env.LIVE_CONTROL.get(id).fetch("https://live-control.internal/" + operation, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+function extractRealtimeCallId(location) {
+  if (typeof location !== "string" || !location.trim()) return null;
+  try {
+    const url = new URL(location, "https://api.openai.com");
+    if (url.origin !== "https://api.openai.com" ||
+        !/^\/v1\/realtime\/calls\/[A-Za-z0-9_-]{1,128}$/.test(url.pathname) ||
+        url.search || url.hash) return null;
+    return url.pathname.split("/").pop();
+  } catch {
+    return null;
+  }
+}
+
 async function closeSfuTracks(env, providerSessionId, mids) {
   if (!Array.isArray(mids) || mids.length === 0) return;
   await sfuRequest(env, "/sessions/" + encodeURIComponent(providerSessionId) + "/tracks/close", {
@@ -329,10 +353,27 @@ export default {
           !consent || consent.microphone !== true || typeof consent.camera !== "boolean") {
         return response({ ok: false, error: "invalid_realtime_offer_or_consent" }, 422, cors);
       }
+      if (!env.LIVE_CONTROL) return response({ ok: false, error: "live_control_not_configured" }, 503, cors);
       const rateStatus = await consumeLiveRateLimit(env, principal, "realtime").catch(() => 503);
       if (rateStatus === 429) return response({ ok: false, error: "rate_limit_exceeded" }, 429, cors);
       if (rateStatus !== 200) return response({ ok: false, error: "rate_limiter_unavailable" }, 503, cors);
+
+      const expiresAt = Math.floor(Date.now() / 1000) + MAX_LIVE_DURATION_SECONDS;
+      let reserved = false;
       try {
+        const reservation = await liveControlRequest(env, principal.tenantId, "reserve", {
+          subject: principal.subject,
+          tenantId: principal.tenantId,
+          expiresAt,
+        });
+        if (reservation.status === 409) {
+          return response({ ok: false, error: "live_session_already_active" }, 409, cors);
+        }
+        if (!reservation.ok) {
+          return response({ ok: false, error: "live_session_reservation_failed" }, 503, cors);
+        }
+        reserved = true;
+
         const identity = new TextEncoder().encode(principal.tenantId + ":" + principal.subject);
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", identity));
         const safetyIdentifier = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -377,11 +418,41 @@ export default {
         if (answer === null || answer.length < 20 || !/^v=0/m.test(answer)) {
           return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
         }
+        const callId = extractRealtimeCallId(upstream.headers.get("Location"));
+        if (!callId) {
+          return response({ ok: false, error: "realtime_provider_call_id_missing" }, 502, cors);
+        }
+        const attached = await liveControlRequest(env, principal.tenantId, "attach", {
+          subject: principal.subject,
+          tenantId: principal.tenantId,
+          callId,
+        });
+        if (!attached.ok) {
+          await liveControlRequest(env, principal.tenantId, "release", {
+            subject: principal.subject,
+            tenantId: principal.tenantId,
+          }).catch(() => null);
+          reserved = false;
+          return response({ ok: false, error: "realtime_server_control_unavailable" }, 502, cors);
+        }
+        reserved = false;
         return new Response(answer, {
           status: 200,
-          headers: { ...cors, "content-type": "application/sdp", "cache-control": "no-store" },
+          headers: {
+            ...cors,
+            "content-type": "application/sdp",
+            "cache-control": "no-store",
+            "access-control-expose-headers": "Location",
+            "Location": upstream.headers.get("Location"),
+          },
         });
       } catch (error) {
+        if (reserved) {
+          await liveControlRequest(env, principal.tenantId, "release", {
+            subject: principal.subject,
+            tenantId: principal.tenantId,
+          }).catch(() => null);
+        }
         const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
         return response({ ok: false, error: timedOut ? "realtime_provider_timeout" : "realtime_provider_unavailable" }, 502, cors);
       }
@@ -859,6 +930,231 @@ export default {
   },
 };
 
+
+
+export class LiveSessionControl {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.providerSocket = null;
+    this.finalizationWaiters = [];
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    let body;
+    try { body = await request.json(); } catch { return new Response(null, { status: 400 }); }
+    const now = Math.floor(Date.now() / 1000);
+    const current = await this.state.storage.get("controlSession");
+
+    if (url.pathname === "/reserve") {
+      if (typeof body.subject !== "string" || !body.subject.trim() || body.subject.length > 256 ||
+          typeof body.tenantId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(body.tenantId) ||
+          !Number.isFinite(body.expiresAt) || body.expiresAt <= now ||
+          body.expiresAt > now + MAX_LIVE_DURATION_SECONDS) return new Response(null, { status: 400 });
+      if (current && current.expiresAt > now && current.finalized !== true) {
+        return new Response(null, { status: 409 });
+      }
+      if (current && current.expiresAt <= now && current.callId && current.finalized !== true) {
+        const closed = await this.closeProviderSession(current);
+        if (!closed) return new Response(null, { status: 503 });
+      }
+      const reserve = async (storage) => {
+        const latest = await storage.get("controlSession");
+        const timestamp = Math.floor(Date.now() / 1000);
+        if (latest && latest.expiresAt > timestamp && latest.finalized !== true) return false;
+        await storage.put("controlSession", {
+          subject: body.subject,
+          tenantId: body.tenantId,
+          callId: null,
+          createdAt: timestamp,
+          expiresAt: body.expiresAt,
+          status: "reserved",
+          finalized: false,
+          usage: null,
+        });
+        return true;
+      };
+      const accepted = typeof this.state.storage.transaction === "function"
+        ? await this.state.storage.transaction((transaction) => reserve(transaction))
+        : await reserve(this.state.storage);
+      if (!accepted) return new Response(null, { status: 409 });
+      await this.state.storage.setAlarm(body.expiresAt * 1000);
+      return Response.json({ ok: true, expiresAt: body.expiresAt }, { status: 201 });
+    }
+
+    if (!current || current.subject !== body.subject || current.tenantId !== body.tenantId) {
+      return new Response(null, { status: 404 });
+    }
+
+    if (url.pathname === "/attach") {
+      if (current.expiresAt <= now || current.finalized === true ||
+          current.status !== "reserved" ||
+          typeof body.callId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(body.callId) ||
+          !this.env.OPENAI_API_KEY) return new Response(null, { status: 409 });
+      await this.state.storage.put("controlSession", { ...current, callId: body.callId, status: "attaching" });
+      try {
+        await this.connectSideband(body.callId);
+        const latest = await this.state.storage.get("controlSession");
+        if (!latest || latest.callId !== body.callId || latest.expiresAt <= Math.floor(Date.now() / 1000)) {
+          await this.closeProviderSession({ ...current, callId: body.callId });
+          return new Response(null, { status: 409 });
+        }
+        await this.state.storage.put("controlSession", { ...latest, status: "active" });
+        return Response.json({ ok: true, expiresAt: latest.expiresAt }, { status: 200 });
+      } catch {
+        return new Response(null, { status: 502 });
+      }
+    }
+
+    if (url.pathname === "/release") {
+      if (current.callId && current.finalized !== true) {
+        const closed = await this.closeProviderSession(current);
+        if (!closed) return new Response(null, { status: 503 });
+      }
+      await this.state.storage.put("controlSession", {
+        ...current, status: "released", finalized: true, closedAt: Math.floor(Date.now() / 1000),
+      });
+      await this.state.storage.deleteAlarm();
+      return new Response(null, { status: 200 });
+    }
+
+    return new Response(null, { status: 404 });
+  }
+
+  async connectSideband(callId) {
+    if (this.providerSocket?.readyState === 1) return this.providerSocket;
+    const url = "https://api.openai.com/v1/realtime?call_id=" + encodeURIComponent(callId);
+    const upstream = await fetch(url, {
+      headers: {
+        Upgrade: "websocket",
+        Authorization: "Bearer " + this.env.OPENAI_API_KEY,
+      },
+      redirect: "manual",
+    });
+    const socket = upstream.webSocket;
+    if (!socket) throw new Error("realtime_sideband_upgrade_failed");
+    socket.accept();
+    this.providerSocket = socket;
+    socket.addEventListener("message", (event) => {
+      const task = this.handleProviderMessage(event.data);
+      if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+    });
+    socket.addEventListener("close", () => {
+      this.providerSocket = null;
+      const task = this.markSidebandClosed();
+      if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+    });
+    socket.addEventListener("error", () => {
+      this.providerSocket = null;
+    });
+    return socket;
+  }
+
+  async handleProviderMessage(raw) {
+    let event;
+    try {
+      const text = typeof raw === "string" ? raw :
+        raw instanceof ArrayBuffer ? new TextDecoder().decode(raw) :
+        typeof Blob !== "undefined" && raw instanceof Blob ? await raw.text() : "";
+      event = JSON.parse(text);
+    } catch { return; }
+    const current = await this.state.storage.get("controlSession");
+    if (!current) return;
+    if (event.type === "session.closed") {
+      await this.state.storage.put("controlSession", {
+        ...current,
+        status: "closed",
+        finalized: true,
+        closedAt: Math.floor(Date.now() / 1000),
+        usage: event.usage || current.usage || null,
+      });
+      for (const resolve of this.finalizationWaiters.splice(0)) resolve(true);
+      try { this.providerSocket?.close(1000, "session finalized"); } catch { /* already closed */ }
+      this.providerSocket = null;
+      return;
+    }
+    if (event.type === "response.done" && event.response?.usage) {
+      await this.state.storage.put("controlSession", { ...current, lastResponseUsage: event.response.usage });
+    }
+    if (event.type === "error") {
+      await this.state.storage.put("controlSession", {
+        ...current, lastProviderError: String(event.error?.code || "provider_error").slice(0, 100),
+      });
+    }
+  }
+
+  async markSidebandClosed() {
+    const current = await this.state.storage.get("controlSession");
+    if (current && current.finalized !== true && current.status === "active") {
+      await this.state.storage.put("controlSession", { ...current, status: "sideband_disconnected" });
+    }
+  }
+
+  async closeProviderSession(record) {
+    if (!record.callId || !this.env.OPENAI_API_KEY) return false;
+    try {
+      let socket = this.providerSocket;
+      if (!socket || socket.readyState !== 1) socket = await this.connectSideband(record.callId);
+      const finalized = this.waitForFinalization(5000);
+      socket.send(JSON.stringify({ type: "session.close" }));
+      const confirmed = await finalized;
+      if (!confirmed) {
+        try { socket.close(1011, "session close confirmation timeout"); } catch { /* already closed */ }
+        await this.state.storage.put("controlSession", {
+          ...record, status: "termination_unconfirmed", finalized: false,
+        });
+      }
+      return confirmed;
+    } catch {
+      return false;
+    }
+  }
+
+  waitForFinalization(timeoutMs) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        const index = this.finalizationWaiters.indexOf(onFinalized);
+        if (index >= 0) this.finalizationWaiters.splice(index, 1);
+        resolve(value);
+      };
+      const onFinalized = () => finish(true);
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      this.finalizationWaiters.push(onFinalized);
+    });
+  }
+
+  async alarm() {
+    const current = await this.state.storage.get("controlSession");
+    if (!current || current.finalized === true) return;
+    const now = Math.floor(Date.now() / 1000);
+    if (current.expiresAt > now) {
+      await this.state.storage.setAlarm(current.expiresAt * 1000);
+      return;
+    }
+    if (current.callId) {
+      const closed = await this.closeProviderSession(current);
+      if (!closed) {
+        await this.state.storage.put("controlSession", {
+          ...current, status: "termination_unconfirmed", finalized: false,
+        });
+        return;
+      }
+    }
+    const latest = await this.state.storage.get("controlSession");
+    await this.state.storage.put("controlSession", {
+      ...(latest || current),
+      status: "expired",
+      finalized: true,
+      closedAt: Math.floor(Date.now() / 1000),
+    });
+  }
+}
 
 export class LiveSessionRegistry {
   constructor(state) { this.state = state; }
