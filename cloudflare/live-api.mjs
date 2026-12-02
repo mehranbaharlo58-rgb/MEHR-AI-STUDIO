@@ -1605,11 +1605,23 @@ export class LivePrimaryRelay {
       await this.finish(1008, "text events required");
       return;
     }
+    const sessionRecord = await this.state.storage.get("relaySession");
+    if (!sessionRecord || sessionRecord.finalized ||
+        sessionRecord.expiresAt <= Math.floor(Date.now() / 1000) ||
+        sessionRecord.consent?.microphone !== true) {
+      await this.finish(1008, "session consent or expiry invalid");
+      return;
+    }
     const counters = await this.getCounters();
     const result = validateLiveRelayClientMessage(raw, counters);
     if (!result.ok) {
       this.sendError(result.error);
       if (/limit_reached|too_large/.test(result.error)) await this.finish(1008, result.error);
+      return;
+    }
+    if (result.imageFrames > 0 && sessionRecord.consent?.camera !== true) {
+      this.sendError("camera_consent_required");
+      await this.finish(1008, "camera consent required");
       return;
     }
     const event = result.event;
