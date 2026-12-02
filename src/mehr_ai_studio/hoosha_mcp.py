@@ -113,7 +113,7 @@ def _validate_schema_node(schema: Any, path: str) -> None:
         raise ToolContractError(f"invalid_input_schema:{path}")
     unsupported = set(schema) - _SCHEMA_KEYWORDS
     if unsupported:
-        raise ToolContractError(f"unsupported_schema_keyword:{path}:{sorted(unsupported)[0]}")
+        raise ToolContractError(f"unsupported_schema_keyword:{path}:{min(unsupported)}")
     value_type = schema.get("type")
     if value_type not in _JSON_TYPES:
         raise ToolContractError(f"unsupported_schema_type:{path}")
