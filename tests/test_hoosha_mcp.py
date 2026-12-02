@@ -278,7 +278,7 @@ def test_signed_receipt_rejects_tampering_and_cross_tenant_replay():
 
     async def run():
         await connector.discover_tools()
-        tampered = type(valid)(valid.token[:-1] + ("A" if valid.token[-1] != "A" else "B"))
+        tampered = type(valid)(("A" if valid.token[0] != "A" else "B") + valid.token[1:])
         with pytest.raises(ApprovalRequiredError):
             await connector.generate(
                 tenant_id="t1", user_id="u1", tool_name="generate_image",
