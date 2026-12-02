@@ -290,7 +290,7 @@ class SQLiteDurableJobStore:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS hoosha_media_jobs (
@@ -388,7 +388,7 @@ class SQLiteDurableJobStore:
             db.close()
 
     async def get(self, tenant_id: str, idempotency_key: str) -> MediaJob | None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT * FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=?",
                 (tenant_id, idempotency_key),
@@ -414,7 +414,7 @@ class SQLiteDurableJobStore:
     async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 """
                 SELECT tenant_id, idempotency_key FROM hoosha_media_jobs
