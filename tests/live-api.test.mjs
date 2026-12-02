@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { LiveSessionRegistry, decodeSfuJpegPacket } from "../cloudflare/live-api.mjs";
+import worker, { LiveSessionRegistry, LiveSessionControl, decodeSfuJpegPacket } from "../cloudflare/live-api.mjs";
 
 const env = {
   ALLOWED_ORIGIN: "https://mehranbaharlo58-rgb.github.io",
@@ -985,7 +985,7 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
     assert.equal(target, "https://api.openai.com/v1/realtime/calls");
     captured = { init, form: init.body };
     return new Response(["v=0", "valid-realtime-answer-sdp"].join("\r\n"), {
-      status: 200, headers: { "Content-Type": "application/sdp" },
+      status: 200, headers: { "Content-Type": "application/sdp", "Location": "/v1/realtime/calls/rtc_test_call_123" },
     });
   };
   try {
@@ -1007,10 +1007,20 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
         idFromName: () => "rate-limit",
         get: () => ({ fetch: async () => new Response(null, { status: 200 }) }),
       },
+      LIVE_CONTROL: {
+        idFromName: () => "tenant-control",
+        get: () => ({ fetch: async (request) => {
+          const path = new URL(request.url).pathname;
+          if (path === "/reserve" || path === "/attach") return new Response(null, { status: 201 });
+          if (path === "/release") return new Response(null, { status: 200 });
+          return new Response(null, { status: 404 });
+        }}),
+      },
     });
     const answer = await response.text();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "application/sdp");
+    assert.equal(response.headers.get("Location"), "/v1/realtime/calls/rtc_test_call_123");
     assert.equal(answer, ["v=0", "valid-realtime-answer-sdp"].join("\r\n"));
     assert.equal(captured.init.redirect, "manual");
     assert.equal(new Headers(captured.init.headers).get("authorization"), "Bearer server-only-realtime-secret");
@@ -1275,3 +1285,105 @@ test("viewer WebSocket ticket is single-use and never accepted from a query para
     globalThis.WebSocketPair = originalPair;
   }
 });
+
+
+test("LiveSessionControl enforces one active session per tenant and rejects cross-owner attach", async () => {
+  const values = new Map();
+  let queue = Promise.resolve();
+  const storage = {
+    get: async (key) => values.get(key),
+    put: async (key, value) => values.set(key, value),
+    delete: async (key) => values.delete(key),
+    setAlarm: async (when) => values.set("alarm", when),
+    deleteAlarm: async () => values.delete("alarm"),
+    transaction: async (callback) => {
+      const previous = queue;
+      let release;
+      queue = new Promise((resolve) => { release = resolve; });
+      await previous;
+      try {
+        return await callback({
+          get: async (key) => values.get(key),
+          put: async (key, value) => values.set(key, value),
+          delete: async (key) => values.delete(key),
+        });
+      } finally { release(); }
+    },
+  };
+  const state = { storage };
+  const control = new LiveSessionControl(state, { OPENAI_API_KEY: "test-secret" });
+  const post = (path, body) => control.fetch(new Request("https://control.internal" + path, {
+    method: "POST", body: JSON.stringify(body),
+  }));
+  const expiresAt = Math.floor(Date.now() / 1000) + 60;
+  const owner = { subject: "user-1", tenantId: "tenant-1", expiresAt };
+  const [first, second] = await Promise.all([
+    post("/reserve", owner),
+    post("/reserve", owner),
+  ]);
+  assert.deepEqual([first.status, second.status].sort(), [201, 409]);
+  assert.equal((await post("/attach", {
+    subject: "other-user", tenantId: "tenant-1", callId: "rtc_unauthorized",
+  })).status, 404);
+  assert.equal(values.get("controlSession").tenantId, "tenant-1");
+});
+
+test("LiveSessionControl closes the provider call at its durable expiry and records final usage", async () => {
+  const values = new Map();
+  const storage = {
+    get: async (key) => values.get(key),
+    put: async (key, value) => values.set(key, value),
+    delete: async (key) => values.delete(key),
+    setAlarm: async (when) => values.set("alarm", when),
+    deleteAlarm: async () => values.delete("alarm"),
+  };
+  const sent = [];
+  const listeners = new Map();
+  const socket = {
+    readyState: 1,
+    accept() {},
+    addEventListener(type, callback) {
+      const list = listeners.get(type) || [];
+      list.push(callback);
+      listeners.set(type, list);
+    },
+    send(value) {
+      const event = JSON.parse(value);
+      sent.push(event);
+      if (event.type === "session.close") {
+        queueMicrotask(() => {
+          for (const callback of listeners.get("message") || []) {
+            callback({ data: JSON.stringify({ type: "session.closed", usage: { total_tokens: 17 } }) });
+          }
+        });
+      }
+    },
+    close() { this.readyState = 3; },
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), "https://api.openai.com/v1/realtime?call_id=rtc_test_42");
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-secret");
+    assert.equal(new Headers(init.headers).get("Upgrade"), "websocket");
+    return { webSocket: socket };
+  };
+  try {
+    const state = { storage };
+    const control = new LiveSessionControl(state, { OPENAI_API_KEY: "test-secret" });
+    const post = (path, body) => control.fetch(new Request("https://control.internal" + path, {
+      method: "POST", body: JSON.stringify(body),
+    }));
+    const expiresAt = Math.floor(Date.now() / 1000) + 60;
+    const owner = { subject: "user-1", tenantId: "tenant-1", expiresAt };
+    assert.equal((await post("/reserve", owner)).status, 201);
+    assert.equal((await post("/attach", { ...owner, callId: "rtc_test_42" })).status, 200);
+    values.set("controlSession", { ...values.get("controlSession"), expiresAt: Math.floor(Date.now() / 1000) - 1 });
+    await control.alarm();
+    assert.equal(sent.some((event) => event.type === "session.close"), true);
+    assert.equal(values.get("controlSession").finalized, true);
+    assert.deepEqual(values.get("controlSession").usage, { total_tokens: 17 });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
