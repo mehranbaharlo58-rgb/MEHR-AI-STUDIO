@@ -1567,7 +1567,8 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
     assert.equal(connected.headers.get("Sec-WebSocket-Protocol"), "mehr.live");
     assert.equal(providerUrl, "https://api.openai.com/v1/realtime?model=gpt-realtime-2.1");
     assert.equal(providerHeaders.get("authorization"), "Bearer test-key");
-    assert.equal(providerHeaders.get("openai-beta"), "realtime=v1");
+    assert.equal(providerHeaders.get("openai-beta"), null);
+    assert.match(providerHeaders.get("openai-safety-identifier"), /^[a-f0-9]{64}$/);
     assert.equal(provider.sent.length, 1);
     const config = JSON.parse(provider.sent[0]);
     assert.equal(config.type, "session.update");
