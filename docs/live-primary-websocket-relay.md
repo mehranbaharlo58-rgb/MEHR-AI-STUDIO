@@ -20,7 +20,7 @@ Current initial ceilings:
 - 10-minute maximum session lease.
 - 96 KiB maximum client JSON event.
 - 48 KiB maximum decoded audio chunk.
-- 28 MiB cumulative audio input.
+- 27 MiB cumulative audio input.
 - 512 KiB maximum JPEG frame, 300 frames maximum, and 16 MiB cumulative image input.
 - 16 completed responses, 512 output tokens per response, and 8,192 output tokens per session.
 - 32 MiB cumulative output audio.
