@@ -51,7 +51,8 @@ The same tenant-scoped image tools are available through the authenticated MCP s
 - `running`: one provider request is in progress.
 - `succeeded`: assets persisted and reserved credits settled.
 - `failed`: known failure; reserved credits returned.
-- `reconcile_required`: provider outcome is unknown after a timeout; reserved credits remain held until an administrative reconciliation workflow exists.
+- `reconcile_required`: provider outcome is unknown after a timeout or interrupted worker; reserved credits remain held until an owner reviews provider billing evidence.
+- The owner-local stdio tool `reconcile_stale_image_jobs(stale_after_seconds=900)` flags old `running` jobs as `reconcile_required`. It never retries generation or releases credits. Use only after the configured threshold and manually verify provider-side request/billing evidence before any credit adjustment.
 
 The adapter intentionally does not retry. A timeout does not prove that the provider failed to accept or bill the request.
 
