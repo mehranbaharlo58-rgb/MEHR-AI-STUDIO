@@ -165,14 +165,6 @@ class ImageGenerationManager:
             raise ValueError("prompt must contain 1 to 8000 characters")
         if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 200:
             raise ValueError("idempotency_key must contain 1 to 200 characters")
-        model = self.registry.get(catalog_model_id)
-        if model is None or "image" not in model.output_modalities or model.status not in {"configured", "tested"}:
-            raise ImagePipelineError("image model is not registered and operational")
-        if not model.model_id:
-            raise ImagePipelineError("catalog model has no provider model identifier")
-        adapter = self.adapters.get(catalog_model_id)
-        if not callable(getattr(adapter, "generate_image", None)):
-            raise ImagePipelineError("no image adapter is configured for this catalog model")
         job_id, now, amount = str(uuid.uuid4()), self._now(), self.credits_per_image
         db = self._connect()
         try:
@@ -191,6 +183,14 @@ class ImageGenerationManager:
                     )
                 db.commit()
                 return dict(existing)
+            model = self.registry.get(catalog_model_id)
+            if model is None or "image" not in model.output_modalities or model.status not in {"configured", "tested"}:
+                raise ImagePipelineError("image model is not registered and operational")
+            if not model.model_id:
+                raise ImagePipelineError("catalog model has no provider model identifier")
+            adapter = self.adapters.get(catalog_model_id)
+            if not callable(getattr(adapter, "generate_image", None)):
+                raise ImagePipelineError("no image adapter is configured for this catalog model")
             account = db.execute(
                 "SELECT available FROM image_credit_accounts WHERE tenant_id=?",
                 (tenant_id,),
