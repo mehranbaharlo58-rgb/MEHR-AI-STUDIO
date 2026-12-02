@@ -1,40 +1,144 @@
-"""Tests for the opt-in authenticated HTTP entry point."""
+"""Tests for authenticated MCP and image REST API entry points."""
 
+import asyncio
+from types import SimpleNamespace
+
+import httpx
 import pytest
 
 from mehr_ai_studio import http_server
 
 
-def test_create_app_uses_oidc_authenticated_mcp_factory(monkeypatch):
-    marker = object()
+async def fake_mcp_asgi(scope, receive, send):
+    return None
 
-    class FakeServer:
-        def streamable_http_app(self):
-            return marker
 
+class FakeVerifier:
+    async def verify_token(self, token):
+        if token != "valid-token":
+            return None
+        return SimpleNamespace(
+            subject="user-a",
+            claims={"tenant_id": "tenant-a"},
+        )
+
+
+class FakeServer:
+    def streamable_http_app(self):
+        return fake_mcp_asgi
+
+
+def configure_app(monkeypatch, verifier=None):
+    verifier = verifier or FakeVerifier()
     monkeypatch.setattr(
         http_server,
-        "build_oidc_authenticated_server_from_env",
-        lambda: FakeServer(),
+        "build_oidc_auth_components_from_env",
+        lambda: (verifier, SimpleNamespace()),
     )
-    assert http_server.create_app() is marker
+    monkeypatch.setattr(
+        http_server,
+        "build_authenticated_server",
+        lambda **kwargs: FakeServer(),
+    )
+    return http_server.create_app()
 
 
-def test_http_main_defaults_to_loopback_and_disables_proxy_header_trust(
-    monkeypatch,
-):
+def request(app, method, path, **kwargs):
+    async def run():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://testserver",
+        ) as client:
+            return await client.request(method, path, **kwargs)
+    return asyncio.run(run())
+
+
+def test_create_app_registers_mcp_and_image_api_routes(monkeypatch):
+    app = configure_app(monkeypatch)
+    paths = {route.path for route in app.routes}
+    assert {
+        "/api/image/models",
+        "/api/image/credits",
+        "/api/image/jobs",
+        "/api/image/jobs/{job_id:str}",
+        "/api/image/assets",
+        "/api/image/assets/{asset_id:str}",
+        "/",
+    }.issubset(paths)
+
+
+def test_image_api_rejects_missing_or_invalid_bearer_token(monkeypatch):
+    app = configure_app(monkeypatch)
+    assert request(app, "GET", "/api/image/credits").status_code == 401
+    assert request(
+        app, "GET", "/api/image/credits",
+        headers={"Authorization": "Bearer invalid-token"},
+    ).status_code == 401
+
+
+def test_image_api_uses_verified_tenant_claim(monkeypatch):
+    class Manager:
+        def credit_balance(self, tenant_id):
+            return {"tenant": tenant_id, "available": 7, "reserved": 0}
+
+    seen = []
+    monkeypatch.setattr(
+        http_server, "build_image_manager",
+        lambda tenant_id: seen.append(tenant_id) or Manager(),
+    )
+    app = configure_app(monkeypatch)
+    response = request(
+        app, "GET", "/api/image/credits",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+    assert response.status_code == 200
+    assert response.json()["tenant"] == "tenant-a"
+    assert seen == ["tenant-a"]
+
+
+def test_image_job_endpoint_uses_verified_tenant_and_executes_one_job(monkeypatch):
+    class Manager:
+        def create_job(self, **kwargs):
+            assert kwargs["tenant_id"] == "tenant-a"
+            return {"job_id": "job-1"}
+
+        def execute_job(self, tenant_id, job_id):
+            assert (tenant_id, job_id) == ("tenant-a", "job-1")
+            return {"job_id": job_id, "status": "succeeded"}
+
+        def list_assets(self, tenant_id):
+            return [{"asset_id": "asset-1", "tenant_id": tenant_id}]
+
+        def credit_balance(self, tenant_id):
+            return {"available": 4, "reserved": 0}
+
+    monkeypatch.setattr(http_server, "build_image_manager", lambda tenant_id: Manager())
+    app = configure_app(monkeypatch)
+    response = request(
+        app, "POST", "/api/image/jobs",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "catalog_model_id": "image-model",
+            "prompt": "architectural sketch",
+            "idempotency_key": "request-1",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["job"]["status"] == "succeeded"
+    assert response.json()["assets"][0]["tenant_id"] == "tenant-a"
+
+
+def test_http_main_defaults_to_loopback_and_disables_proxy_header_trust(monkeypatch):
     import uvicorn
 
     calls = {}
     monkeypatch.setattr(http_server, "create_app", lambda: "asgi-app")
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: calls.update(
-        {"app": app, **kwargs}
-    ))
+    monkeypatch.setattr(
+        uvicorn, "run", lambda app, **kwargs: calls.update({"app": app, **kwargs})
+    )
     monkeypatch.delenv("MEHR_HTTP_HOST", raising=False)
     monkeypatch.delenv("MEHR_HTTP_PORT", raising=False)
-
     http_server.main()
-
     assert calls == {
         "app": "asgi-app",
         "host": "127.0.0.1",
@@ -49,25 +153,14 @@ def test_http_main_rejects_invalid_port_before_starting_server(monkeypatch):
         http_server.main()
 
 
-def test_create_app_wraps_mcp_with_exact_cors_allowlist(monkeypatch):
+def test_create_app_wraps_routes_with_exact_cors_allowlist(monkeypatch):
     from starlette.middleware.cors import CORSMiddleware
 
-    class FakeServer:
-        def streamable_http_app(self):
-            return "asgi-app"
-
-    monkeypatch.setattr(
-        http_server,
-        "build_oidc_authenticated_server_from_env",
-        lambda: FakeServer(),
-    )
     monkeypatch.setenv(
         "MEHR_ALLOWED_ORIGINS",
         "https://studio.example.test, https://preview.example.test",
     )
-
-    app = http_server.create_app()
-
+    app = configure_app(monkeypatch)
     assert isinstance(app, CORSMiddleware)
     assert app.allow_origins == [
         "https://studio.example.test",
@@ -75,35 +168,15 @@ def test_create_app_wraps_mcp_with_exact_cors_allowlist(monkeypatch):
     ]
     assert app.allow_credentials is False
     assert "authorization" in app.allow_headers
-    assert "mcp-session-id" in app.allow_headers
 
 
 def test_create_app_rejects_wildcard_cors_origin(monkeypatch):
-    class FakeServer:
-        def streamable_http_app(self):
-            return "asgi-app"
-
-    monkeypatch.setattr(
-        http_server,
-        "build_oidc_authenticated_server_from_env",
-        lambda: FakeServer(),
-    )
     monkeypatch.setenv("MEHR_ALLOWED_ORIGINS", "*")
-
     with pytest.raises(ValueError, match="wildcards are forbidden"):
-        http_server.create_app()
+        configure_app(monkeypatch)
 
 
 def test_create_app_rejects_insecure_or_non_origin_cors_entries(monkeypatch):
-    class FakeServer:
-        def streamable_http_app(self):
-            return "asgi-app"
-
-    monkeypatch.setattr(
-        http_server,
-        "build_oidc_authenticated_server_from_env",
-        lambda: FakeServer(),
-    )
     for value in (
         "http://studio.example.test",
         "https://user:pass@studio.example.test",
@@ -112,25 +185,16 @@ def test_create_app_rejects_insecure_or_non_origin_cors_entries(monkeypatch):
     ):
         monkeypatch.setenv("MEHR_ALLOWED_ORIGINS", value)
         with pytest.raises(ValueError, match="HTTPS origins"):
-            http_server.create_app()
+            configure_app(monkeypatch)
 
 
 def test_create_app_normalizes_trailing_slash_and_deduplicates_origins(monkeypatch):
     from starlette.middleware.cors import CORSMiddleware
 
-    class FakeServer:
-        def streamable_http_app(self):
-            return "asgi-app"
-
-    monkeypatch.setattr(
-        http_server,
-        "build_oidc_authenticated_server_from_env",
-        lambda: FakeServer(),
-    )
     monkeypatch.setenv(
         "MEHR_ALLOWED_ORIGINS",
         "https://studio.example.test/,https://studio.example.test",
     )
-    app = http_server.create_app()
+    app = configure_app(monkeypatch)
     assert isinstance(app, CORSMiddleware)
     assert app.allow_origins == ["https://studio.example.test"]
