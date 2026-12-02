@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker, { LiveSessionRegistry, LiveSessionControl, LivePrimaryRelay, decodeSfuJpegPacket } from "../cloudflare/live-api.mjs";
 
 const env = {
@@ -1683,4 +1684,14 @@ test("primary relay refuses ticket issuance without explicit microphone consent"
     }),
   }));
   assert.equal(result.status, 400);
+});
+
+
+test("Live Relay disables Worker logs and traces while URL-scoped ingest tokens are used", () => {
+  const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  assert.equal(config.observability.logs.enabled, false);
+  assert.equal(config.observability.logs.invocation_logs, false);
+  assert.equal(config.observability.logs.persist, false);
+  assert.equal(config.observability.traces.enabled, false);
+  assert.equal(config.observability.traces.persist, false);
 });
