@@ -71,6 +71,21 @@ test("rejects unbounded conversation roles, remote image URLs, and non-JPEG imag
     "image_must_be_bounded_jpeg_data_uri");
 });
 
+test("accepts a maximum-size JPEG frame within the client message ceiling", () => {
+  const jpeg = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    Buffer.alloc(512 * 1024 - 4),
+    Buffer.from([0xff, 0xd9]),
+  ]).toString("base64");
+  const raw = json(imageItem(jpeg));
+  assert.ok(Buffer.byteLength(raw) <= LIVE_RELAY_LIMITS.maxClientMessageBytes);
+  const counters = createLiveRelayCounters();
+  const result = validateLiveRelayClientMessage(raw, counters);
+  assert.equal(result.ok, true);
+  assert.equal(result.imageFrames, 1);
+  assert.equal(result.imageBytes, 512 * 1024);
+});
+
 test("enforces per-frame, frame-count, and cumulative image byte limits", () => {
   const counters = createLiveRelayCounters();
   const small = { ...LIVE_RELAY_LIMITS, maxImageFrameBytes: 3 };
