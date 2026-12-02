@@ -261,7 +261,15 @@ class ImageGenerationManager:
             db.close()
 
         job = self.get_job(tenant_id, job_id)
-        adapter = self.adapters[job["catalog_model_id"]]
+        try:
+            adapter = self.adapters[job["catalog_model_id"]]
+        except KeyError:
+            # Configuration failure is known to occur before any provider request.
+            # Release the reservation; this outcome is not ambiguous or billable.
+            self._finish_failed_job(
+                tenant_id, job_id, "provider_not_configured", keep_reserved=False
+            )
+            return self.get_job(tenant_id, job_id)
         created_assets: list[dict[str, Any]] = []
         try:
             result = adapter.generate_image(
