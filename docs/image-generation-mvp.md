@@ -55,10 +55,22 @@ The same tenant-scoped image tools are available through the authenticated MCP s
 
 The adapter intentionally does not retry. A timeout does not prove that the provider failed to accept or bill the request.
 
+## Authenticated HTTP and browser UI
+
+The opt-in HTTP server exposes these OIDC-protected routes. Every request derives its tenant from the verified bearer token; tenant IDs are never accepted from the browser.
+
+- `GET /api/image/models`
+- `GET /api/image/credits`
+- `POST /api/image/jobs` with `catalog_model_id`, `prompt`, and `idempotency_key`
+- `GET /api/image/jobs/{job_id}`
+- `GET /api/image/assets`
+- `GET /api/image/assets/{asset_id}` returns private image bytes with `no-store`
+
+The new `ui/image-studio.html` page uses the same API URL and bearer token saved in the dashboard's session-only browser storage. It includes a model picker, prompt form, credit balance, generation status, and image gallery. Repeated attempts after a network uncertainty reuse the same idempotency key. Configure `MEHR_ALLOWED_ORIGINS` with the exact HTTPS browser origin when the UI and API are hosted on different origins.
+
 ## Boundaries not yet complete
 
-- The image tools are wired into MCP, not yet exposed through a browser-facing authenticated REST API.
-- The current web UI does not yet include a live image-generation screen or asset gallery.
+- The authenticated REST API and browser Image Studio screen are implemented, but not yet deployed or live-tested against a real OIDC issuer.
 - No live provider account/key has been configured or used in CI; tests use mocked HTTP transports and fake adapters.
 - Asset files are stored on the application filesystem. Production deployment needs durable object storage, backups, retention/deletion policy, and a private authenticated asset-serving route.
 - Credit grants are administrative ledger entries, not payments. No payment processor or customer checkout has been connected.
