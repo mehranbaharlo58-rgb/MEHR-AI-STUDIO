@@ -532,7 +532,7 @@ class ApprovalAuthority:
             raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
             claims = json.loads(raw)
             if not isinstance(claims, dict):
-                raise ValueError("claims")
+                raise TypeError("claims")
             issued_at = datetime.fromisoformat(claims["issued_at"])
             expires_at = datetime.fromisoformat(claims["expires_at"])
         except (ValueError, KeyError, TypeError, UnicodeDecodeError, binascii.Error, json.JSONDecodeError) as exc:
