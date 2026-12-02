@@ -8,6 +8,7 @@ from .ai_stack import AIRegistry
 from .config import settings
 from .image_pipeline import ImageGenerationManager
 from .image_provider import OpenAICompatibleImageAdapter
+from .image_storage import R2AssetStorage
 
 
 def build_image_manager(tenant_id: str = "default") -> ImageGenerationManager:
@@ -51,9 +52,13 @@ def build_image_manager(tenant_id: str = "default") -> ImageGenerationManager:
             api_key=api_key,
             timeout_seconds=settings.request_timeout,
         )
-    asset_directory = Path(
-        os.getenv("MEHR_IMAGE_ASSET_DIR", "mehr_image_assets")
-    )
+    storage_backend = os.getenv("MEHR_IMAGE_STORAGE_BACKEND", "local").strip().lower()
+    asset_directory = Path(os.getenv("MEHR_IMAGE_ASSET_DIR", "mehr_image_assets"))
+    asset_storage = None
+    if storage_backend == "r2":
+        asset_storage = R2AssetStorage.from_env()
+    elif storage_backend != "local":
+        raise RuntimeError("MEHR_IMAGE_STORAGE_BACKEND must be 'local' or 'r2'")
     credits_per_image = int(os.getenv("MEHR_IMAGE_CREDITS_PER_IMAGE", "1"))
     return ImageGenerationManager(
         registry=AIRegistry(models),
@@ -61,4 +66,5 @@ def build_image_manager(tenant_id: str = "default") -> ImageGenerationManager:
         database_path=settings.database_path,
         asset_directory=asset_directory,
         credits_per_image=credits_per_image,
+        asset_storage=asset_storage,
     )
