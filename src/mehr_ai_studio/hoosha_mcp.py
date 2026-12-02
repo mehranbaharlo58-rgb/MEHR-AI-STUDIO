@@ -283,6 +283,154 @@ def _validate_arguments(tool: Any, arguments: Mapping[str, Any]) -> dict[str, An
 
 
 
+
+class SQLiteDurableJobStore:
+    """Single-instance durable job store with atomic idempotency and receipt consumption."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = Path(database_path)
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS hoosha_media_jobs (
+                    tenant_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    approval_id TEXT NOT NULL UNIQUE,
+                    user_id TEXT NOT NULL,
+                    tool_name TEXT NOT NULL,
+                    request_sha256 TEXT NOT NULL,
+                    expected_credits INTEGER NOT NULL CHECK(expected_credits > 0),
+                    quote_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    provider_generation_id TEXT,
+                    credits_charged INTEGER,
+                    result_json TEXT,
+                    failure_code TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, idempotency_key)
+                )
+                """
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_hoosha_jobs_recovery "
+                "ON hoosha_media_jobs(status, updated_at)"
+            )
+
+    def _connect(self):
+        db = sqlite3.connect(self.database_path, timeout=15, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        return db
+
+    async def reserve(self, job: MediaJob) -> bool:
+        now = datetime.now(UTC).isoformat()
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                """
+                INSERT INTO hoosha_media_jobs (
+                    tenant_id, idempotency_key, approval_id, user_id, tool_name,
+                    request_sha256, expected_credits, quote_id, status,
+                    provider_generation_id, credits_charged, result_json,
+                    failure_code, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?)
+                """,
+                (
+                    job.tenant_id, job.idempotency_key, job.approval_id,
+                    job.user_id, job.tool_name, job.request_sha256,
+                    job.expected_credits, job.quote_id, job.status, now, now,
+                ),
+            )
+            db.commit()
+            return True
+        except sqlite3.IntegrityError:
+            db.rollback()
+            return False
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    async def update(self, job: MediaJob) -> None:
+        try:
+            result_json = (
+                json.dumps(job.result, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                if job.result is not None else None
+            )
+        except (TypeError, ValueError) as exc:
+            raise HooshaMCPError("job_result_not_json_serializable") from exc
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            cursor = db.execute(
+                """
+                UPDATE hoosha_media_jobs
+                SET status=?, provider_generation_id=?, credits_charged=?,
+                    result_json=?, failure_code=?, updated_at=?
+                WHERE tenant_id=? AND idempotency_key=? AND approval_id=?
+                """,
+                (
+                    job.status, job.provider_generation_id, job.credits_charged,
+                    result_json, job.failure_code, datetime.now(UTC).isoformat(),
+                    job.tenant_id, job.idempotency_key, job.approval_id,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise HooshaMCPError("durable_job_not_found_for_update")
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    async def get(self, tenant_id: str, idempotency_key: str) -> MediaJob | None:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=?",
+                (tenant_id, idempotency_key),
+            ).fetchone()
+        if row is None:
+            return None
+        return MediaJob(
+            tenant_id=row["tenant_id"],
+            user_id=row["user_id"],
+            idempotency_key=row["idempotency_key"],
+            tool_name=row["tool_name"],
+            request_sha256=row["request_sha256"],
+            expected_credits=row["expected_credits"],
+            approval_id=row["approval_id"],
+            quote_id=row["quote_id"],
+            status=row["status"],
+            provider_generation_id=row["provider_generation_id"],
+            credits_charged=row["credits_charged"],
+            result=json.loads(row["result_json"]) if row["result_json"] else None,
+            failure_code=row["failure_code"],
+        )
+
+    async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT tenant_id, idempotency_key FROM hoosha_media_jobs
+                WHERE status IN ('prepared', 'submitting', 'unknown')
+                ORDER BY updated_at ASC LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        candidates = []
+        for row in rows:
+            job = await self.get(row["tenant_id"], row["idempotency_key"])
+            if job is not None:
+                candidates.append(job)
+        return candidates
+
+
 class ApprovalAuthority:
     """Server-only HMAC issuer for one-time, quote-bound approval receipts."""
 
