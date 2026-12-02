@@ -1020,6 +1020,10 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
     assert.equal(session.type, "realtime");
     assert.equal(session.model, "gpt-realtime-2.1");
     assert.equal(session.audio.output.voice, "marin");
+    assert.match(session.instructions, /MEHR Live Engineer/);
+    assert.match(session.instructions, /AutoCAD, Civil 3D/);
+    assert.match(session.instructions, /sampled visual evidence/);
+    assert.match(session.instructions, /bar-bending schedules/);
     assert.equal(answer.includes("server-only-realtime-secret"), false);
   } finally {
     globalThis.fetch = originalFetch;
