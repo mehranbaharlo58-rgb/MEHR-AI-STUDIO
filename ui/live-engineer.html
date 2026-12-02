@@ -1108,6 +1108,14 @@ registerProcessor("mehr-pcm-capture",MehrPcmCapture);`;
  if(cameraTrack){active.frameTimer=setInterval(()=>sendPrimaryRelayFrame(active),3000);sendPrimaryRelayFrame(active);}
  $("#liveDisconnect").disabled=false;$("#liveAgentState").textContent="متصل";updateLiveGuidanceState("رله صوتی برقرار است");
  $("#liveStatus").textContent="رله آزمایشی فعال است؛ برای قطع، از دکمه قطع ارتباط استفاده کنید.";
+ }catch(error){
+  if(active?.frameTimer)clearInterval(active.frameTimer);
+  try{active?.worklet?.disconnect();active?.source?.disconnect();active?.silentOutput?.disconnect();}catch{}
+  if(audioContext)await audioContext.close().catch(()=>{});
+  if(socket&&socket.readyState<2)try{socket.close(1011,"relay setup failed");}catch{}
+  if(liveConnection===active)liveConnection=null;
+  throw error;
+ }
 }
 function playRelayPcm(active,encoded){
  const binary=atob(encoded),samples=new Int16Array(binary.length/2);
