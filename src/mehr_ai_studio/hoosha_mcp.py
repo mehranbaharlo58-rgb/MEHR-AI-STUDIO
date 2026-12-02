@@ -115,7 +115,7 @@ def _validate_schema_node(schema: Any, path: str) -> None:
     if unsupported:
         raise ToolContractError(f"unsupported_schema_keyword:{path}:{min(unsupported)}")
     value_type = schema.get("type")
-    if value_type not in _JSON_TYPES:
+    if not isinstance(value_type, str) or value_type not in _JSON_TYPES:
         raise ToolContractError(f"unsupported_schema_type:{path}")
     if "enum" in schema and (
         not isinstance(schema["enum"], list) or not schema["enum"]
@@ -156,6 +156,14 @@ def _validate_schema_node(schema: Any, path: str) -> None:
             raise ToolContractError(f"invalid_schema_bound:{path}:{key}")
     if schema.get("multipleOf", 1) <= 0:
         raise ToolContractError(f"invalid_schema_bound:{path}:multipleOf")
+    if "minLength" in schema and "maxLength" in schema and schema["minLength"] > schema["maxLength"]:
+        raise ToolContractError(f"invalid_schema_bound:{path}:length")
+    if "minItems" in schema and "maxItems" in schema and schema["minItems"] > schema["maxItems"]:
+        raise ToolContractError(f"invalid_schema_bound:{path}:items")
+    if "minProperties" in schema and "maxProperties" in schema and schema["minProperties"] > schema["maxProperties"]:
+        raise ToolContractError(f"invalid_schema_bound:{path}:properties")
+    if "uniqueItems" in schema and not isinstance(schema["uniqueItems"], bool):
+        raise ToolContractError(f"invalid_schema_bound:{path}:uniqueItems")
     if "pattern" in schema:
         if not isinstance(schema["pattern"], str):
             raise ToolContractError(f"invalid_schema_pattern:{path}")
