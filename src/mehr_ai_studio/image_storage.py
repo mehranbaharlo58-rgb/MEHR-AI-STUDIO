@@ -45,9 +45,14 @@ class LocalAssetStorage:
 
     def get(self, tenant_id: str, key: str) -> bytes:
         path = self._path(tenant_id, key)
-        if not path.is_file():
-            raise FileNotFoundError("asset object is missing")
-        return path.read_bytes()
+        if path.is_file():
+            return path.read_bytes()
+        # Backward compatibility for assets created before tenant-prefixed
+        # local directories were introduced. New writes always use tenant dirs.
+        legacy_path = (self.directory / key).resolve()
+        if legacy_path.parent == self.directory and legacy_path.is_file():
+            return legacy_path.read_bytes()
+        raise FileNotFoundError("asset object is missing")
 
     def delete(self, tenant_id: str, key: str) -> None:
         self._path(tenant_id, key).unlink(missing_ok=True)
