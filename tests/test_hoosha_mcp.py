@@ -16,7 +16,19 @@ from mehr_ai_studio.hoosha_mcp import (
 
 
 def tool(name):
-    properties = {"media_type": {"type": "string"}, "prompt": {"type": "string"}, "model": {"type": "string"}}
+    properties = {
+        "media_type": {"type": "string", "minLength": 1, "maxLength": 20},
+        "prompt": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "model": {"type": "string", "enum": ["hoosha-v1", "hoosha-v2"]},
+        "count": {"type": "integer", "minimum": 1, "maximum": 10},
+        "labels": {"type": "array", "items": {"type": "string", "maxLength": 5}, "maxItems": 2},
+        "options": {
+            "type": "object",
+            "properties": {"quality": {"type": "string", "enum": ["standard", "hd"]}},
+            "required": ["quality"],
+            "additionalProperties": False,
+        },
+    }
     required = ["media_type"] if name in {"list_models", "list_generations"} else []
     if name == "generate_image":
         required = ["prompt", "model"]
@@ -186,3 +198,40 @@ def test_transport_error_marks_job_unknown_and_prevents_retry():
             )
         assert len(session.calls) == 1
     asyncio.run(run())
+
+
+def test_argument_validation_rejects_wrong_types_and_bool_as_integer():
+    session = FakeSession()
+    connector = HooshaMCPConnector(session, MemoryJobStore())
+
+    async def run():
+        await connector.discover_tools()
+        payloads = [
+            {"prompt": "x", "model": "hoosha-v1", "count": True},
+            {"prompt": "x", "model": "hoosha-v1", "count": 11},
+            {"prompt": "x", "model": "unknown-model"},
+            {"prompt": "x", "model": "hoosha-v1", "labels": ["valid", "too-long"]},
+            {"prompt": "x", "model": "hoosha-v1", "options": {"quality": "ultra"}},
+            {"prompt": "x", "model": "hoosha-v1", "options": {"quality": "hd", "extra": 1}},
+        ]
+        for index, payload in enumerate(payloads):
+            with pytest.raises(ToolContractError):
+                await connector.generate(
+                    tenant_id="t1", user_id="u1", tool_name="generate_image",
+                    arguments=payload, idempotency_key=f"invalid-{index}",
+                    expected_credits=5, approval=approval(payload),
+                )
+        assert session.calls == []
+
+    asyncio.run(run())
+
+
+def test_discovery_rejects_unsupported_schema_keywords():
+    session = FakeSession()
+    session.tools[0]["inputSchema"]["properties"]["unsafe"] = {
+        "type": "string", "$ref": "#/$defs/unsafe"
+    }
+    connector = HooshaMCPConnector(session, MemoryJobStore())
+
+    with pytest.raises(ToolContractError, match="unsupported_schema_keyword"):
+        asyncio.run(connector.discover_tools())
