@@ -1546,7 +1546,7 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
       body: JSON.stringify({
         sessionId: "123e4567-e89b-12d3-a456-426614174000", ticket,
         subject: "user-1", tenantId: "tenant-1", expiresAt: Math.floor(Date.now()/1000)+300,
-        consent: { microphone: true, camera: false },
+        consent: { microphone: true, camera: true },
       }),
     }));
     assert.equal(issued.status, 201);
@@ -1579,6 +1579,15 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
     browserServer.emit("message", JSON.stringify({ type: "input_audio_buffer.append", audio: "AQIDBA==" }));
     await relay.processing;
     assert.deepEqual(JSON.parse(provider.sent[1]), { type: "input_audio_buffer.append", audio: "AQIDBA==" });
+    const consentedImage = {
+      type: "conversation.item.create",
+      item: { type: "message", role: "user", content: [
+        { type: "input_image", image_url: "data:image/jpeg;base64,/9j/2Q==" },
+      ] },
+    };
+    browserServer.emit("message", JSON.stringify(consentedImage));
+    await relay.processing;
+    assert.deepEqual(JSON.parse(provider.sent[2]), consentedImage);
     browserServer.emit("message", JSON.stringify({ type: "response.create", response: { max_output_tokens: 200, instructions: "client override" } }));
     await relay.processing;
     const forwardedResponse = JSON.parse(provider.sent[2]);
@@ -1591,6 +1600,69 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
 
     const replay = await relay.fetch(request);
     assert.equal(replay.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.Response = OriginalResponse;
+    if (OriginalPair === undefined) delete globalThis.WebSocketPair;
+    else globalThis.WebSocketPair = OriginalPair;
+  }
+});
+
+test("primary relay blocks image frames unless camera consent is true", async () => {
+  const originalFetch = globalThis.fetch;
+  const OriginalResponse = globalThis.Response;
+  const OriginalPair = globalThis.WebSocketPair;
+  const provider = new RelayTestSocket();
+  let browserServer;
+  globalThis.Response = RelayTestResponse;
+  globalThis.WebSocketPair = class {
+    constructor() {
+      this[0] = new RelayTestSocket();
+      this[1] = new RelayTestSocket();
+      browserServer = this[1];
+    }
+  };
+  globalThis.fetch = async () => ({ status: 101, webSocket: provider });
+  try {
+    const state = relayState();
+    const env = { OPENAI_API_KEY: "test-key", ALLOWED_ORIGIN: "https://app.example.test" };
+    const relay = new LivePrimaryRelay(state, env);
+    const ticket = "c".repeat(64);
+    const issued = await relay.fetch(new Request("https://relay.internal/issue", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "123e4567-e89b-12d3-a456-426614174000",
+        ticket,
+        subject: "user-1",
+        tenantId: "tenant-1",
+        expiresAt: Math.floor(Date.now() / 1000) + 300,
+        consent: { microphone: true, camera: false },
+      }),
+    }));
+    assert.equal(issued.status, 201);
+    const connected = await relay.fetch(new Request("https://relay.internal/ws", {
+      headers: {
+        Upgrade: "websocket",
+        Origin: env.ALLOWED_ORIGIN,
+        "Sec-WebSocket-Protocol": "mehr-relay." + ticket + ", mehr.live",
+      },
+    }));
+    assert.equal(connected.status, 101);
+    assert.equal(provider.sent.length, 1, "only the server-owned session.update is sent before client events");
+    const imageEvent = {
+      type: "conversation.item.create",
+      item: { type: "message", role: "user", content: [
+        { type: "input_image", image_url: "data:image/jpeg;base64,/9j/2Q==" },
+      ] },
+    };
+    browserServer.emit("message", JSON.stringify(imageEvent));
+    await relay.processing;
+    assert.equal(provider.sent.length, 1, "camera frame must not reach the provider without consent");
+    assert.equal(JSON.parse(browserServer.sent[0]).error.code, "camera_consent_required");
+    assert.equal(browserServer.closed.code, 1008);
+    assert.equal(provider.closed.code, 1008);
+    assert.equal(state.values.get("relaySession").status, "closed");
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.Response = OriginalResponse;
