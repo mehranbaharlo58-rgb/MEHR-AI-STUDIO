@@ -10,8 +10,8 @@ from typing import Any
 
 from .ai_stack import AIRegistry
 from .image_provider import ImageProviderError
-from .store import validate_tenant_id
 from .image_storage import AssetStorage, LocalAssetStorage
+from .store import validate_tenant_id
 
 
 class ImagePipelineError(RuntimeError):
