@@ -943,7 +943,6 @@ export class LiveSessionControl {
     this.state = state;
     this.env = env;
     this.providerSocket = null;
-    this.finalizationWaiters = [];
   }
 
   async fetch(request) {
@@ -963,7 +962,7 @@ export class LiveSessionControl {
         return new Response(null, { status: 409 });
       }
       if (current && current.expiresAt <= now && current.callId && current.finalized !== true) {
-        const closed = await this.closeProviderSession(current);
+        const closed = await this.hangupProviderCall(current);
         if (!closed) return new Response(null, { status: 503 });
       }
       const reserve = async (storage) => {
@@ -1004,7 +1003,7 @@ export class LiveSessionControl {
         await this.connectSideband(body.callId);
         const latest = await this.state.storage.get("controlSession");
         if (!latest || latest.callId !== body.callId || latest.expiresAt <= Math.floor(Date.now() / 1000)) {
-          await this.closeProviderSession({ ...current, callId: body.callId });
+          await this.hangupProviderCall({ ...current, callId: body.callId });
           return new Response(null, { status: 409 });
         }
         await this.state.storage.put("controlSession", { ...latest, status: "active" });
@@ -1016,7 +1015,7 @@ export class LiveSessionControl {
 
     if (url.pathname === "/release") {
       if (current.callId && current.finalized !== true) {
-        const closed = await this.closeProviderSession(current);
+        const closed = await this.hangupProviderCall(current);
         if (!closed) return new Response(null, { status: 503 });
       }
       await this.state.storage.put("controlSession", {
@@ -1071,18 +1070,27 @@ export class LiveSessionControl {
     if (event.type === "session.closed") {
       await this.state.storage.put("controlSession", {
         ...current,
-        status: "closed",
+        status: "provider_closed",
         finalized: true,
         closedAt: Math.floor(Date.now() / 1000),
         usage: event.usage || current.usage || null,
       });
-      for (const resolve of this.finalizationWaiters.splice(0)) resolve(true);
-      try { this.providerSocket?.close(1000, "session finalized"); } catch { /* already closed */ }
+      try { this.providerSocket?.close(1000, "provider session closed"); } catch { /* already closed */ }
       this.providerSocket = null;
       return;
     }
     if (event.type === "response.done" && event.response?.usage) {
-      await this.state.storage.put("controlSession", { ...current, lastResponseUsage: event.response.usage });
+      const usage = event.response.usage;
+      const previous = current.usageTotals || {};
+      const totals = {
+        total_tokens: (previous.total_tokens || 0) + (usage.total_tokens || 0),
+        input_tokens: (previous.input_tokens || 0) + (usage.input_tokens || 0),
+        output_tokens: (previous.output_tokens || 0) + (usage.output_tokens || 0),
+      };
+      await this.state.storage.put("controlSession", {
+        ...current, lastResponseUsage: usage, usageTotals: totals,
+        lastUsageEventId: event.event_id || current.lastUsageEventId || null,
+      });
     }
     if (event.type === "error") {
       await this.state.storage.put("controlSession", {
@@ -1098,41 +1106,46 @@ export class LiveSessionControl {
     }
   }
 
-  async closeProviderSession(record) {
+  async hangupProviderCall(record) {
     if (!record.callId || !this.env.OPENAI_API_KEY) return false;
     try {
-      let socket = this.providerSocket;
-      if (!socket || socket.readyState !== 1) socket = await this.connectSideband(record.callId);
-      const finalized = this.waitForFinalization(5000);
-      socket.send(JSON.stringify({ type: "session.close" }));
-      const confirmed = await finalized;
-      if (!confirmed) {
-        try { socket.close(1011, "session close confirmation timeout"); } catch { /* already closed */ }
+      const url = "https://api.openai.com/v1/realtime/calls/" +
+        encodeURIComponent(record.callId) + "/hangup";
+      const result = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + this.env.OPENAI_API_KEY },
+        redirect: "manual",
+      });
+      if (!result.ok) {
         await this.state.storage.put("controlSession", {
-          ...record, status: "termination_unconfirmed", finalized: false,
+          ...record,
+          status: "hangup_retry_pending",
+          hangupAttempts: (record.hangupAttempts || 0) + 1,
+          lastHangupStatus: result.status,
+          finalized: false,
         });
+        return false;
       }
-      return confirmed;
+      try { this.providerSocket?.close(1000, "provider hangup accepted"); } catch { /* already closed */ }
+      this.providerSocket = null;
+      await this.state.storage.put("controlSession", {
+        ...record,
+        status: "hangup_accepted",
+        finalized: true,
+        closedAt: Math.floor(Date.now() / 1000),
+        hangupStatus: result.status,
+        hangupAttempts: (record.hangupAttempts || 0) + 1,
+      });
+      return true;
     } catch {
+      await this.state.storage.put("controlSession", {
+        ...record,
+        status: "hangup_retry_pending",
+        hangupAttempts: (record.hangupAttempts || 0) + 1,
+        finalized: false,
+      });
       return false;
     }
-  }
-
-  waitForFinalization(timeoutMs) {
-    return new Promise((resolve) => {
-      let settled = false;
-      const finish = (value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        const index = this.finalizationWaiters.indexOf(onFinalized);
-        if (index >= 0) this.finalizationWaiters.splice(index, 1);
-        resolve(value);
-      };
-      const onFinalized = () => finish(true);
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      this.finalizationWaiters.push(onFinalized);
-    });
   }
 
   async alarm() {
@@ -1144,11 +1157,11 @@ export class LiveSessionControl {
       return;
     }
     if (current.callId) {
-      const closed = await this.closeProviderSession(current);
+      const closed = await this.hangupProviderCall(current);
       if (!closed) {
-        await this.state.storage.put("controlSession", {
-          ...current, status: "termination_unconfirmed", finalized: false,
-        });
+        const latest = await this.state.storage.get("controlSession");
+        const attempts = latest?.hangupAttempts || 1;
+        if (attempts < 5) await this.state.storage.setAlarm(Date.now() + 5000);
         return;
       }
     }
@@ -1157,7 +1170,7 @@ export class LiveSessionControl {
       ...(latest || current),
       status: "expired",
       finalized: true,
-      closedAt: Math.floor(Date.now() / 1000),
+      closedAt: latest?.closedAt || Math.floor(Date.now() / 1000),
     });
   }
 }
