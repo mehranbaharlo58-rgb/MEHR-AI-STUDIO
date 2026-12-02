@@ -327,7 +327,7 @@ class ImageGenerationManager:
                 keep_reserved=keep_reserved,
             )
             return self.get_job(tenant_id, job_id)
-        except Exception:
+        except Exception:  # noqa: BLE001 - preserve credits on uncertain provider outcomes
             # An unexpected error may happen after the provider accepted and billed.
             # Retain the reservation; never grant a free image on an uncertain outcome.
             self._finish_failed_job(
