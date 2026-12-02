@@ -17,16 +17,17 @@
 
 ## Configure an image model
 
-Register an `AIModel` with these values:
+Register the selected `AIModel` with `output_modalities` containing `image` and `status` set to `configured` or `tested`. Its display metadata is tenant-scoped, but the provider connection itself is deliberately **not** taken from tenant-editable model fields.
 
-- `output_modalities` contains `image`
-- `access_mode` is `openai_compatible`
-- `status` is `configured` or `tested`
-- `model_id` is the provider's actual model identifier
-- `endpoint` is the provider's HTTPS API base URL, normally ending in `/v1`
-- `provider` identifies the provider
+Set these owner-controlled server environment values:
 
-Set a server-side key in the environment. The preferred name is `AI_IMAGE_API_KEY_<PROVIDER>`, where provider characters other than A-Z and 0-9 become underscores. `AI_IMAGE_API_KEY` is the fallback. Never put keys in the model record, UI, or repository.
+- `AI_IMAGE_CATALOG_MODEL_ID`: exact catalog record ID enabled for image generation
+- `AI_IMAGE_PROVIDER_MODEL_ID`: actual provider model identifier
+- `AI_IMAGE_PROVIDER_ID`: provider identity for audit metadata
+- `AI_IMAGE_BASE_URL`: trusted HTTPS API base URL, normally ending in `/v1`
+- `AI_IMAGE_API_KEY`: provider secret
+
+The runtime uses these fixed values rather than tenant-editable `AIModel.model_id`, `provider`, or `endpoint` fields. This prevents a tenant from redirecting the shared API key to an arbitrary host or selecting an unpriced provider model. Never put keys in the model record, UI, or repository.
 
 Optional settings:
 
