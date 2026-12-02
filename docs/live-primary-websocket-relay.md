@@ -10,7 +10,7 @@ The next transport is a server-owned primary Realtime WebSocket. The browser con
 
 This repository's existing live call path uses the Realtime Calls/WebRTC API and model configuration in `cloudflare/live-api.mjs`. The relay must use the matching Realtime WebSocket protocol; do not mix it with the newer GPT-Live `/v1/live/sessions` protocol or its `session.start` / `session.input_audio.append` event names.
 
-For the existing Realtime protocol, the relevant client events include `input_audio_buffer.append`, `input_audio_buffer.commit`, `input_audio_buffer.clear`, `conversation.item.create`, `response.create`, and `response.cancel`. Audio appends carry base64 audio. Provider audio arrives as `response.output_audio.delta`; completed-response usage arrives in `response.done`. The exact upstream WebSocket handshake, model availability, headers, and Cloudflare Durable Object compatibility must be verified in an integration test before switching the UI.
+For the existing Realtime protocol, the relevant client events include `input_audio_buffer.append`, `input_audio_buffer.commit`, `input_audio_buffer.clear`, `conversation.item.create`, `response.create`, and `response.cancel`. Audio appends carry base64 audio. Provider audio arrives as `response.output_audio.delta`; completed-response usage arrives in `response.done`. The browser capture target should be mono PCM16 at 24 kHz to align with the configured Realtime input format. The exact upstream WebSocket handshake, model availability, headers, and Cloudflare Durable Object compatibility must be verified in an integration test before switching the UI.
 
 ## Server-owned controls
 
