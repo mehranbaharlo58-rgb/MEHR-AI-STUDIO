@@ -1,0 +1,202 @@
+"""Image adapter, billing, tenant isolation, and asset persistence tests."""
+
+import base64
+from pathlib import Path
+
+import httpx
+import pytest
+
+from mehr_ai_studio.ai_stack import AIModel, AIRegistry
+from mehr_ai_studio.image_pipeline import ImageGenerationManager, ImagePipelineError
+from mehr_ai_studio.image_provider import (
+    ImageGenerationResult,
+    ImageOutputContract,
+    ImageProviderError,
+    OpenAICompatibleImageAdapter,
+)
+
+
+def model():
+    return AIModel(
+        id="test-image-model",
+        name="Test Image Model",
+        provider="test-provider",
+        category="image",
+        capabilities=["image-generation"],
+        task_tags=["image-generation"],
+        input_modalities=["text"],
+        output_modalities=["image"],
+        access_mode="openai_compatible",
+        availability="paid",
+        status="configured",
+        model_id="provider-image-v1",
+    )
+
+
+class FakeAdapter:
+    def __init__(self, *, timeout=False, fail=False):
+        self.calls = 0
+        self.timeout = timeout
+        self.fail = fail
+
+    def generate_image(self, *, model_id, prompt, response_format="b64_json"):
+        self.calls += 1
+        if self.timeout:
+            raise ImageProviderError("provider image request timed out; outcome is unknown")
+        if self.fail:
+            raise ImageProviderError("provider image request failed: http_400")
+        raw = b"\x89PNG\r\n\x1a\n" + b"fake-png-payload"
+        return ImageGenerationResult(
+            provider_id="test-provider",
+            model_id=model_id,
+            outputs=(ImageOutputContract(b64_json=base64.b64encode(raw).decode()),),
+        )
+
+
+def setup_manager(tmp_path: Path, adapter=None):
+    provider = adapter or FakeAdapter()
+    registry = AIRegistry([model()])
+    manager = ImageGenerationManager(
+        registry=registry,
+        adapters={"test-image-model": provider},
+        database_path=tmp_path / "studio.sqlite",
+        asset_directory=tmp_path / "assets",
+        credits_per_image=2,
+    )
+    return manager, provider
+
+
+def test_credit_grants_are_idempotent(tmp_path):
+    manager, _ = setup_manager(tmp_path)
+    assert manager.grant_credits("tenant-a", 5, "grant-1")["available"] == 5
+    assert manager.grant_credits("tenant-a", 5, "grant-1")["available"] == 5
+    with pytest.raises(ImagePipelineError, match="already used"):
+        manager.grant_credits("tenant-a", 7, "grant-1")
+
+
+def test_job_reserves_credits_and_idempotency_returns_same_job(tmp_path):
+    manager, _ = setup_manager(tmp_path)
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    first = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    second = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="different prompt", idempotency_key="request-1",
+    )
+    assert first["job_id"] == second["job_id"]
+    assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 2}
+
+
+def test_insufficient_credit_prevents_job_creation(tmp_path):
+    manager, _ = setup_manager(tmp_path)
+    with pytest.raises(ImagePipelineError, match="insufficient"):
+        manager.create_job(
+            tenant_id="tenant-a", catalog_model_id="test-image-model",
+            prompt="house", idempotency_key="request-1",
+        )
+
+
+def test_success_settles_credit_and_saves_asset(tmp_path):
+    manager, adapter = setup_manager(tmp_path)
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "succeeded"
+    assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 0}
+    assets = manager.list_assets("tenant-a")
+    assert len(assets) == 1 and assets[0]["mime_type"] == "image/png"
+    assert manager.read_asset("tenant-a", assets[0]["asset_id"])["data"].startswith(b"\x89PNG")
+    assert adapter.calls == 1
+
+
+def test_provider_failure_releases_reservation(tmp_path):
+    manager, _ = setup_manager(tmp_path, FakeAdapter(fail=True))
+    manager.grant_credits("tenant-a", 2, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "failed"
+    assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 0}
+
+
+def test_unknown_provider_outcome_retains_reservation(tmp_path):
+    manager, _ = setup_manager(tmp_path, FakeAdapter(timeout=True))
+    manager.grant_credits("tenant-a", 2, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "reconcile_required"
+    assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
+
+
+def test_jobs_and_assets_are_tenant_isolated(tmp_path):
+    manager, _ = setup_manager(tmp_path)
+    manager.grant_credits("tenant-a", 2, "grant-a")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-a",
+    )
+    manager.execute_job("tenant-a", job["job_id"])
+    asset = manager.list_assets("tenant-a")[0]
+    with pytest.raises(ImagePipelineError, match="not found"):
+        manager.get_job("tenant-b", job["job_id"])
+    with pytest.raises(ImagePipelineError, match="not found"):
+        manager.read_asset("tenant-b", asset["asset_id"])
+
+
+def test_invalid_image_magic_bytes_are_rejected():
+    with pytest.raises(ImagePipelineError, match="not a supported"):
+        ImageGenerationManager._decode_image(base64.b64encode(b"not-an-image").decode(), 4096)
+
+
+def test_live_adapter_posts_once_and_uses_server_secret():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        assert request.headers["Authorization"] == "Bearer server-secret"
+        return httpx.Response(200, json={"data": [{
+            "b64_json": base64.b64encode(b"fake").decode()
+        }]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = OpenAICompatibleImageAdapter(
+        provider_id="test-provider",
+        base_url="https://images.example/v1",
+        api_key="server-secret",
+        client=client,
+    )
+    with pytest.raises(ImageProviderError, match="invalid image output"):
+        adapter.generate_image(model_id="provider-image-v1", prompt="test")
+    assert len(requests) == 1
+    assert requests[0].url.path == "/v1/images/generations"
+    client.close()
+
+
+def test_timeout_is_not_retried():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        raise httpx.ReadTimeout("late")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    adapter = OpenAICompatibleImageAdapter(
+        provider_id="test-provider",
+        base_url="https://images.example/v1",
+        api_key="server-secret",
+        client=client,
+    )
+    with pytest.raises(ImageProviderError, match="outcome is unknown"):
+        adapter.generate_image(model_id="provider-image-v1", prompt="test")
+    assert len(requests) == 1
+    client.close()
