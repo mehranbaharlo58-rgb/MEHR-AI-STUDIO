@@ -377,7 +377,7 @@ test("MEHR Live presents a dedicated engineering guidance card and visual eviden
 
 test("Realtime assistant output updates the guidance card while user speech stays in the transcript", () => {
   const start = appScript.indexOf("let liveVisionFramesSent=0;");
-  const end = appScript.indexOf("\\nasync function stopSfuVideoBridge", start);
+  const end = appScript.indexOf("\nasync function stopSfuVideoBridge", start);
   assert.ok(start >= 0 && end > start);
   const source = appScript.slice(start, end);
   const nodes = new Map([
@@ -399,7 +399,7 @@ test("Realtime assistant output updates the guidance card while user speech stay
     Set,
     $: selector => nodes.get(selector),
   };
-  vm.runInNewContext(source + "\\nbindRealtimeEvents(channel);", context);
+  vm.runInNewContext(source + "\nbindRealtimeEvents(channel);", context);
   listeners.open();
   assert.equal(nodes.get("#liveGuidanceState").textContent, "ارتباط رویداد برقرار است");
   listeners.message({ data: JSON.stringify({ type: "response.created", response_id: "r1" }) });
@@ -416,7 +416,7 @@ test("Realtime assistant output updates the guidance card while user speech stay
 
 test("MEHR Live visual evidence counter increments only after a frame is sent", () => {
   const start = appScript.indexOf("let liveVisionFramesSent=0;");
-  const end = appScript.indexOf("\\nfunction appendLiveTranscript", start);
+  const end = appScript.indexOf("\nfunction appendLiveTranscript", start);
   assert.ok(start >= 0 && end > start);
   const source = appScript.slice(start, end);
   const nodes = new Map([
@@ -426,7 +426,7 @@ test("MEHR Live visual evidence counter increments only after a frame is sent", 
   ]);
   const context = { Date, $, console };
   function $(selector) { return nodes.get(selector); }
-  vm.runInNewContext(source + "\\nrecordLiveFrameSent(); recordLiveFrameSent();", context);
+  vm.runInNewContext(source + "\nrecordLiveFrameSent(); recordLiveFrameSent();", context);
   assert.equal(nodes.get("#liveVisionFrames").textContent, "۲");
   assert.equal(nodes.get("#liveVisionState").textContent, "ارسال فریم نمونه‌ای");
   assert.notEqual(nodes.get("#liveVisionLastFrame").textContent, "—");
