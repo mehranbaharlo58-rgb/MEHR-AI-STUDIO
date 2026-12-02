@@ -1328,7 +1328,7 @@ test("LiveSessionControl enforces one active session per tenant and rejects cros
   assert.equal(values.get("controlSession").tenantId, "tenant-1");
 });
 
-test("LiveSessionControl closes the provider call at its durable expiry and records final usage", async () => {
+test("LiveSessionControl hangs up the provider call at durable expiry and retains observed usage", async () => {
   const values = new Map();
   const storage = {
     get: async (key) => values.get(key),
@@ -1337,39 +1337,29 @@ test("LiveSessionControl closes the provider call at its durable expiry and reco
     setAlarm: async (when) => values.set("alarm", when),
     deleteAlarm: async () => values.delete("alarm"),
   };
-  const sent = [];
-  const listeners = new Map();
   const socket = {
     readyState: 1,
     accept() {},
-    addEventListener(type, callback) {
-      const list = listeners.get(type) || [];
-      list.push(callback);
-      listeners.set(type, list);
-    },
-    send(value) {
-      const event = JSON.parse(value);
-      sent.push(event);
-      if (event.type === "session.close") {
-        queueMicrotask(() => {
-          for (const callback of listeners.get("message") || []) {
-            callback({ data: JSON.stringify({ type: "session.closed", usage: { total_tokens: 17 } }) });
-          }
-        });
-      }
-    },
+    addEventListener() {},
     close() { this.readyState = 3; },
   };
+  let hangupCalled = false;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), "https://api.openai.com/v1/realtime?call_id=rtc_test_42");
+  globalThis.fetch = async (url, init = {}) => {
+    const target = String(url);
+    if (target === "https://api.openai.com/v1/realtime?call_id=rtc_test_42") {
+      assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-secret");
+      assert.equal(new Headers(init.headers).get("Upgrade"), "websocket");
+      return { webSocket: socket };
+    }
+    assert.equal(target, "https://api.openai.com/v1/realtime/calls/rtc_test_42/hangup");
+    assert.equal(init.method, "POST");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-secret");
-    assert.equal(new Headers(init.headers).get("Upgrade"), "websocket");
-    return { webSocket: socket };
+    hangupCalled = true;
+    return new Response(null, { status: 200 });
   };
   try {
-    const state = { storage };
-    const control = new LiveSessionControl(state, { OPENAI_API_KEY: "test-secret" });
+    const control = new LiveSessionControl({ storage }, { OPENAI_API_KEY: "test-secret" });
     const post = (path, body) => control.fetch(new Request("https://control.internal" + path, {
       method: "POST", body: JSON.stringify(body),
     }));
@@ -1377,11 +1367,19 @@ test("LiveSessionControl closes the provider call at its durable expiry and reco
     const owner = { subject: "user-1", tenantId: "tenant-1", expiresAt };
     assert.equal((await post("/reserve", owner)).status, 201);
     assert.equal((await post("/attach", { ...owner, callId: "rtc_test_42" })).status, 200);
+    await control.handleProviderMessage(JSON.stringify({
+      type: "response.done",
+      event_id: "evt_1",
+      response: { usage: { total_tokens: 17, input_tokens: 10, output_tokens: 7 } },
+    }));
     values.set("controlSession", { ...values.get("controlSession"), expiresAt: Math.floor(Date.now() / 1000) - 1 });
     await control.alarm();
-    assert.equal(sent.some((event) => event.type === "session.close"), true);
+    assert.equal(hangupCalled, true);
     assert.equal(values.get("controlSession").finalized, true);
-    assert.deepEqual(values.get("controlSession").usage, { total_tokens: 17 });
+    assert.equal(values.get("controlSession").status, "expired");
+    assert.deepEqual(values.get("controlSession").usageTotals, {
+      total_tokens: 17, input_tokens: 10, output_tokens: 7,
+    });
   } finally {
     globalThis.fetch = originalFetch;
   }
