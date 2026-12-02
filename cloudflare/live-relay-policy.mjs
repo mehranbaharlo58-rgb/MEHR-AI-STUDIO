@@ -2,7 +2,7 @@
 // The relay must call these functions before forwarding client events to OpenAI.
 export const LIVE_RELAY_LIMITS = Object.freeze({
   sessionDurationMs: 10 * 60 * 1000,
-  maxClientMessageBytes: 96 * 1024,
+  maxClientMessageBytes: 700 * 1024,
   maxAudioChunkBytes: 48 * 1024,
   // 24 kHz mono PCM16 for ten minutes is 28.8 MB; 27 MiB stays below that.
   maxAudioInputBytes: 27 * 1024 * 1024,
