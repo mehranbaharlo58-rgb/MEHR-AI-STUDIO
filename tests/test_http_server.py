@@ -63,7 +63,7 @@ def test_create_app_registers_mcp_and_image_api_routes(monkeypatch):
         "/api/image/jobs/{job_id:str}",
         "/api/image/assets",
         "/api/image/assets/{asset_id:str}",
-        "/",
+        "",
     }.issubset(paths)
 
 
