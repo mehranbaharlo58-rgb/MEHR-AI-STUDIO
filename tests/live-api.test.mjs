@@ -1590,7 +1590,7 @@ test("primary relay issues hashed one-use tickets and rejects replay", async () 
     assert.deepEqual(JSON.parse(provider.sent[2]), consentedImage);
     browserServer.emit("message", JSON.stringify({ type: "response.create", response: { max_output_tokens: 200, instructions: "client override" } }));
     await relay.processing;
-    const forwardedResponse = JSON.parse(provider.sent[2]);
+    const forwardedResponse = JSON.parse(provider.sent[3]);
     assert.deepEqual(forwardedResponse.response, { max_output_tokens: 512, output_modalities: ["audio"] });
     provider.emit("message", JSON.stringify({ type: "response.done", event_id: "srv-done-1", response: { usage: { output_tokens: 4 } } }));
     await relay.processing;
