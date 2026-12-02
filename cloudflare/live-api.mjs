@@ -841,7 +841,7 @@ export default {
     if (url.pathname === "/api/live/relay/tickets" && request.method === "POST") {
       const principal = await verifyOidcAccessToken(request, env);
       if (!principal) return response({ ok: false, error: "unauthorized" }, 401, cors);
-      if (!env.LIVE_PRIMARY_RELAY || !env.OPENAI_API_KEY) {
+      if (!env.LIVE_PRIMARY_RELAY || !env.LIVE_CONTROL || !env.OPENAI_API_KEY) {
         return response({ ok: false, error: "primary_relay_not_configured" }, 503, cors);
       }
       const parsed = await readJsonLimited(request, 4096);
@@ -856,13 +856,23 @@ export default {
       const sessionId = crypto.randomUUID();
       const ticket = randomToken();
       const expiresAt = Math.floor(Date.now() / 1000) + MAX_LIVE_DURATION_SECONDS;
+      const reserved = await liveControlRequest(env, principal.tenantId, "reserve", {
+        subject: principal.subject, tenantId: principal.tenantId, expiresAt,
+      }).catch(() => null);
+      if (reserved?.status === 409) return response({ ok: false, error: "live_session_already_active" }, 409, cors);
+      if (!reserved?.ok) return response({ ok: false, error: "live_session_reservation_failed" }, 503, cors);
       const id = env.LIVE_PRIMARY_RELAY.idFromName(sessionId);
       const issued = await env.LIVE_PRIMARY_RELAY.get(id).fetch("https://live-primary-relay.internal/issue", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ sessionId, ticket, subject: principal.subject, tenantId: principal.tenantId, expiresAt, consent }),
       }).catch(() => null);
-      if (!issued?.ok) return response({ ok: false, error: "relay_ticket_issue_failed" }, 503, cors);
+      if (!issued?.ok) {
+        await liveControlRequest(env, principal.tenantId, "release", {
+          subject: principal.subject, tenantId: principal.tenantId,
+        }).catch(() => null);
+        return response({ ok: false, error: "relay_ticket_issue_failed" }, 503, cors);
+      }
       return response({
         ok: true, session: { id: sessionId, expiresAt, consent },
         websocket_url: new URL("/api/live/relay/" + sessionId, request.url).toString().replace(/^https:/, "wss:").replace(/^http:/, "ws:"),
@@ -1650,9 +1660,16 @@ export class LivePrimaryRelay {
     this.providerSocket = null;
     this.browserSocket = null;
     const current = await this.state.storage.get("relaySession");
-    if (current) await this.state.storage.put("relaySession", {
-      ...current, status: "closed", finalized: true, closedAt: Math.floor(Date.now() / 1000),
-    });
+    if (current) {
+      await this.state.storage.put("relaySession", {
+        ...current, status: "closed", finalized: true, closedAt: Math.floor(Date.now() / 1000),
+      });
+      if (this.env.LIVE_CONTROL) {
+        await liveControlRequest(this.env, current.tenantId, "release", {
+          subject: current.subject, tenantId: current.tenantId,
+        }).catch(() => null);
+      }
+    }
     await this.state.storage.deleteAlarm();
   }
 
