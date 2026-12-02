@@ -1030,6 +1030,7 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
     assert.equal(session.type, "realtime");
     assert.equal(session.model, "gpt-realtime-2.1");
     assert.equal(session.audio.output.voice, "marin");
+    assert.equal(session.max_response_output_tokens, 512);
     assert.match(session.instructions, /MEHR Live Engineer/);
     assert.match(session.instructions, /AutoCAD, Civil 3D/);
     assert.match(session.instructions, /sampled visual evidence/);
@@ -1385,3 +1386,58 @@ test("LiveSessionControl hangs up the provider call at durable expiry and retain
   }
 });
 
+
+
+test("LiveSessionControl enforces the per-session response and output-token ceiling", async () => {
+  const values = new Map();
+  const storage = {
+    get: async (key) => values.get(key),
+    put: async (key, value) => values.set(key, value),
+    delete: async (key) => values.delete(key),
+    setAlarm: async (when) => values.set("alarm", when),
+    deleteAlarm: async () => values.delete("alarm"),
+  };
+  const socket = {
+    readyState: 1,
+    accept() {},
+    addEventListener() {},
+    close() { this.readyState = 3; },
+  };
+  let hangupCalled = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const target = String(url);
+    if (target === "https://api.openai.com/v1/realtime?call_id=rtc_cap_test") {
+      return { webSocket: socket };
+    }
+    assert.equal(target, "https://api.openai.com/v1/realtime/calls/rtc_cap_test/hangup");
+    assert.equal(init.method, "POST");
+    hangupCalled = true;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    const control = new LiveSessionControl({ storage }, { OPENAI_API_KEY: "test-secret" });
+    const post = (path, body) => control.fetch(new Request("https://control.internal" + path, {
+      method: "POST", body: JSON.stringify(body),
+    }));
+    const expiresAt = Math.floor(Date.now() / 1000) + 60;
+    const owner = { subject: "user-1", tenantId: "tenant-1", expiresAt };
+    assert.equal((await post("/reserve", owner)).status, 201);
+    assert.equal((await post("/attach", { ...owner, callId: "rtc_cap_test" })).status, 200);
+    for (let i = 1; i <= 16; i += 1) {
+      await control.handleProviderMessage(JSON.stringify({
+        type: "response.done",
+        event_id: "evt_cap_" + i,
+        response: { usage: { total_tokens: 10, input_tokens: 6, output_tokens: 4 } },
+      }));
+    }
+    const session = values.get("controlSession");
+    assert.equal(hangupCalled, true);
+    assert.equal(session.responseCount, 16);
+    assert.equal(session.status, "response_cap_reached");
+    assert.equal(session.finalized, true);
+    assert.equal(session.usageTotals.total_tokens, 160);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
