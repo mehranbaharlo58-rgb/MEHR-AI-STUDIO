@@ -416,19 +416,31 @@ export default {
         if (!upstream.ok) {
           return response({ ok: false, error: "realtime_provider_request_failed", provider_status: upstream.status }, 502, cors);
         }
-        const contentType = (upstream.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
-        if (contentType !== "application/sdp") {
-          return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
-        }
-        const answer = await readLimitedText(upstream, 100000);
-        if (answer === null || answer.length < 20 || !/^v=0/m.test(answer)) {
-          return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
-        }
-        failureStage = "validate_provider_response";
         const callId = extractRealtimeCallId(upstream.headers.get("Location"));
         if (!callId) {
           return response({ ok: false, error: "realtime_provider_call_id_missing" }, 502, cors);
         }
+        const compensateCreatedCall = async () => {
+          await liveControlRequest(env, principal.tenantId, "attach", {
+            subject: principal.subject, tenantId: principal.tenantId, callId,
+          }).catch(() => null);
+          await liveControlRequest(env, principal.tenantId, "release", {
+            subject: principal.subject, tenantId: principal.tenantId,
+          }).catch(() => null);
+        };
+        const contentType = (upstream.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
+        if (contentType !== "application/sdp") {
+          await compensateCreatedCall();
+          reserved = false;
+          return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
+        }
+        const answer = await readLimitedText(upstream, 100000);
+        if (answer === null || answer.length < 20 || !/^v=0/m.test(answer)) {
+          await compensateCreatedCall();
+          reserved = false;
+          return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
+        }
+        failureStage = "validate_provider_response";
         failureStage = "sideband_attach";
         const attached = await liveControlRequest(env, principal.tenantId, "attach", {
           subject: principal.subject,
