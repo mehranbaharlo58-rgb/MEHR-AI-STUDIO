@@ -1441,3 +1441,55 @@ test("LiveSessionControl enforces the per-session response and output-token ceil
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("compensates a created Realtime call when the provider SDP response is invalid", async () => {
+  const { token, jwk } = await makeOidcToken();
+  const originalFetch = globalThis.fetch;
+  const controlCalls = [];
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.endsWith("/jwks-realtime-invalid-sdp.json")) {
+      return new Response(JSON.stringify({ keys: [jwk] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    assert.equal(target, "https://api.openai.com/v1/realtime/calls");
+    return new Response("unexpected provider body", {
+      status: 200,
+      headers: { "Content-Type": "text/plain", "Location": "/v1/realtime/calls/rtc_invalid_sdp_1" },
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/live/realtime/calls", {
+      method: "POST",
+      headers: { ...origin, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionDescription: ["v=0", "o=- 1 1 IN IP4 127.0.0.1", "m=audio 9 UDP/TLS/RTP/SAVPF 111"].join("\r\n"),
+        consent: { microphone: true, camera: false },
+      }),
+    }), {
+      ...env,
+      OIDC_ISSUER_URL: "https://issuer.example.test",
+      OIDC_JWKS_URL: "https://issuer.example.test/jwks-realtime-invalid-sdp.json",
+      OIDC_AUDIENCE: "mehr-api",
+      OPENAI_API_KEY: "server-only-realtime-secret",
+      LIVE_SESSIONS: {
+        idFromName: () => "rate-limit",
+        get: () => ({ fetch: async () => new Response(null, { status: 200 }) }),
+      },
+      LIVE_CONTROL: {
+        idFromName: () => "tenant-control",
+        get: () => ({ fetch: async (request) => {
+          const path = new URL(typeof request === "string" ? request : request.url).pathname;
+          const body = JSON.parse(typeof request === "string" ? "{}" : await request.clone().text());
+          controlCalls.push({ path, callId: body.callId || null });
+          return new Response(null, { status: 200 });
+        }}),
+      },
+    });
+    assert.equal(response.status, 502);
+    assert.deepEqual(controlCalls.map((call) => call.path), ["/reserve", "/attach", "/release"]);
+    assert.equal(controlCalls[1].callId, "rtc_invalid_sdp_1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
