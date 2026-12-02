@@ -4,7 +4,7 @@
 
 Keep the existing WebRTC + sideband path as the current integration until a complete relay passes provider-backed and real-device tests. Do not describe PR34 as having a hard input-cost ceiling: its browser-to-provider audio path is direct, and the sideband is control/observation rather than the primary media path.
 
-The next transport is a server-owned primary Realtime WebSocket. The browser connects only to the Worker/ Durable Object using a short-lived, single-use ticket. The Durable Object owns the upstream OpenAI connection and API credential. Microphone audio, user text, and sampled camera JPEGs pass through the Durable Object before reaching the provider. Provider audio/text events pass back through the same relay.
+The target transport is a server-owned primary Realtime WebSocket. The browser connects to the Worker/Durable Object using a short-lived, single-use ticket. The Durable Object owns the upstream OpenAI connection and API credential. Microphone audio, user text, and sampled camera JPEGs pass through the Durable Object before reaching the provider. Provider audio/text events pass back through the same relay.
 
 ## Protocol boundary
 
@@ -14,7 +14,7 @@ For the existing Realtime protocol, the relevant client events include `input_au
 
 ## Server-owned controls
 
-The relay policy module `cloudflare/live-relay-policy.mjs` defines pure validation/accounting rules. It is not a running transport by itself. A future Durable Object must invoke these rules before forwarding client events and before forwarding provider events to the browser.
+The relay policy module `cloudflare/live-relay-policy.mjs` defines pure validation/accounting rules. The `LivePrimaryRelay` Durable Object invokes these rules before forwarding client events and before forwarding provider events to the browser.
 
 Current initial ceilings:
 - 10-minute maximum session lease.
@@ -29,13 +29,13 @@ These are engineering safety limits, not a quoted USD ceiling. Input-byte caps b
 
 ## Security requirements for the transport implementation
 
-1. Authenticate OIDC access token on the HTTPS ticket-creation endpoint; bind ticket to subject, tenant, session, and expiry.
-2. Store only a hash of the ticket where practical; consume it atomically once. Never put the OIDC token or provider API key in a WebSocket URL.
+1. Authenticate the OIDC access token on the HTTPS ticket-creation endpoint; bind the ticket to subject, tenant, session, and expiry. The initial runtime implements this through `/api/live/relay/tickets`.
+2. Store only a hash of the ticket; consume it atomically once. Never put the OIDC token or provider API key in a WebSocket URL. The initial runtime stores a SHA-256 hash and carries the ticket in the WebSocket subprotocol.
 3. Accept browser WebSocket upgrades only from the configured origin and require the expected subprotocol.
 4. Open the provider WebSocket from the Durable Object using the server-held key. Send the fixed session configuration server-side; reject browser `session.update`, model changes, tool changes, and instruction overrides.
 5. Apply `validateLiveRelayClientMessage` before forwarding. In particular, accept only user-role conversation items and bounded JPEG data URIs; reject remote image URLs.
 6. Apply `accountLiveRelayServerEvent` before forwarding. Deduplicate provider event IDs, account `response.done` usage, and terminate on any hard limit.
-7. Enforce TTL with a Durable Object alarm. On expiry, close both sockets, persist final usage, release the tenant slot, and retry provider teardown if the provider exposes a call/session close operation.
+7. Enforce TTL with a Durable Object alarm. On expiry, close both sockets, persist final usage, and release the tenant slot. The initial primary-WebSocket path closes its upstream socket directly; the WebRTC sideband path separately retries provider hangup.
 8. Treat provider disconnect, client disconnect, malformed events, limit exhaustion, and DO restart as explicit lifecycle transitions. A DO restart must not silently create a second provider session.
 9. Keep camera off until explicit user consent; sample still frames rather than forwarding continuous video.
 10. Never switch production traffic to the relay until browser audio capture/playback, interruption handling, camera-frame delivery, cleanup, and usage accounting pass real-device tests.
