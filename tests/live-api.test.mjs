@@ -1115,14 +1115,14 @@ test("publishes only public OIDC Authorization Code with PKCE settings", async (
     OIDC_AUTHORIZATION_URL: "https://identity.example.test/oauth2/authorize",
     OIDC_TOKEN_URL: "https://identity.example.test/oauth2/token",
     OIDC_CLIENT_ID: "mehr-web-client",
-    OIDC_REDIRECT_URI: "https://mehranbaharlo58-rgb.github.io/MEHR-AI-STUDIO/",
+    OIDC_REDIRECT_URI: "https://mehranbaharlo58-rgb.github.io/MEHR-AI-STUDIO/live-engineer.html",
     OIDC_PUBLIC_SCOPES: "openid profile studio:access",
   });
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.client_id, "mehr-web-client");
   assert.equal(body.token_url, "https://identity.example.test/oauth2/token");
-  assert.equal(body.redirect_uri, "https://mehranbaharlo58-rgb.github.io/MEHR-AI-STUDIO/");
+  assert.equal(body.redirect_uri, "https://mehranbaharlo58-rgb.github.io/MEHR-AI-STUDIO/live-engineer.html");
   assert.equal(JSON.stringify(body).includes("client_secret"), false);
 });
 
