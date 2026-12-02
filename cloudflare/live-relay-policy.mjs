@@ -4,8 +4,8 @@ export const LIVE_RELAY_LIMITS = Object.freeze({
   sessionDurationMs: 10 * 60 * 1000,
   maxClientMessageBytes: 96 * 1024,
   maxAudioChunkBytes: 48 * 1024,
-  // 24 kHz mono PCM16 for ten minutes is 28.8 MB; use a slightly lower hard ceiling.
-  maxAudioInputBytes: 28 * 1024 * 1024,
+  // 24 kHz mono PCM16 for ten minutes is 28.8 MB; 27 MiB stays below that.
+  maxAudioInputBytes: 27 * 1024 * 1024,
   maxImageFrameBytes: 512 * 1024,
   maxImageFrames: 300,
   maxImageInputBytes: 16 * 1024 * 1024,
@@ -40,7 +40,14 @@ function decodeJpegDataUri(value) {
   if (typeof value !== "string" || !value.startsWith("data:image/jpeg;base64,")) return null;
   const encoded = value.slice("data:image/jpeg;base64,".length);
   const bytes = base64ByteLength(encoded);
-  return bytes !== null && bytes >= 4 ? bytes : null;
+  if (bytes === null || bytes < 4) return null;
+  try {
+    const binary = atob(encoded);
+    if (binary.length !== bytes || binary.charCodeAt(0) !== 0xff ||
+        binary.charCodeAt(1) !== 0xd8 || binary.charCodeAt(bytes - 2) !== 0xff ||
+        binary.charCodeAt(bytes - 1) !== 0xd9) return null;
+    return bytes;
+  } catch { return null; }
 }
 
 export function createLiveRelayCounters() {
