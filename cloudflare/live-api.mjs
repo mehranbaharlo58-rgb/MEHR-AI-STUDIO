@@ -324,6 +324,7 @@ export default {
         if (authorizationUrl.protocol !== "https:" || tokenUrl.protocol !== "https:" ||
             redirectUri.protocol !== "https:" || authorizationUrl.username || authorizationUrl.password ||
             tokenUrl.username || tokenUrl.password || redirectUri.origin !== env.ALLOWED_ORIGIN ||
+            !redirectUri.pathname.endsWith("/live-engineer.html") || redirectUri.search || redirectUri.hash ||
             !env.OIDC_CLIENT_ID) throw new Error("oidc_spa_not_configured");
         return response({
           ok: true,
