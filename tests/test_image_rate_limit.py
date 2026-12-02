@@ -1,5 +1,6 @@
 """Tests for persistent tenant-scoped rate limits."""
 from concurrent.futures import ThreadPoolExecutor
+import sqlite3
 
 from mehr_ai_studio.image_rate_limit import SQLiteTenantRateLimiter
 
@@ -36,9 +37,15 @@ def test_rate_limit_checks_all_windows_atomically(tmp_path):
     limits = ((60, 1), (86400, 1))
     assert limiter.consume("tenant-a", "image.generate", limits) == (True, 0)
     now[0] = 180
-    assert limiter.consume("tenant-a", "image.generate", limits) == (False, 86100)
+    assert limiter.consume("tenant-a", "image.generate", limits) == (False, 86220)
     # The rejected request did not consume the new minute window.
-    assert limiter.consume("tenant-a", "image.read", ((60, 1),)) == (True, 0)
+    with sqlite3.connect(tmp_path / "limits.sqlite") as db:
+        row = db.execute(
+            "SELECT request_count FROM tenant_rate_limits "
+            "WHERE tenant_id='tenant-a' AND action='image.generate' "
+            "AND window_seconds=60 AND window_start=180"
+        ).fetchone()
+    assert row is None
 
 
 def test_concurrent_requests_cannot_exceed_a_single_request_quota(tmp_path):
