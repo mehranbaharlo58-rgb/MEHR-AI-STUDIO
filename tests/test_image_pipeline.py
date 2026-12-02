@@ -42,7 +42,10 @@ class FakeAdapter:
     def generate_image(self, *, model_id, prompt, response_format="b64_json"):
         self.calls += 1
         if self.timeout:
-            raise ImageProviderError("provider image request timed out; outcome is unknown")
+            raise ImageProviderError(
+                "provider image request timed out; outcome is unknown",
+                outcome_unknown=True,
+            )
         if self.fail:
             raise ImageProviderError("provider image request failed: http_400")
         raw = b"\x89PNG\r\n\x1a\n" + b"fake-png-payload"
@@ -201,3 +204,49 @@ def test_timeout_is_not_retried():
         adapter.generate_image(model_id="provider-image-v1", prompt="test")
     assert len(requests) == 1
     client.close()
+
+
+def test_accepted_but_invalid_provider_output_does_not_release_credits(tmp_path):
+    class AcceptedBadOutput(FakeAdapter):
+        def generate_image(self, *, model_id, prompt, response_format="b64_json"):
+            self.calls += 1
+            raise ImageProviderError(
+                "provider accepted request but returned invalid output",
+                provider_accepted=True,
+            )
+
+    manager, _ = setup_manager(tmp_path, AcceptedBadOutput())
+    manager.grant_credits("tenant-a", 2, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "reconcile_required"
+    assert result["error_code"] == "provider_accepted_asset_failure"
+    assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
+
+
+def test_asset_validation_failure_keeps_reserved_credit_after_provider_success(tmp_path):
+    class BadImage(FakeAdapter):
+        def generate_image(self, *, model_id, prompt, response_format="b64_json"):
+            self.calls += 1
+            return ImageGenerationResult(
+                provider_id="test-provider",
+                model_id=model_id,
+                outputs=(ImageOutputContract(
+                    b64_json=base64.b64encode(b"not-an-image").decode()
+                ),),
+            )
+
+    manager, _ = setup_manager(tmp_path, BadImage())
+    manager.grant_credits("tenant-a", 2, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="request-1",
+    )
+    with pytest.raises(ImagePipelineError, match="not a supported"):
+        manager.execute_job("tenant-a", job["job_id"])
+    result = manager.get_job("tenant-a", job["job_id"])
+    assert result["status"] == "reconcile_required"
+    assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}

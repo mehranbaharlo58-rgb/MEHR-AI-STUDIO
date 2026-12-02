@@ -313,15 +313,26 @@ class ImageGenerationManager:
             finally:
                 db.close()
         except ImageProviderError as exc:
-            unknown = "outcome is unknown" in str(exc).lower()
+            keep_reserved = (
+                exc.outcome_unknown
+                or exc.provider_accepted
+                or "outcome is unknown" in str(exc).lower()
+            )
             self._finish_failed_job(
-                tenant_id, job_id,
-                "provider_outcome_unknown" if unknown else "provider_error",
-                keep_reserved=unknown,
+                tenant_id,
+                job_id,
+                "provider_outcome_unknown" if exc.outcome_unknown else (
+                    "provider_accepted_asset_failure" if keep_reserved else "provider_error"
+                ),
+                keep_reserved=keep_reserved,
             )
             return self.get_job(tenant_id, job_id)
         except Exception:
-            self._finish_failed_job(tenant_id, job_id, "image_generation_failed", keep_reserved=False)
+            # An unexpected error may happen after the provider accepted and billed.
+            # Retain the reservation; never grant a free image on an uncertain outcome.
+            self._finish_failed_job(
+                tenant_id, job_id, "post_request_outcome_unknown", keep_reserved=True
+            )
             raise
         return self.get_job(tenant_id, job_id)
 

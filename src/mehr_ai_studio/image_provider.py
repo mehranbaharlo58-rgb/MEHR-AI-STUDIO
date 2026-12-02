@@ -11,7 +11,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class ImageProviderError(RuntimeError):
-    """Raised when image generation fails or returns an invalid response."""
+    """Raised with explicit billing certainty for one provider request."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        outcome_unknown: bool = False,
+        provider_accepted: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.outcome_unknown = outcome_unknown
+        self.provider_accepted = provider_accepted
 
 
 class ImageOutputContract(BaseModel):
@@ -126,18 +137,27 @@ class OpenAICompatibleImageAdapter:
             raise ImageProviderError(f"provider image request failed: http_{exc.response.status_code}") from exc
         except httpx.TimeoutException as exc:
             raise ImageProviderError(
-                "provider image request timed out; outcome is unknown and must be reconciled"
+                "provider image request timed out; outcome is unknown and must be reconciled",
+                outcome_unknown=True,
             ) from exc
-        except (httpx.HTTPError, ValueError) as exc:
-            raise ImageProviderError(f"provider image request failed: {type(exc).__name__}") from exc
+        except httpx.HTTPError as exc:
+            raise ImageProviderError(
+                f"provider image request failed: {type(exc).__name__}",
+                outcome_unknown=True,
+            ) from exc
+        except ValueError as exc:
+            raise ImageProviderError(
+                "provider accepted the request but returned invalid JSON",
+                provider_accepted=True,
+            ) from exc
         if not isinstance(body, dict) or not isinstance(body.get("data"), list):
-            raise ImageProviderError("provider returned an invalid image response")
+            raise ImageProviderError("provider returned an invalid image response", provider_accepted=True)
         if not 1 <= len(body["data"]) <= n:
-            raise ImageProviderError("provider returned an unexpected number of images")
+            raise ImageProviderError("provider returned an unexpected number of images", provider_accepted=True)
         try:
             outputs = tuple(ImageOutputContract.model_validate(item) for item in body["data"])
         except Exception as exc:
-            raise ImageProviderError("provider returned an invalid image output") from exc
+            raise ImageProviderError("provider returned an invalid image output", provider_accepted=True) from exc
         return ImageGenerationResult(provider_id=self.provider_id, model_id=model_id, outputs=outputs)
 
     def close(self) -> None:
