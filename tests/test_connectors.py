@@ -108,10 +108,13 @@ def test_build_adapters_requires_auth_for_hosted_models():
     assert build_adapters([redirected], environ=trusted_env) == {}
 
 
-def test_build_adapters_supports_local_runtime_without_api_key():
+def test_build_adapters_supports_local_runtime_without_forwarding_hosted_keys():
     local = model()
-    adapters = build_adapters([local], environ={})
+    adapters = build_adapters(
+        [local], environ={"MEHR_AI_API_KEY_OLLAMA": "must-not-be-forwarded"},
+    )
     assert list(adapters) == ["local.ollama"]
+    assert adapters["local.ollama"].api_key == ""
 
 
 def test_catalog_only_entries_are_not_connected_by_adapter_factory():
