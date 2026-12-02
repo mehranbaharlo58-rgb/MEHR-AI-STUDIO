@@ -151,6 +151,38 @@ def test_unknown_provider_outcome_retains_reservation(tmp_path):
     assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
 
 
+def test_stale_running_jobs_require_reconciliation_without_releasing_credits(tmp_path):
+    manager, adapter = setup_manager(tmp_path)
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    stale = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="stale", idempotency_key="stale-request",
+    )
+    recent = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="recent", idempotency_key="recent-request",
+    )
+    with manager._connect() as db:
+        db.execute(
+            "UPDATE image_jobs SET status='running',updated_at='2000-01-01T00:00:00+00:00' "
+            "WHERE tenant_id=? AND job_id=?",
+            ("tenant-a", stale["job_id"]),
+        )
+        db.execute(
+            "UPDATE image_jobs SET status='running' WHERE tenant_id=? AND job_id=?",
+            ("tenant-a", recent["job_id"]),
+        )
+    result = manager.reconcile_stale_running_jobs("tenant-a", stale_after_seconds=60)
+    assert result == {"count": 1, "job_ids": [stale["job_id"]]}
+    assert manager.get_job("tenant-a", stale["job_id"])["status"] == "reconcile_required"
+    assert manager.get_job("tenant-a", stale["job_id"])["error_code"] == (
+        "worker_interrupted_outcome_unknown"
+    )
+    assert manager.get_job("tenant-a", recent["job_id"])["status"] == "running"
+    assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 4}
+    assert adapter.calls == 0
+
+
 def test_jobs_and_assets_are_tenant_isolated(tmp_path):
     manager, _ = setup_manager(tmp_path)
     manager.grant_credits("tenant-a", 2, "grant-a")
