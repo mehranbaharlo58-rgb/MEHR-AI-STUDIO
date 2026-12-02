@@ -1080,6 +1080,7 @@ export class LiveSessionControl {
       return;
     }
     if (event.type === "response.done" && event.response?.usage) {
+      if (event.event_id && event.event_id === current.lastUsageEventId) return;
       const usage = event.response.usage;
       const previous = current.usageTotals || {};
       const totals = {
