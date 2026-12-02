@@ -11,12 +11,15 @@ import binascii
 import hashlib
 import hmac
 import json
-import secrets
 import math
 import re
+import secrets
+import sqlite3
 from collections.abc import Mapping
+from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Protocol
 
 READ_ONLY_TOOLS = frozenset({
@@ -412,7 +415,9 @@ class SQLiteDurableJobStore:
         )
 
     async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise TypeError("limit must be an integer")
+        if not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
         with closing(self._connect()) as db:
             rows = db.execute(
