@@ -86,9 +86,19 @@ def test_job_reserves_credits_and_idempotency_returns_same_job(tmp_path):
     )
     second = manager.create_job(
         tenant_id="tenant-a", catalog_model_id="test-image-model",
-        prompt="different prompt", idempotency_key="request-1",
+        prompt="house", idempotency_key="request-1",
     )
     assert first["job_id"] == second["job_id"]
+    with pytest.raises(ImagePipelineError, match="different request"):
+        manager.create_job(
+            tenant_id="tenant-a", catalog_model_id="test-image-model",
+            prompt="different prompt", idempotency_key="request-1",
+        )
+    with pytest.raises(ImagePipelineError, match="different request"):
+        manager.create_job(
+            tenant_id="tenant-a", catalog_model_id="other-image-model",
+            prompt="house", idempotency_key="request-1",
+        )
     assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 2}
 
 
