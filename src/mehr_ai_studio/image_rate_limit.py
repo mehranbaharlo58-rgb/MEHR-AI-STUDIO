@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 import time
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from pathlib import Path
 
 from .store import validate_tenant_id
@@ -21,7 +22,7 @@ class SQLiteTenantRateLimiter:
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._clock = clock
-        with sqlite3.connect(self.database_path) as db:
+        with closing(sqlite3.connect(self.database_path)) as db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS tenant_rate_limits (
