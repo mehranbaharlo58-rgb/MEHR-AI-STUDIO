@@ -147,6 +147,8 @@ async function verifyOidcAccessToken(request, env) {
 
 const MAX_LIVE_BODY_BYTES = 128 * 1024;
 const MAX_LIVE_DURATION_SECONDS = 600;
+const MAX_LIVE_RESPONSES_PER_SESSION = 16;
+const MAX_LIVE_RESPONSE_OUTPUT_TOKENS = 512;
 const MAX_VIDEO_FRAME_BYTES = 1024 * 1024;
 
 function randomToken() {
@@ -382,6 +384,7 @@ export default {
         const session = {
           type: "realtime",
           model: env.OPENAI_REALTIME_MODEL || "gpt-realtime-2.1",
+          max_response_output_tokens: MAX_LIVE_RESPONSE_OUTPUT_TOKENS,
           instructions: [
             "You are MEHR Live Engineer, a precise Persian-first civil-engineering and software copilot. Reply in the user's language; use clear Persian by default.",
             "In live sessions, guide the user step by step based on the latest supplied audio and visual frames. Keep each instruction short, identify the exact visible control or command when you can, then pause for the user to act and inspect the next frame before continuing.",
@@ -977,6 +980,8 @@ export class LiveSessionControl {
           expiresAt: body.expiresAt,
           status: "reserved",
           finalized: false,
+          responseCount: 0,
+          usageTotals: { total_tokens: 0, input_tokens: 0, output_tokens: 0 },
           usage: null,
         });
         return true;
@@ -1079,19 +1084,32 @@ export class LiveSessionControl {
       this.providerSocket = null;
       return;
     }
-    if (event.type === "response.done" && event.response?.usage) {
-      if (event.event_id && event.event_id === current.lastUsageEventId) return;
-      const usage = event.response.usage;
+    if (event.type === "response.done") {
+      if (event.event_id && event.event_id === current.lastResponseEventId) return;
+      const usage = event.response?.usage || null;
       const previous = current.usageTotals || {};
-      const totals = {
+      const totals = usage ? {
         total_tokens: (previous.total_tokens || 0) + (usage.total_tokens || 0),
         input_tokens: (previous.input_tokens || 0) + (usage.input_tokens || 0),
         output_tokens: (previous.output_tokens || 0) + (usage.output_tokens || 0),
+      } : previous;
+      const updated = {
+        ...current,
+        responseCount: (current.responseCount || 0) + 1,
+        lastResponseEventId: event.event_id || current.lastResponseEventId || null,
+        lastResponseUsage: usage || current.lastResponseUsage || null,
+        usageTotals: totals,
       };
-      await this.state.storage.put("controlSession", {
-        ...current, lastResponseUsage: usage, usageTotals: totals,
-        lastUsageEventId: event.event_id || current.lastUsageEventId || null,
-      });
+      await this.state.storage.put("controlSession", updated);
+      if (updated.responseCount >= MAX_LIVE_RESPONSES_PER_SESSION) {
+        const closed = await this.hangupProviderCall(updated);
+        if (closed) {
+          await this.state.storage.put("controlSession", {
+            ...updated, status: "response_cap_reached", finalized: true,
+            closedAt: Math.floor(Date.now() / 1000),
+          });
+        }
+      }
     }
     if (event.type === "error") {
       await this.state.storage.put("controlSession", {
