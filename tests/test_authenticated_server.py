@@ -329,6 +329,7 @@ def test_authenticated_ai_registry_tools_are_tenant_scoped(monkeypatch, tmp_path
         "error": "provider_credentials_missing",
     }
     monkeypatch.setenv("MEHR_AI_API_KEY_TEST_CLOUD", "test-only-secret")
+    monkeypatch.setenv("MEHR_AI_API_BASE_URL_TEST_CLOUD", "https://api.example.test/v1")
     assert app.tools["register_ai_model"](hosted_model)["saved"] is True
     forged_health = {
         **model,
