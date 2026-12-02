@@ -1108,6 +1108,8 @@ export class LiveSessionControl {
             ...updated, status: "response_cap_reached", finalized: true,
             closedAt: Math.floor(Date.now() / 1000),
           });
+        } else {
+          await this.state.storage.setAlarm(Date.now() + 5000);
         }
       }
     }
@@ -1155,6 +1157,7 @@ export class LiveSessionControl {
         hangupStatus: result.status,
         hangupAttempts: (record.hangupAttempts || 0) + 1,
       });
+      await this.state.storage.deleteAlarm();
       return true;
     } catch {
       await this.state.storage.put("controlSession", {
