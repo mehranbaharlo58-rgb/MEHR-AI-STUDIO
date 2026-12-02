@@ -17,7 +17,7 @@
 5. Deploy to staging only after CI passes; run smoke and end-to-end checks there.
 6. Promote to production only after explicit release approval and successful staging verification.
 
-The `repository-structure-guard` workflow fails pull requests whose base is not `main`. This is a CI guardrail; repository administrators should additionally enable branch protection/rulesets on `main` requiring pull requests and the relevant status checks.
+The existing `tests` workflow enforces the base-branch rule on every pull-request event. Keeping this check in a workflow already present on `main` ensures it runs before the guardrail change itself is merged. This is a CI guardrail; repository administrators should additionally enable branch protection/rulesets on `main` requiring pull requests and the relevant status checks.
 
 ## Recovery of legacy divergent branches
 
