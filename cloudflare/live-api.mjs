@@ -1521,11 +1521,15 @@ export class LivePrimaryRelay {
         const model = typeof this.env.OPENAI_REALTIME_MODEL === "string" &&
           /^[A-Za-z0-9._-]{1,100}$/.test(this.env.OPENAI_REALTIME_MODEL)
           ? this.env.OPENAI_REALTIME_MODEL : "gpt-realtime-2.1";
+        const sessionRecord = await this.state.storage.get("relaySession");
+        const identity = new TextEncoder().encode(sessionRecord.tenantId + ":" + sessionRecord.subject);
+        const safetyDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", identity));
+        const safetyIdentifier = Array.from(safetyDigest, (byte) => byte.toString(16).padStart(2, "0")).join("");
         upstream = await fetch("https://api.openai.com/v1/realtime?model=" + encodeURIComponent(model), {
           headers: {
             Upgrade: "websocket",
             Authorization: "Bearer " + this.env.OPENAI_API_KEY,
-            "OpenAI-Beta": "realtime=v1",
+            "OpenAI-Safety-Identifier": safetyIdentifier,
           },
           redirect: "manual",
         });
