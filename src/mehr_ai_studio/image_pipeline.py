@@ -4,7 +4,7 @@ import base64
 import binascii
 import sqlite3
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -370,6 +370,43 @@ class ImageGenerationManager:
                  amount if keep_reserved else 0, error_code, now, tenant_id, job_id),
             )
             db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def reconcile_stale_running_jobs(
+        self, tenant_id: str, *, stale_after_seconds: int = 900
+    ) -> dict[str, Any]:
+        """Move interrupted running jobs to manual reconciliation without releasing credits."""
+        tenant_id = validate_tenant_id(tenant_id)
+        if (
+            isinstance(stale_after_seconds, bool)
+            or not isinstance(stale_after_seconds, int)
+            or stale_after_seconds < 60
+        ):
+            raise ValueError("stale_after_seconds must be an integer of at least 60")
+        cutoff = (datetime.now(UTC) - timedelta(seconds=stale_after_seconds)).isoformat()
+        now = self._now()
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT job_id FROM image_jobs WHERE tenant_id=? AND status='running' "
+                "AND updated_at<? ORDER BY updated_at ASC",
+                (tenant_id, cutoff),
+            ).fetchall()
+            job_ids = [row["job_id"] for row in rows]
+            if job_ids:
+                db.executemany(
+                    "UPDATE image_jobs SET status='reconcile_required',"
+                    "error_code='worker_interrupted_outcome_unknown',updated_at=? "
+                    "WHERE tenant_id=? AND job_id=? AND status='running'",
+                    [(now, tenant_id, job_id) for job_id in job_ids],
+                )
+            db.commit()
+            return {"count": len(job_ids), "job_ids": job_ids}
         except Exception:
             db.rollback()
             raise
