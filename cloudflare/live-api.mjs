@@ -400,6 +400,7 @@ export default {
         const session = {
           type: "realtime",
           model: env.OPENAI_REALTIME_MODEL || "gpt-realtime-2.1",
+          max_response_output_tokens: MAX_LIVE_RESPONSE_OUTPUT_TOKENS,
           instructions: [
             "You are MEHR Live Engineer, a precise Persian-first civil-engineering and software copilot. Reply in the user's language; use clear Persian by default.",
             "In live sessions, guide the user step by step based on the latest supplied audio and visual frames. Keep each instruction short, identify the exact visible control or command when you can, then pause for the user to act and inspect the next frame before continuing.",
@@ -1547,7 +1548,6 @@ export class LivePrimaryRelay {
         const session = {
           type: "realtime",
           model,
-          max_response_output_tokens: MAX_LIVE_RESPONSE_OUTPUT_TOKENS,
           instructions: [
             "You are MEHR Live Engineer, a precise Persian-first civil-engineering and software copilot. Reply in the user's language; use clear Persian by default.",
             "Guide the user step by step based on supplied audio and sampled visual frames. Keep each instruction short and pause for the user to act.",
