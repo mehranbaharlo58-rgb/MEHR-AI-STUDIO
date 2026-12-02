@@ -1,0 +1,66 @@
+# Image Generation MVP
+
+## Implemented
+
+- OpenAI-compatible `POST /images/generations` adapter.
+- Tenant-scoped SQLite job records, credit accounts, and an append-only credit ledger.
+- Idempotent credit grants and job creation.
+- Atomic credit reservation before generation, settlement on success, and release on a known failure.
+- Unknown provider timeout state (`reconcile_required`) that keeps the reservation rather than risking a duplicate paid request.
+- Local durable asset files with tenant-scoped metadata gallery; accepted formats are PNG, JPEG, and WebP.
+- MCP tools on the local stdio server and authenticated MCP server:
+  - `image_credit_balance`
+  - `create_image_job`
+  - `read_image_job`
+  - `list_image_assets`
+- The local stdio server additionally exposes `grant_image_credits` as an owner-local administrative operation. The authenticated server deliberately does not expose a public credit-grant operation.
+
+## Configure an image model
+
+Register an `AIModel` with these values:
+
+- `output_modalities` contains `image`
+- `access_mode` is `openai_compatible`
+- `status` is `configured` or `tested`
+- `model_id` is the provider's actual model identifier
+- `endpoint` is the provider's HTTPS API base URL, normally ending in `/v1`
+- `provider` identifies the provider
+
+Set a server-side key in the environment. The preferred name is `AI_IMAGE_API_KEY_<PROVIDER>`, where provider characters other than A-Z and 0-9 become underscores. `AI_IMAGE_API_KEY` is the fallback. Never put keys in the model record, UI, or repository.
+
+Optional settings:
+
+- `MEHR_IMAGE_ASSET_DIR`: local asset directory; default `mehr_image_assets`
+- `MEHR_IMAGE_CREDITS_PER_IMAGE`: credits reserved per job; default `1`
+- `AI_TIMEOUT_SECONDS`: provider timeout, shared with the existing server configuration
+
+## Owner workflow
+
+1. Configure an operational image model and its server-side key.
+2. On the local stdio MCP server, call `grant_image_credits(amount, event_key)`. The event key is idempotent.
+3. Check `image_credit_balance`.
+4. Call `create_image_job(catalog_model_id, prompt, idempotency_key)`. This explicitly submits a provider request and may incur provider charges.
+5. Check the returned job, balance, and asset metadata; later use `read_image_job` and `list_image_assets`.
+
+The same tenant-scoped image tools are available through the authenticated MCP server. Credits must be provisioned by a trusted administrative process outside that public tool surface.
+
+## Job states and billing
+
+- `queued`: credits reserved, provider call not yet started.
+- `running`: one provider request is in progress.
+- `succeeded`: assets persisted and reserved credits settled.
+- `failed`: known failure; reserved credits returned.
+- `reconcile_required`: provider outcome is unknown after a timeout; reserved credits remain held until an administrative reconciliation workflow exists.
+
+The adapter intentionally does not retry. A timeout does not prove that the provider failed to accept or bill the request.
+
+## Boundaries not yet complete
+
+- The image tools are wired into MCP, not yet exposed through a browser-facing authenticated REST API.
+- The current web UI does not yet include a live image-generation screen or asset gallery.
+- No live provider account/key has been configured or used in CI; tests use mocked HTTP transports and fake adapters.
+- Asset files are stored on the application filesystem. Production deployment needs durable object storage, backups, retention/deletion policy, and a private authenticated asset-serving route.
+- Credit grants are administrative ledger entries, not payments. No payment processor or customer checkout has been connected.
+- `reconcile_required` needs a human-reviewed provider reconciliation operation; there is no automatic refund or retry.
+
+Do not deploy publicly until authenticated HTTP integration, durable storage, rate limits, per-tenant quotas, audit/retention policy, and real provider integration tests are complete.

@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import math
 from typing import Any, Literal
 from urllib.parse import urlparse
 
@@ -65,11 +66,18 @@ class OpenAICompatibleImageAdapter:
         client: httpx.Client | None = None,
     ) -> None:
         parsed = urlparse(base_url.strip().rstrip("/"))
-        if parsed.scheme != "https" or not parsed.netloc:
-            raise ValueError("base_url must be an absolute HTTPS URL")
+        if (
+            parsed.scheme != "https"
+            or not parsed.netloc
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("base_url must be an absolute HTTPS URL without credentials, query, or fragment")
         if not provider_id.strip() or not api_key.strip():
             raise ValueError("provider_id and api_key are required")
-        if timeout_seconds <= 0 or max_outputs < 1:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0 or max_outputs < 1:
             raise ValueError("timeout_seconds and max_outputs must be positive")
         self.provider_id = provider_id.strip().lower()
         self.base_url = base_url.strip().rstrip("/")
