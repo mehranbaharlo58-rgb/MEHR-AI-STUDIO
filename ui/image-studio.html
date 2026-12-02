@@ -64,7 +64,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:var(--soft)
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let apiBase="",token="",objectUrls=[];
+let apiBase="",token="",objectUrls=[],pendingKey="",pendingSignature="";
 function setStatus(message,type=""){const el=$("status");el.textContent=message;el.className=type;}
 function headers(json=false){return {...(json?{"Content-Type":"application/json"}:{}),Authorization:"Bearer "+token};}
 async function api(path,options={}){const response=await fetch(apiBase+path,{...options,headers:{...headers(Boolean(options.body)),...(options.headers||{})}});if(!response.ok){let detail="HTTP "+response.status;try{const data=await response.json();detail=data.error||detail;}catch{}throw new Error(detail);}return response;}
@@ -88,12 +88,14 @@ $("refresh").addEventListener("click",async()=>{try{await loadBalance();await lo
 $("generate").addEventListener("click",async()=>{
  const prompt=$("prompt").value.trim(),catalog_model_id=$("model").value;
  if(!prompt||!catalog_model_id){setStatus("مدل و شرح تصویر را کامل کن.","error");return;}
+ const signature=catalog_model_id+"\\n"+prompt;
+ if(pendingSignature!==signature){pendingSignature=signature;pendingKey=crypto.randomUUID();}
  $("generate").disabled=true;setStatus("درخواست ارسال شد؛ در حال تولید تصویر…");
- try{const response=await api("/api/image/jobs",{method:"POST",body:JSON.stringify({catalog_model_id,prompt,idempotency_key:crypto.randomUUID()})});const data=await response.json();if(data.job?.status==="reconcile_required"){setStatus("نتیجه درخواست از سمت ارائه‌دهنده نامشخص است؛ اعتبار تا بررسی حفظ شده و درخواست تکرار نمی‌شود.","error");}
- else if(data.job?.status==="succeeded"){setStatus("تولید تصویر موفق بود.","good");$("prompt").value="";}
- else{setStatus("وضعیت job: "+(data.job?.status||"نامشخص"),"error");}
+ try{const response=await api("/api/image/jobs",{method:"POST",body:JSON.stringify({catalog_model_id,prompt,idempotency_key:pendingKey})});const data=await response.json();if(data.job?.status==="reconcile_required"){setStatus("نتیجه درخواست از سمت ارائه‌دهنده نامشخص است؛ اعتبار تا بررسی حفظ شده و درخواست تکرار نمی‌شود.","error");}
+ else if(data.job?.status==="succeeded"){setStatus("تولید تصویر موفق بود.","good");$("prompt").value="";pendingKey="";pendingSignature="";}
+ else{setStatus("وضعیت job: "+(data.job?.status||"نامشخص"),"error");if(data.job?.status==="failed"){pendingKey="";pendingSignature="";}}
  await loadBalance();await loadGallery();
- }catch(error){setStatus("خطا: "+error.message,"error");}
+ }catch(error){setStatus("خطا: "+error.message+"؛ در تلاش مجدد همین درخواست تکرار نخواهد شد.","error");}
  finally{$("generate").disabled=false;}
 });
 $("apiUrl").value=sessionStorage.getItem("mehr-api-url")||"";
