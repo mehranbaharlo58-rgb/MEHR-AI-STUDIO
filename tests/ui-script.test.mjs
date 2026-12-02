@@ -22,9 +22,17 @@ test("dashboard keeps API credentials in session-only browser storage", () => {
 });
 
 test("dashboard sends prior successful turns as bounded in-memory conversation history", () => {
-  assert.ok(html.includes('let lang="en",timer,conversationHistory=[];'));
+  assert.ok(html.includes('language("fa");'));
+  assert.ok(html.includes('document.documentElement.dir=lang==="fa"?"rtl":"ltr"'));
   assert.ok(html.includes('const messages=[...conversationHistory,{role:"user",content:prompt}]'));
   assert.ok(html.includes('conversationHistory=[...conversationHistory,{role:"user",content:prompt},{role:"assistant",content:data.generated.text}].slice(-18)'));
+});
+
+test("dashboard defaults to Persian RTL and exposes only the two construction MVP workflows", () => {
+  assert.ok(html.includes('language("fa");'));
+  assert.ok(html.includes('data-template="report"'));
+  assert.ok(html.includes('data-template="documents"'));
+  assert.ok(html.includes('.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
 });
 
 test("dashboard warns that file selection is not a real upload", () => {
@@ -55,4 +63,11 @@ test("Live Room script parses and stops local media on page exit", () => {
   assert.doesNotThrow(() => new vm.Script(liveScript));
   assert.ok(liveScript.includes('window.addEventListener("pagehide",stopMedia)'));
   assert.ok(liveScript.includes('getTracks().forEach(t=>t.stop())'));
+});
+
+
+test("dashboard ships with Persian RTL before scripts execute and valid CSS rule separators", () => {
+  assert.ok(html.startsWith('<!doctype html>\n<html lang="fa" dir="rtl">'));
+  assert.ok(html.includes('.tools label[for="upload"],#upload{display:none!important}\n.card[data-template="actions"],.card[data-template="custom"]{display:none!important}'));
+  assert.ok(!html.includes('\\n.card[data-template='));
 });
