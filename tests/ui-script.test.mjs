@@ -362,3 +362,72 @@ test("MCP disconnect attempts authenticated Streamable HTTP session termination"
   assert.equal(request.options.headers["Mcp-Session-Id"], "session");
   assert.equal(request.options.headers["Mcp-Protocol-Version"], "2025-03-26");
 });
+
+
+test("MEHR Live presents a dedicated engineering guidance card and visual evidence counters", () => {
+  assert.ok(html.includes('class="live-guidance"'));
+  assert.ok(html.includes('id="liveGuidanceText"'));
+  assert.ok(html.includes('id="liveGuidanceState"'));
+  assert.ok(html.includes('id="liveVisionFrames"'));
+  assert.ok(html.includes('id="liveVisionLastFrame"'));
+  assert.ok(html.includes("نه ویدئوی پیوسته"));
+  assert.ok(appScript.includes("function appendLiveGuidance(text,reset=false)"));
+  assert.ok(appScript.includes("function recordLiveFrameSent()"));
+});
+
+test("Realtime assistant output updates the guidance card while user speech stays in the transcript", () => {
+  const start = appScript.indexOf("let liveVisionFramesSent=0;");
+  const end = appScript.indexOf("\\nasync function stopSfuVideoBridge", start);
+  assert.ok(start >= 0 && end > start);
+  const source = appScript.slice(start, end);
+  const nodes = new Map([
+    ["#liveGuidanceState", { textContent: "" }],
+    ["#liveGuidanceText", { textContent: "پس از اتصال، دستور بعدی ایجنت مهندسی در این قسمت نمایش داده می‌شود.", scrollHeight: 0 }],
+    ["#liveGuidanceTime", { textContent: "" }],
+    ["#liveTranscript", { textContent: "پس از اتصال موتور گفت‌وگوی بلادرنگ", scrollHeight: 20, scrollTop: 0 }],
+    ["#liveVisionFrames", { textContent: "۰" }],
+    ["#liveVisionLastFrame", { textContent: "—" }],
+    ["#liveVisionState", { textContent: "غیرفعال" }],
+    ["#liveStatus", { textContent: "" }],
+  ]);
+  const listeners = {};
+  const channel = { addEventListener(type, callback) { listeners[type] = callback; } };
+  const context = {
+    console,
+    Date,
+    JSON,
+    Set,
+    $: selector => nodes.get(selector),
+  };
+  vm.runInNewContext(source + "\\nbindRealtimeEvents(channel);", context);
+  listeners.open();
+  assert.equal(nodes.get("#liveGuidanceState").textContent, "ارتباط رویداد برقرار است");
+  listeners.message({ data: JSON.stringify({ type: "response.created", response_id: "r1" }) });
+  listeners.message({ data: JSON.stringify({ type: "response.output_audio_transcript.delta", item_id: "a1", delta: "ابتدا نقشه را باز کنید." }) });
+  listeners.message({ data: JSON.stringify({ type: "response.output_audio_transcript.delta", item_id: "a1", delta: " سپس واحدها را کنترل کنید." }) });
+  listeners.message({ data: JSON.stringify({ type: "response.done", response: { id: "r1" } }) });
+  listeners.message({ data: JSON.stringify({ type: "conversation.item.input_audio_transcription.delta", item_id: "u1", delta: "فایل را باز کردم" }) });
+  listeners.message({ data: JSON.stringify({ type: "conversation.item.input_audio_transcription.completed", item_id: "u1", transcript: "فایل را باز کردم" }) });
+  assert.equal(nodes.get("#liveGuidanceText").textContent, "ابتدا نقشه را باز کنید. سپس واحدها را کنترل کنید.");
+  assert.equal(nodes.get("#liveGuidanceState").textContent, "پاسخ آماده است");
+  assert.match(nodes.get("#liveTranscript").textContent, /MEHR: ابتدا نقشه را باز کنید/);
+  assert.match(nodes.get("#liveTranscript").textContent, /شما: فایل را باز کردم/);
+});
+
+test("MEHR Live visual evidence counter increments only after a frame is sent", () => {
+  const start = appScript.indexOf("let liveVisionFramesSent=0;");
+  const end = appScript.indexOf("\\nfunction appendLiveTranscript", start);
+  assert.ok(start >= 0 && end > start);
+  const source = appScript.slice(start, end);
+  const nodes = new Map([
+    ["#liveVisionFrames", { textContent: "۰" }],
+    ["#liveVisionLastFrame", { textContent: "—" }],
+    ["#liveVisionState", { textContent: "غیرفعال" }],
+  ]);
+  const context = { Date, $, console };
+  function $(selector) { return nodes.get(selector); }
+  vm.runInNewContext(source + "\\nrecordLiveFrameSent(); recordLiveFrameSent();", context);
+  assert.equal(nodes.get("#liveVisionFrames").textContent, "۲");
+  assert.equal(nodes.get("#liveVisionState").textContent, "ارسال فریم نمونه‌ای");
+  assert.notEqual(nodes.get("#liveVisionLastFrame").textContent, "—");
+});
