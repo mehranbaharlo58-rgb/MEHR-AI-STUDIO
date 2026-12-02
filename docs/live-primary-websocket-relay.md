@@ -51,3 +51,13 @@ These are engineering safety limits, not a quoted USD ceiling. Input-byte caps b
 ## Next implementation slice
 
 Implement a dedicated Durable Object relay with atomic one-use tickets and one upstream provider socket. Add mocked tests for handshake rejection, ticket replay, origin/tenant binding, audio/image byte accounting, output accounting, provider/client disconnect, TTL teardown, and DO restart behavior. Then wire the Live Engineer UI to AudioWorklet PCM16 capture and queued output playback. Keep PR34's WebRTC path as fallback until the new path passes real-device verification.
+
+## Runtime implementation status (2026-12-02)
+
+The first runtime slice now exists in `cloudflare/live-api.mjs` as `LivePrimaryRelay`:
+- `POST /api/live/relay/tickets` requires OIDC and explicit microphone/camera consent, reserves the tenant's single Live slot, and returns a short-lived ticket.
+- Browser WebSocket uses the `mehr-relay.<ticket>` subprotocol; the ticket is stored as a SHA-256 hash and consumed atomically once.
+- The Durable Object checks the configured origin, opens the upstream OpenAI Realtime WebSocket with the server-held key, sends fixed server-owned session configuration, and serializes client/provider events through the policy.
+- Existing WebRTC routes remain unchanged. The new relay is not wired into the browser UI and is not user-ready.
+
+CI on implementation head `527aa0f764219aa93d8ab1186f03c4cf03203b76` passed the Cloudflare Worker test suite and Wrangler dry-run. The provider handshake is mocked; no real API key or OIDC staging configuration is present. No mobile microphone/camera test, deployment, secret change, or production traffic switch has occurred.
