@@ -9,7 +9,8 @@ from mehr_ai_studio.hoosha_mcp import (
     ApprovalRequiredError,
     DuplicateOrAmbiguousJobError,
     HooshaMCPConnector,
-    PaidOperationApproval,
+    ApprovalAuthority,
+    TrustedCostQuote,
     ToolContractError,
     _canonical_hash,
 )
@@ -61,7 +62,9 @@ class MemoryJobStore:
 
     async def reserve(self, job):
         key = (job.tenant_id, job.idempotency_key)
-        if key in self.jobs:
+        if key in self.jobs or any(
+            existing.approval_id == job.approval_id for existing in self.jobs.values()
+        ):
             return False
         self.jobs[key] = job
         return True
@@ -73,31 +76,42 @@ class MemoryJobStore:
         return self.jobs.get((tenant_id, idempotency_key))
 
 
+TEST_AUTHORITY = ApprovalAuthority(b"test-hoosha-approval-signing-secret-32-bytes")
+
+
 def approval(payload, *, credits=5, tool_name="generate_image", tenant="t1", user="u1"):
     now = datetime.now(UTC)
-    return PaidOperationApproval(
-        tenant_id=tenant, user_id=user, tool_name=tool_name,
-        request_sha256=_canonical_hash(payload), approved_credits=credits,
-        approved_at=now, expires_at=now + timedelta(minutes=5),
+    quote = TrustedCostQuote(
+        tool_name=tool_name,
+        credits=credits,
+        quote_id=f"test-quote-{credits}",
+        expires_at=now + timedelta(minutes=5),
+    )
+    return TEST_AUTHORITY.issue(
+        tenant_id=tenant,
+        user_id=user,
+        tool_name=tool_name,
+        arguments=payload,
+        quote=quote,
     )
 
 
 def test_discovery_requires_all_eight_expected_tools():
-    connector = HooshaMCPConnector(FakeSession(), MemoryJobStore())
+    connector = HooshaMCPConnector(FakeSession(), MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     schemas = asyncio.run(connector.discover_tools())
     assert set(schemas) == EXPECTED_TOOLS
 
 
 def test_discovery_rejects_missing_provider_tool():
     session = FakeSession(names=sorted(EXPECTED_TOOLS - {"generate_video"}))
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     with pytest.raises(ToolContractError, match="required_hoosha_tools_missing"):
         asyncio.run(connector.discover_tools())
 
 
 def test_read_only_call_works_and_paid_call_is_not_exposed_as_read():
     session = FakeSession(response={"credits": 20})
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     async def run():
         await connector.discover_tools()
         result = await connector.read("get_credits")
@@ -109,7 +123,7 @@ def test_read_only_call_works_and_paid_call_is_not_exposed_as_read():
 
 def test_paid_generation_requires_exact_current_approval_and_persists_job():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
     payload = {"prompt": "A test image", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -134,7 +148,7 @@ def test_paid_generation_requires_exact_current_approval_and_persists_job():
 
 def test_paid_generation_rejects_changed_payload_or_cost():
     session = FakeSession()
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     payload = {"prompt": "original", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -156,7 +170,7 @@ def test_paid_generation_rejects_changed_payload_or_cost():
 
 def test_duplicate_idempotency_key_never_submits_twice():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
     payload = {"prompt": "once", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -177,7 +191,7 @@ def test_duplicate_idempotency_key_never_submits_twice():
 
 def test_transport_error_marks_job_unknown_and_prevents_retry():
     session, store = FakeSession(error=TimeoutError("simulated disconnect")), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
     payload = {"prompt": "possibly accepted", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -202,7 +216,7 @@ def test_transport_error_marks_job_unknown_and_prevents_retry():
 
 def test_argument_validation_rejects_wrong_types_and_bool_as_integer():
     session = FakeSession()
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
 
     async def run():
         await connector.discover_tools()
@@ -231,7 +245,7 @@ def test_discovery_rejects_unsupported_schema_keywords():
     session.tools[0]["inputSchema"]["properties"]["unsafe"] = {
         "type": "string", "$ref": "#/$defs/unsafe"
     }
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
 
     with pytest.raises(ToolContractError, match="unsupported_schema_keyword"):
         asyncio.run(connector.discover_tools())
@@ -240,7 +254,7 @@ def test_discovery_rejects_unsupported_schema_keywords():
 def test_discovery_rejects_malformed_type_and_inverted_bounds():
     session = FakeSession()
     session.tools[0]["inputSchema"]["properties"]["bad"] = {"type": ["string", "integer"]}
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     with pytest.raises(ToolContractError, match="unsupported_schema_type"):
         asyncio.run(connector.discover_tools())
 
@@ -248,6 +262,79 @@ def test_discovery_rejects_malformed_type_and_inverted_bounds():
     session.tools[0]["inputSchema"]["properties"]["bad"] = {
         "type": "string", "minLength": 10, "maxLength": 2
     }
-    connector = HooshaMCPConnector(session, MemoryJobStore())
+    connector = HooshaMCPConnector(session, MemoryJobStore(), approval_authority=TEST_AUTHORITY)
     with pytest.raises(ToolContractError, match="invalid_schema_bound"):
         asyncio.run(connector.discover_tools())
+
+
+
+def test_signed_receipt_rejects_tampering_and_cross_tenant_replay():
+    session = FakeSession()
+    connector = HooshaMCPConnector(
+        session, MemoryJobStore(), approval_authority=TEST_AUTHORITY
+    )
+    payload = {"prompt": "signed", "model": "hoosha-v1"}
+    valid = approval(payload)
+
+    async def run():
+        await connector.discover_tools()
+        tampered = type(valid)(valid.token[:-1] + ("A" if valid.token[-1] != "A" else "B"))
+        with pytest.raises(ApprovalRequiredError):
+            await connector.generate(
+                tenant_id="t1", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="tampered", expected_credits=5,
+                approval=tampered,
+            )
+        with pytest.raises(ApprovalRequiredError):
+            await connector.generate(
+                tenant_id="tenant-other", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="cross-tenant", expected_credits=5,
+                approval=valid,
+            )
+        assert session.calls == []
+
+    asyncio.run(run())
+
+
+def test_one_signed_receipt_cannot_be_consumed_twice():
+    session, store = FakeSession(), MemoryJobStore()
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY
+    )
+    payload = {"prompt": "one use", "model": "hoosha-v1"}
+    receipt = approval(payload)
+
+    async def run():
+        await connector.discover_tools()
+        await connector.generate(
+            tenant_id="t1", user_id="u1", tool_name="generate_image",
+            arguments=payload, idempotency_key="receipt-use-1", expected_credits=5,
+            approval=receipt,
+        )
+        with pytest.raises(DuplicateOrAmbiguousJobError):
+            await connector.generate(
+                tenant_id="t1", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="receipt-use-2", expected_credits=5,
+                approval=receipt,
+            )
+        assert len(session.calls) == 1
+
+    asyncio.run(run())
+
+
+def test_paid_generation_fails_closed_without_server_approval_authority():
+    session = FakeSession()
+    connector = HooshaMCPConnector(session, MemoryJobStore())
+    payload = {"prompt": "blocked", "model": "hoosha-v1"}
+
+    async def run():
+        await connector.discover_tools()
+        with pytest.raises(ApprovalRequiredError, match="server_approval_authority_not_configured"):
+            await connector.generate(
+                tenant_id="t1", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="no-authority", expected_credits=5,
+                approval=approval(payload),
+            )
+        assert session.calls == []
+
+    asyncio.run(run())
