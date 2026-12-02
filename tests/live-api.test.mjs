@@ -1018,7 +1018,7 @@ test("creates an authenticated direct Realtime WebRTC call without exposing the 
       },
     });
     const answer = await response.text();
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 200, answer);
     assert.equal(response.headers.get("content-type"), "application/sdp");
     assert.equal(response.headers.get("Location"), "/v1/realtime/calls/rtc_test_call_123");
     assert.equal(answer, ["v=0", "valid-realtime-answer-sdp"].join("\r\n"));
