@@ -333,7 +333,7 @@ class ImageGenerationManager:
             self._finish_failed_job(
                 tenant_id, job_id, "post_request_outcome_unknown", keep_reserved=True
             )
-            raise
+            return self.get_job(tenant_id, job_id)
         return self.get_job(tenant_id, job_id)
 
     def _finish_failed_job(self, tenant_id: str, job_id: str, error_code: str, *, keep_reserved: bool) -> None:

@@ -245,8 +245,6 @@ def test_asset_validation_failure_keeps_reserved_credit_after_provider_success(t
         tenant_id="tenant-a", catalog_model_id="test-image-model",
         prompt="house", idempotency_key="request-1",
     )
-    with pytest.raises(ImagePipelineError, match="not a supported"):
-        manager.execute_job("tenant-a", job["job_id"])
-    result = manager.get_job("tenant-a", job["job_id"])
+    result = manager.execute_job("tenant-a", job["job_id"])
     assert result["status"] == "reconcile_required"
     assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
