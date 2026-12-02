@@ -324,6 +324,15 @@ def list_image_assets(limit: int = 50) -> dict:
     return {"assets": manager.list_assets(DEFAULT_TENANT_ID, limit=limit)}
 
 
+@app.tool()
+def reconcile_stale_image_jobs(stale_after_seconds: int = 900) -> dict:
+    """Owner-local recovery: flag interrupted jobs for manual reconciliation; never refund or retry."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    return manager.reconcile_stale_running_jobs(
+        DEFAULT_TENANT_ID, stale_after_seconds=stale_after_seconds
+    )
+
+
 def main() -> None:
     app.run(transport="stdio")
 
