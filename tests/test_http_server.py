@@ -129,6 +129,35 @@ def test_image_job_endpoint_uses_verified_tenant_and_executes_one_job(monkeypatc
     assert response.json()["assets"][0]["tenant_id"] == "tenant-a"
 
 
+def test_image_job_rejects_oversized_content_length_before_parsing(monkeypatch):
+    app = configure_app(monkeypatch)
+    response = request(
+        app, "POST", "/api/image/jobs",
+        headers={
+            "Authorization": "Bearer valid-token",
+            "Content-Type": "application/json",
+            "Content-Length": str(http_server.MAX_IMAGE_REQUEST_BYTES + 1),
+        },
+        content=b"",
+    )
+    assert response.status_code == 413
+    assert response.json()["error"] == "request_too_large"
+
+
+def test_image_job_rejects_oversized_streamed_body(monkeypatch):
+    app = configure_app(monkeypatch)
+    response = request(
+        app, "POST", "/api/image/jobs",
+        headers={
+            "Authorization": "Bearer valid-token",
+            "Content-Type": "application/json",
+        },
+        content=b"x" * (http_server.MAX_IMAGE_REQUEST_BYTES + 1),
+    )
+    assert response.status_code == 413
+    assert response.json()["error"] == "request_too_large"
+
+
 def test_http_main_defaults_to_loopback_and_disables_proxy_header_trust(monkeypatch):
     import uvicorn
 

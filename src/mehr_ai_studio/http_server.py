@@ -7,6 +7,7 @@ TLS must terminate at a trusted reverse proxy or hosting platform.
 
 from __future__ import annotations
 
+import json
 import os
 from urllib.parse import urlparse
 
@@ -23,6 +24,8 @@ from .authenticated_server import (
 )
 from .image_pipeline import ImagePipelineError
 from .image_runtime import build_image_manager
+
+MAX_IMAGE_REQUEST_BYTES = 64 * 1024
 
 
 def _bearer(request: Request) -> str | None:
@@ -44,6 +47,31 @@ async def _tenant(request: Request, verifier) -> str | None:
         return tenant_id_from_access_token(verified)
     except PermissionError:
         return None
+
+
+async def _read_limited_json(request: Request, limit: int = MAX_IMAGE_REQUEST_BYTES):
+    """Read a JSON body with a hard streaming cap, including chunked requests."""
+    declared_length = request.headers.get("content-length")
+    if declared_length is not None:
+        try:
+            if int(declared_length) > limit:
+                raise OverflowError
+        except ValueError as exc:
+            raise ValueError("invalid Content-Length header") from exc
+        except OverflowError:
+            raise
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            raise OverflowError
+        chunks.append(chunk)
+    try:
+        return json.loads(b"".join(chunks))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("invalid JSON body") from exc
 
 
 def create_app():
@@ -86,7 +114,7 @@ def create_app():
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         try:
-            body = await request.json()
+            body = await _read_limited_json(request)
             if not isinstance(body, dict):
                 raise TypeError("JSON object required")
             manager = build_image_manager(tenant_id)
@@ -107,6 +135,8 @@ def create_app():
                 if result["status"] == "succeeded" else [],
                 "credit_balance": manager.credit_balance(tenant_id),
             })
+        except OverflowError:
+            return JSONResponse({"error": "request_too_large"}, status_code=413)
         except (ValueError, TypeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         except ImagePipelineError as exc:
