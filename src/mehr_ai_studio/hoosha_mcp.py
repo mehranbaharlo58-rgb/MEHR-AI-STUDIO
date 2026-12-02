@@ -7,6 +7,7 @@ job store. OAuth discovery and the live provider handshake remain staging gates.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -364,7 +365,11 @@ class ApprovalAuthority:
         request_sha256: str,
         expected_credits: int,
     ) -> dict[str, Any]:
-        if not isinstance(receipt, ApprovalReceipt) or not isinstance(receipt.token, str):
+        if (
+            not isinstance(receipt, ApprovalReceipt)
+            or not isinstance(receipt.token, str)
+            or not 1 <= len(receipt.token) <= 8192
+        ):
             raise ApprovalRequiredError("signed_current_matching_approval_required")
         try:
             payload, encoded_signature = receipt.token.split(".", 1)
@@ -378,9 +383,11 @@ class ApprovalAuthority:
                 raise ValueError("signature")
             raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
             claims = json.loads(raw)
+            if not isinstance(claims, dict):
+                raise ValueError("claims")
             issued_at = datetime.fromisoformat(claims["issued_at"])
             expires_at = datetime.fromisoformat(claims["expires_at"])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        except (ValueError, KeyError, TypeError, UnicodeDecodeError, binascii.Error, json.JSONDecodeError) as exc:
             raise ApprovalRequiredError("invalid_approval_receipt") from exc
         now = datetime.now(UTC)
         if (
@@ -464,7 +471,11 @@ class HooshaMCPConnector:
             raise HooshaMCPError("operation_not_a_paid_generation")
         if not tenant_id or not user_id or not idempotency_key:
             raise HooshaMCPError("tenant_user_and_idempotency_key_required")
-        if expected_credits <= 0:
+        if (
+            isinstance(expected_credits, bool)
+            or not isinstance(expected_credits, int)
+            or expected_credits <= 0
+        ):
             raise HooshaMCPError("positive_expected_credit_cost_required")
         tool = self._tools.get(tool_name)
         if tool is None:
