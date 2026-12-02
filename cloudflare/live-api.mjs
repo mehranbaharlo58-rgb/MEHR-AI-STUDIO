@@ -866,7 +866,7 @@ export default {
       return response({
         ok: true, session: { id: sessionId, expiresAt, consent },
         websocket_url: new URL("/api/live/relay/" + sessionId, request.url).toString().replace(/^https:/, "wss:").replace(/^http:/, "ws:"),
-        websocket_protocol: "mehr-relay." + ticket,
+        websocket_protocols: ["mehr-relay." + ticket, "mehr.live"],
         expires_in_seconds: MAX_LIVE_DURATION_SECONDS,
       }, 201, cors);
     }
@@ -1462,6 +1462,12 @@ export class LivePrimaryRelay {
     this.browserSocket = null;
     this.providerSocket = null;
     this.closed = false;
+    this.processing = Promise.resolve();
+  }
+
+  enqueue(task) {
+    this.processing = this.processing.then(task).catch(() => this.finish(1011, "relay processing failed"));
+    return this.processing;
   }
 
   async fetch(request) {
@@ -1544,14 +1550,12 @@ export class LivePrimaryRelay {
         };
         provider.send(JSON.stringify({ type: "session.update", session }));
         provider.addEventListener("message", (event) => {
-          const task = this.onProviderMessage(event.data);
-          if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+          this.enqueue(() => this.onProviderMessage(event.data));
         });
         provider.addEventListener("close", () => this.finish(1011, "provider disconnected"));
         provider.addEventListener("error", () => this.finish(1011, "provider error"));
         server.addEventListener("message", (event) => {
-          const task = this.onBrowserMessage(event.data);
-          if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+          this.enqueue(() => this.onBrowserMessage(event.data));
         });
         server.addEventListener("close", () => this.finish(1000, "client disconnected"));
         server.addEventListener("error", () => this.finish(1011, "client error"));
