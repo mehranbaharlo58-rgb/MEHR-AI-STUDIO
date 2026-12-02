@@ -235,3 +235,19 @@ def test_discovery_rejects_unsupported_schema_keywords():
 
     with pytest.raises(ToolContractError, match="unsupported_schema_keyword"):
         asyncio.run(connector.discover_tools())
+
+
+def test_discovery_rejects_malformed_type_and_inverted_bounds():
+    session = FakeSession()
+    session.tools[0]["inputSchema"]["properties"]["bad"] = {"type": ["string", "integer"]}
+    connector = HooshaMCPConnector(session, MemoryJobStore())
+    with pytest.raises(ToolContractError, match="unsupported_schema_type"):
+        asyncio.run(connector.discover_tools())
+
+    session = FakeSession()
+    session.tools[0]["inputSchema"]["properties"]["bad"] = {
+        "type": "string", "minLength": 10, "maxLength": 2
+    }
+    connector = HooshaMCPConnector(session, MemoryJobStore())
+    with pytest.raises(ToolContractError, match="invalid_schema_bound"):
+        asyncio.run(connector.discover_tools())
