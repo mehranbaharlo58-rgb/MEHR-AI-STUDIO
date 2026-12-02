@@ -1,6 +1,7 @@
 """Tests for provider capability discovery and registry isolation."""
 
 import pytest
+from pydantic import ValidationError
 
 from mehr_ai_studio.provider_registry import (
     ModelCapabilityContract,
@@ -97,7 +98,7 @@ def test_returned_contracts_do_not_mutate_registry_snapshot():
     registry = ProviderRegistry()
     registry.register(FakeAdapter([capability()]))
     returned = registry.get("demo-provider", "image-v1")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         returned.display_name = "mutated"
     assert registry.get("demo-provider", "image-v1").display_name == "image-v1"
 
