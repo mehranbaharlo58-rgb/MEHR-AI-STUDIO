@@ -18,11 +18,13 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
 from .auth_context import tenant_id_from_access_token
+from .config import settings
 from .authenticated_server import (
     build_authenticated_server,
     build_oidc_auth_components_from_env,
 )
 from .image_pipeline import ImagePipelineError
+from .image_rate_limit import SQLiteTenantRateLimiter
 from .image_runtime import build_image_manager
 
 MAX_IMAGE_REQUEST_BYTES = 64 * 1024
@@ -74,9 +76,29 @@ async def _read_limited_json(request: Request, limit: int = MAX_IMAGE_REQUEST_BY
         raise ValueError("invalid JSON body") from exc
 
 
-def create_app():
+def create_app(*, rate_limiter=None):
     """Build authenticated MCP and image endpoints; no public bind is implied."""
     verifier, auth_settings = build_oidc_auth_components_from_env()
+    limiter = rate_limiter or SQLiteTenantRateLimiter(settings.database_path)
+    read_limit = int(os.getenv("MEHR_IMAGE_READ_PER_MINUTE", "120"))
+    generate_per_minute = int(os.getenv("MEHR_IMAGE_GENERATE_PER_MINUTE", "3"))
+    generate_per_day = int(os.getenv("MEHR_IMAGE_GENERATE_PER_DAY", "20"))
+    if min(read_limit, generate_per_minute, generate_per_day) < 1:
+        raise ValueError("image rate limits must be positive integers")
+
+    def rate_limit_response(tenant_id: str, action: str):
+        limits = (
+            ((60, generate_per_minute), (86400, generate_per_day))
+            if action == "generate" else ((60, read_limit),)
+        )
+        allowed, retry_after = limiter.consume(tenant_id, f"image.{action}", limits)
+        if allowed:
+            return None
+        return JSONResponse(
+            {"error": "rate_limited", "retry_after_seconds": retry_after},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
     server = build_authenticated_server(
         token_verifier=verifier,
         auth_settings=auth_settings,
@@ -87,6 +109,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "read")
+        if limited is not None:
+            return limited
         manager = build_image_manager(tenant_id)
         models = [
             {
@@ -106,6 +131,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "read")
+        if limited is not None:
+            return limited
         manager = build_image_manager(tenant_id)
         return JSONResponse(manager.credit_balance(tenant_id))
 
@@ -113,6 +141,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "generate")
+        if limited is not None:
+            return limited
         try:
             body = await _read_limited_json(request)
             if not isinstance(body, dict):
@@ -147,6 +178,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "read")
+        if limited is not None:
+            return limited
         manager = build_image_manager(tenant_id)
         try:
             return JSONResponse({"job": manager.get_job(tenant_id, request.path_params["job_id"])})
@@ -157,6 +191,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "read")
+        if limited is not None:
+            return limited
         manager = build_image_manager(tenant_id)
         try:
             limit = int(request.query_params.get("limit", "50"))
@@ -168,6 +205,9 @@ def create_app():
         tenant_id = await _tenant(request, verifier)
         if tenant_id is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        limited = rate_limit_response(tenant_id, "read")
+        if limited is not None:
+            return limited
         manager = build_image_manager(tenant_id)
         try:
             asset = manager.read_asset(tenant_id, request.path_params["asset_id"])
