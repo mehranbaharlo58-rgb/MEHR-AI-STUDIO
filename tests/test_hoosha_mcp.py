@@ -6,13 +6,12 @@ import pytest
 
 from mehr_ai_studio.hoosha_mcp import (
     EXPECTED_TOOLS,
+    ApprovalAuthority,
     ApprovalRequiredError,
     DuplicateOrAmbiguousJobError,
     HooshaMCPConnector,
-    ApprovalAuthority,
-    TrustedCostQuote,
     ToolContractError,
-    _canonical_hash,
+    TrustedCostQuote,
 )
 
 
