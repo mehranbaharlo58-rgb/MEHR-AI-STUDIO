@@ -36,9 +36,9 @@ const liveStart = liveHtml.indexOf("<script>");
 const liveEnd = liveHtml.indexOf("</script>", liveStart);
 const liveScript = liveHtml.slice(liveStart + 8, liveEnd);
 
-test("dashboard links to Live Room and defaults to the deployed Worker URL", () => {
+test("dashboard links to the authenticated Live Engineer page and defaults to the deployed Worker URL", () => {
   assert.ok(html.includes('id="liveRoomNav"'));
-  assert.ok(html.includes('window.location.href="./live-room.html"'));
+  assert.ok(html.includes('window.location.href="./live-engineer.html"'));
   assert.ok(html.includes('https://mehr-ai-studio.mehran-baharlo58.workers.dev'));
 });
 
@@ -55,4 +55,21 @@ test("Live Room script parses and stops local media on page exit", () => {
   assert.doesNotThrow(() => new vm.Script(liveScript));
   assert.ok(liveScript.includes('window.addEventListener("pagehide",stopMedia)'));
   assert.ok(liveScript.includes('getTracks().forEach(t=>t.stop())'));
+});
+
+const liveEngineerHtml = readFileSync(new URL("../ui/live-engineer.html", import.meta.url), "utf8");
+const liveEngineerStart = liveEngineerHtml.indexOf("<script>");
+const liveEngineerEnd = liveEngineerHtml.indexOf("</script>", liveEngineerStart);
+const liveEngineerScript = liveEngineerHtml.slice(liveEngineerStart + 8, liveEngineerEnd);
+
+test("Live Engineer page boots directly into the authenticated voice and vision workspace", () => {
+  assert.ok(liveEngineerHtml.includes('id="livePanel"'));
+  assert.ok(liveEngineerHtml.includes('id="liveOidcLogin"'));
+  assert.ok(liveEngineerHtml.includes('id="liveCameraStart"'));
+  assert.ok(liveEngineerHtml.includes('id="liveConnect"'));
+  assert.ok(liveEngineerHtml.includes("page(\"live\");"));
+  assert.ok(liveEngineerScript.includes('"/api/live/realtime/calls"'));
+  assert.ok(liveEngineerScript.includes('code_challenge_method'));
+  assert.ok(liveEngineerScript.includes('sendSampledCameraFrame'));
+  assert.doesNotThrow(() => new vm.Script(liveEngineerScript));
 });
