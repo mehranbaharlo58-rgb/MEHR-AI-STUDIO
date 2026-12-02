@@ -400,7 +400,6 @@ export default {
         const session = {
           type: "realtime",
           model: env.OPENAI_REALTIME_MODEL || "gpt-realtime-2.1",
-          max_response_output_tokens: MAX_LIVE_RESPONSE_OUTPUT_TOKENS,
           instructions: [
             "You are MEHR Live Engineer, a precise Persian-first civil-engineering and software copilot. Reply in the user's language; use clear Persian by default.",
             "In live sessions, guide the user step by step based on the latest supplied audio and visual frames. Keep each instruction short, identify the exact visible control or command when you can, then pause for the user to act and inspect the next frame before continuing.",
@@ -1558,7 +1557,7 @@ export class LivePrimaryRelay {
             "Never claim to have clicked, changed, saved, or executed anything unless a verified tool confirms it.",
           ].join(" "),
           audio: {
-            input: { format: { type: "audio/pcm", rate: 24000 }, turn_detection: { type: "server_vad" } },
+            input: { format: { type: "audio/pcm", rate: 24000 }, turn_detection: { type: "server_vad", create_response: false, interrupt_response: false } },
             output: { format: { type: "audio/pcm", rate: 24000 }, voice: this.env.OPENAI_REALTIME_VOICE || "marin" },
           },
         };
@@ -1614,7 +1613,7 @@ export class LivePrimaryRelay {
       return;
     }
     const event = result.event;
-    if (event.type === "response.create") event.response = { max_output_tokens: LIVE_RELAY_LIMITS.maxOutputTokensPerResponse };
+    if (event.type === "response.create") event.response = { max_output_tokens: LIVE_RELAY_LIMITS.maxOutputTokensPerResponse, output_modalities: ["audio"] };
     try { this.providerSocket.send(JSON.stringify(event)); }
     catch { await this.finish(1011, "provider send failed"); }
     await this.state.storage.put("relayCounters", serializeRelayCounters(counters));
