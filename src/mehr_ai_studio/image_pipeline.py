@@ -11,6 +11,7 @@ from typing import Any
 from .ai_stack import AIRegistry
 from .image_provider import ImageProviderError
 from .store import validate_tenant_id
+from .image_storage import AssetStorage, LocalAssetStorage
 
 
 class ImagePipelineError(RuntimeError):
@@ -29,6 +30,7 @@ class ImageGenerationManager:
         asset_directory: str | Path,
         credits_per_image: int = 1,
         max_image_bytes: int = 25 * 1024 * 1024,
+        asset_storage: AssetStorage | None = None,
     ) -> None:
         if isinstance(credits_per_image, bool) or not isinstance(credits_per_image, int) or credits_per_image < 1:
             raise ValueError("credits_per_image must be a positive integer")
@@ -40,6 +42,7 @@ class ImageGenerationManager:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.asset_directory = Path(asset_directory).resolve()
         self.asset_directory.mkdir(parents=True, exist_ok=True)
+        self.asset_storage: AssetStorage = asset_storage or LocalAssetStorage(self.asset_directory)
         self.credits_per_image = credits_per_image
         self.max_image_bytes = max_image_bytes
         self._initialize()
@@ -282,12 +285,7 @@ class ImageGenerationManager:
                 raw, mime, extension = self._decode_image(output.b64_json, self.max_image_bytes)
                 asset_id = str(uuid.uuid4())
                 filename = f"{asset_id}{extension}"
-                target = (self.asset_directory / filename).resolve()
-                if target.parent != self.asset_directory:
-                    raise ImagePipelineError("invalid asset storage path")
-                temporary = target.with_suffix(target.suffix + ".tmp")
-                temporary.write_bytes(raw)
-                temporary.replace(target)
+                self.asset_storage.put(tenant_id, filename, raw, mime)
                 created_assets.append({
                     "asset_id": asset_id, "storage_key": filename,
                     "mime_type": mime, "byte_size": len(raw),
@@ -324,7 +322,7 @@ class ImageGenerationManager:
             except Exception:
                 db.rollback()
                 for asset in created_assets:
-                    (self.asset_directory / asset["storage_key"]).unlink(missing_ok=True)
+                    self.asset_storage.delete(tenant_id, asset["storage_key"])
                 raise
             finally:
                 db.close()
@@ -453,10 +451,11 @@ class ImageGenerationManager:
             ).fetchone()
         if row is None:
             raise ImagePipelineError("asset not found")
-        path = (self.asset_directory / row["storage_key"]).resolve()
-        if path.parent != self.asset_directory or not path.is_file():
-            raise ImagePipelineError("asset file is missing or invalid")
+        try:
+            data = self.asset_storage.get(tenant_id, row["storage_key"])
+        except (FileNotFoundError, KeyError) as exc:
+            raise ImagePipelineError("asset object is missing or invalid") from exc
         return {
             "asset_id": asset_id, "job_id": row["job_id"], "mime_type": row["mime_type"],
-            "byte_size": row["byte_size"], "data": path.read_bytes(),
+            "byte_size": row["byte_size"], "data": data,
         }
