@@ -9,8 +9,9 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Protocol
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any, Protocol
 
 READ_ONLY_TOOLS = frozenset({
     "list_models", "get_credits", "list_generations", "get_generation",
@@ -45,7 +46,7 @@ class MCPToolSession(Protocol):
 class DurableJobStore(Protocol):
     """Implement with an atomic unique key on (tenant_id, idempotency_key)."""
 
-    async def reserve(self, job: "MediaJob") -> bool:
+    async def reserve(self, job: MediaJob) -> bool:
         """Insert once; return False if the key already exists."""
         ...
 
@@ -115,9 +116,8 @@ def _validate_arguments(tool: Any, arguments: Mapping[str, Any]) -> dict[str, An
     missing = [key for key in required if key not in arguments]
     if missing:
         raise ToolContractError("missing_required_arguments")
-    if schema.get("additionalProperties") is False:
-        if set(arguments) - set(properties):
-            raise ToolContractError("unknown_arguments")
+    if schema.get("additionalProperties") is False and set(arguments) - set(properties):
+        raise ToolContractError("unknown_arguments")
     return dict(arguments)
 
 
@@ -181,7 +181,7 @@ class HooshaMCPConnector:
             raise ToolContractError("discover_tools_before_calling")
         payload = _validate_arguments(tool, arguments)
         digest = _canonical_hash(payload)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if (
             approval is None
             or approval.tenant_id != tenant_id
