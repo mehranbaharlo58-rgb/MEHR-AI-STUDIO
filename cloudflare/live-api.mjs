@@ -360,6 +360,7 @@ export default {
 
       const expiresAt = Math.floor(Date.now() / 1000) + MAX_LIVE_DURATION_SECONDS;
       let reserved = false;
+      let failureStage = "reservation";
       try {
         const reservation = await liveControlRequest(env, principal.tenantId, "reserve", {
           subject: principal.subject,
@@ -374,6 +375,7 @@ export default {
         }
         reserved = true;
 
+        failureStage = "provider_request";
         const identity = new TextEncoder().encode(principal.tenantId + ":" + principal.subject);
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", identity));
         const safetyIdentifier = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -418,10 +420,12 @@ export default {
         if (answer === null || answer.length < 20 || !/^v=0/m.test(answer)) {
           return response({ ok: false, error: "realtime_provider_response_invalid" }, 502, cors);
         }
+        failureStage = "validate_provider_response";
         const callId = extractRealtimeCallId(upstream.headers.get("Location"));
         if (!callId) {
           return response({ ok: false, error: "realtime_provider_call_id_missing" }, 502, cors);
         }
+        failureStage = "sideband_attach";
         const attached = await liveControlRequest(env, principal.tenantId, "attach", {
           subject: principal.subject,
           tenantId: principal.tenantId,
@@ -436,6 +440,7 @@ export default {
           return response({ ok: false, error: "realtime_server_control_unavailable" }, 502, cors);
         }
         reserved = false;
+        failureStage = "return_sdp";
         return new Response(answer, {
           status: 200,
           headers: {
@@ -448,7 +453,7 @@ export default {
         });
       } catch (error) {
         const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-        return response({ ok: false, error: timedOut ? "realtime_provider_timeout" : "realtime_provider_unavailable" }, 502, cors);
+        return response({ ok: false, error: timedOut ? "realtime_provider_timeout" : "realtime_provider_unavailable", stage: failureStage }, 502, cors);
       } finally {
         if (reserved) {
           await liveControlRequest(env, principal.tenantId, "release", {
