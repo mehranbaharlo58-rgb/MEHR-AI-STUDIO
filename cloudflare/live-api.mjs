@@ -447,14 +447,15 @@ export default {
           },
         });
       } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+        return response({ ok: false, error: timedOut ? "realtime_provider_timeout" : "realtime_provider_unavailable" }, 502, cors);
+      } finally {
         if (reserved) {
           await liveControlRequest(env, principal.tenantId, "release", {
             subject: principal.subject,
             tenantId: principal.tenantId,
           }).catch(() => null);
         }
-        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-        return response({ ok: false, error: timedOut ? "realtime_provider_timeout" : "realtime_provider_unavailable" }, 502, cors);
       }
     }
 
