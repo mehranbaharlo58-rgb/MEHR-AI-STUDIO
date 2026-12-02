@@ -468,15 +468,8 @@ def build_authenticated_server(
 
 
 
-def build_oidc_authenticated_server_from_env(
-    *, store: StudioStore | None = None
-) -> FastMCP:
-    """Build an authenticated server from explicit OIDC environment settings.
-
-    Required variables: MEHR_OIDC_ISSUER_URL, MEHR_OIDC_JWKS_URL,
-    MEHR_OIDC_AUDIENCE, and MEHR_MCP_RESOURCE_URL. This function never starts
-    a listener; deployment code must choose and secure its HTTP hosting layer.
-    """
+def build_oidc_auth_components_from_env() -> tuple[OIDCJWTTokenVerifier, AuthSettings]:
+    """Create the shared OIDC verifier and SDK auth settings from environment."""
     import os
 
     issuer_url = os.getenv("MEHR_OIDC_ISSUER_URL", "").strip()
@@ -487,7 +480,6 @@ def build_oidc_authenticated_server_from_env(
         "MEHR_OIDC_REQUIRED_SCOPES", "studio:access"
     ).split()
     tenant_claim = os.getenv("MEHR_OIDC_TENANT_CLAIM", "tenant_id").strip()
-
     missing = [
         name
         for name, value in (
@@ -500,7 +492,6 @@ def build_oidc_authenticated_server_from_env(
     ]
     if missing:
         raise ValueError("Missing OIDC configuration: " + ", ".join(missing))
-
     verifier = OIDCJWTTokenVerifier(
         issuer_url=issuer_url,
         jwks_url=jwks_url,
@@ -515,6 +506,14 @@ def build_oidc_authenticated_server_from_env(
         required_scopes=required_scopes,
         validate_token_resource=True,
     )
+    return verifier, auth_settings
+
+
+def build_oidc_authenticated_server_from_env(
+    *, store: StudioStore | None = None
+) -> FastMCP:
+    """Build the authenticated MCP server without starting a listener."""
+    verifier, auth_settings = build_oidc_auth_components_from_env()
     return build_authenticated_server(
         token_verifier=verifier,
         auth_settings=auth_settings,

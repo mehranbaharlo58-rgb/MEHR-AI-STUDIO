@@ -1,8 +1,8 @@
-"""Opt-in authenticated Streamable HTTP entry point.
+"""Authenticated MCP and image REST API entry point.
 
-TLS must terminate at a trusted reverse proxy or hosting platform. The default
-bind is loopback so importing or starting this entry point does not expose a
-public listener accidentally.
+The REST API verifies the same OIDC bearer token as MCP, derives tenant scope
+only from verified claims, and never accepts tenant IDs from request bodies.
+TLS must terminate at a trusted reverse proxy or hosting platform.
 """
 
 from __future__ import annotations
@@ -10,15 +10,158 @@ from __future__ import annotations
 import os
 from urllib.parse import urlparse
 
+from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Mount, Route
 
-from .authenticated_server import build_oidc_authenticated_server_from_env
+from .authenticated_server import (
+    build_authenticated_server,
+    build_oidc_auth_components_from_env,
+)
+from .auth_context import tenant_id_from_access_token
+from .image_pipeline import ImagePipelineError
+from .image_runtime import build_image_manager
+
+
+def _bearer(request: Request) -> str | None:
+    value = request.headers.get("authorization", "")
+    scheme, _, token = value.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    return token.strip()
+
+
+async def _tenant(request: Request, verifier) -> str | None:
+    token = _bearer(request)
+    if token is None:
+        return None
+    verified = await verifier.verify_token(token)
+    if verified is None:
+        return None
+    try:
+        return tenant_id_from_access_token(verified)
+    except PermissionError:
+        return None
 
 
 def create_app():
-    """Build the OIDC-protected MCP ASGI application from environment settings."""
-    server = build_oidc_authenticated_server_from_env()
-    app = server.streamable_http_app()
+    """Build authenticated MCP and image endpoints; no public bind is implied."""
+    verifier, auth_settings = build_oidc_auth_components_from_env()
+    server = build_authenticated_server(
+        token_verifier=verifier,
+        auth_settings=auth_settings,
+    )
+    mcp_app = server.streamable_http_app()
+
+    async def image_models(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        manager = build_image_manager(tenant_id)
+        models = [
+            {
+                "id": model.id,
+                "name": model.name,
+                "provider": model.provider,
+                "status": model.status,
+            }
+            for model in manager.registry.list()
+            if "image" in model.output_modalities
+            and model.status in {"configured", "tested"}
+            and model.id in manager.adapters
+        ]
+        return JSONResponse({"models": models})
+
+    async def image_credits(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        manager = build_image_manager(tenant_id)
+        return JSONResponse(manager.credit_balance(tenant_id))
+
+    async def create_image_job(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError("JSON object required")
+            manager = build_image_manager(tenant_id)
+            job = manager.create_job(
+                tenant_id=tenant_id,
+                catalog_model_id=body.get("catalog_model_id", ""),
+                prompt=body.get("prompt", ""),
+                idempotency_key=body.get("idempotency_key", ""),
+            )
+            import asyncio
+
+            result = await asyncio.to_thread(
+                manager.execute_job, tenant_id, job["job_id"]
+            )
+            return JSONResponse({
+                "job": result,
+                "assets": manager.list_assets(tenant_id)
+                if result["status"] == "succeeded" else [],
+                "credit_balance": manager.credit_balance(tenant_id),
+            })
+        except (ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        except ImagePipelineError as exc:
+            status = 402 if "insufficient" in str(exc) else 400
+            return JSONResponse({"error": str(exc)}, status_code=status)
+
+    async def read_image_job(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        manager = build_image_manager(tenant_id)
+        try:
+            return JSONResponse({"job": manager.get_job(tenant_id, request.path_params["job_id"])})
+        except ImagePipelineError:
+            return JSONResponse({"error": "not_found"}, status_code=404)
+
+    async def list_image_assets(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        manager = build_image_manager(tenant_id)
+        try:
+            limit = int(request.query_params.get("limit", "50"))
+            return JSONResponse({"assets": manager.list_assets(tenant_id, limit=limit)})
+        except (ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    async def read_image_asset(request: Request):
+        tenant_id = await _tenant(request, verifier)
+        if tenant_id is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        manager = build_image_manager(tenant_id)
+        try:
+            asset = manager.read_asset(tenant_id, request.path_params["asset_id"])
+        except ImagePipelineError:
+            return JSONResponse({"error": "not_found"}, status_code=404)
+        return Response(
+            content=asset["data"],
+            media_type=asset["mime_type"],
+            headers={
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    routes = [
+        Route("/api/image/models", image_models, methods=["GET"]),
+        Route("/api/image/credits", image_credits, methods=["GET"]),
+        Route("/api/image/jobs", create_image_job, methods=["POST"]),
+        Route("/api/image/jobs/{job_id:str}", read_image_job, methods=["GET"]),
+        Route("/api/image/assets", list_image_assets, methods=["GET"]),
+        Route("/api/image/assets/{asset_id:str}", read_image_asset, methods=["GET"]),
+        Mount("/", app=mcp_app),
+    ]
+    app = Starlette(routes=routes)
     raw_origins = os.getenv("MEHR_ALLOWED_ORIGINS", "").strip()
     if not raw_origins:
         return app
@@ -39,18 +182,11 @@ def create_app():
         ):
             raise ValueError("MEHR_ALLOWED_ORIGINS entries must be HTTPS origins without credentials, paths, query, or fragments")
         normalized_origins.append(f"https://{parsed.netloc}")
-    origins = list(dict.fromkeys(normalized_origins))
     return CORSMiddleware(
         app,
-        allow_origins=origins,
+        allow_origins=list(dict.fromkeys(normalized_origins)),
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=[
-            "Authorization",
-            "Content-Type",
-            "Mcp-Session-Id",
-            "Mcp-Protocol-Version",
-            "Last-Event-ID",
-        ],
+        allow_headers=["Authorization", "Content-Type", "Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-ID"],
         expose_headers=["Mcp-Session-Id", "Mcp-Protocol-Version"],
         allow_credentials=False,
         max_age=600,
@@ -58,7 +194,7 @@ def create_app():
 
 
 def main() -> None:
-    """Run the authenticated MCP service; public binding is an explicit choice."""
+    """Run the authenticated HTTP service; public binding is an explicit choice."""
     host = os.getenv("MEHR_HTTP_HOST", "127.0.0.1").strip()
     port_text = os.getenv("MEHR_HTTP_PORT", "8000").strip()
     try:
@@ -67,15 +203,9 @@ def main() -> None:
         raise ValueError("MEHR_HTTP_PORT must be an integer") from exc
     if not host or not 1 <= port <= 65535:
         raise ValueError("MEHR_HTTP_HOST and a valid MEHR_HTTP_PORT are required")
-
     import uvicorn
 
-    uvicorn.run(
-        create_app(),
-        host=host,
-        port=port,
-        proxy_headers=False,
-    )
+    uvicorn.run(create_app(), host=host, port=port, proxy_headers=False)
 
 
 if __name__ == "__main__":
