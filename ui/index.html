@@ -897,8 +897,9 @@ function updateLiveGuidanceState(label){
 }
 function appendLiveGuidance(text,reset=false){
  const panel=$("#liveGuidanceText");
- if(!panel||!text)return;
+ if(!panel)return;
  if(reset||panel.textContent.startsWith("پس از اتصال، دستور بعدی"))panel.textContent="";
+ if(!text)return;
  panel.textContent+=text;
  const time=$("#liveGuidanceTime");
  if(time)time.textContent="آخرین پاسخ · "+new Date().toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
