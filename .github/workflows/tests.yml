@@ -11,6 +11,23 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
+      - name: Enforce main as the only pull-request base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_REF" != "main" ]; then
+            echo "::error::Pull requests must target main; feature branches cannot be integration bases."
+            echo "Current base: $BASE_REF"
+            exit 1
+          fi
+          if [ "$HEAD_REF" = "main" ]; then
+            echo "::error::Pull request head cannot be main."
+            exit 1
+          fi
+          echo "Repository integration policy passed: $HEAD_REF -> main."
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
