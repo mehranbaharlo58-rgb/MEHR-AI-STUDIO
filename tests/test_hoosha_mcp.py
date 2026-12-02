@@ -394,8 +394,12 @@ def test_sqlite_job_store_serializes_concurrent_idempotency_reservations(tmp_pat
 
     async def run():
         results = await asyncio.gather(
-            store_a.reserve(durable_job(key="same", approval_id="receipt-a")),
-            store_b.reserve(durable_job(key="same", approval_id="receipt-b")),
+            asyncio.to_thread(
+                lambda: asyncio.run(store_a.reserve(durable_job(key="same", approval_id="receipt-a")))
+            ),
+            asyncio.to_thread(
+                lambda: asyncio.run(store_b.reserve(durable_job(key="same", approval_id="receipt-b")))
+            ),
         )
         assert sorted(results) == [False, True]
 
