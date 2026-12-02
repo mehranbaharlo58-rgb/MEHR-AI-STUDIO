@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, replace
 from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
@@ -50,9 +50,9 @@ class DurableJobStore(Protocol):
         """Insert once; return False if the key already exists."""
         ...
 
-    async def update(self, job: "MediaJob") -> None: ...
+    async def update(self, job: MediaJob) -> None: ...
 
-    async def get(self, tenant_id: str, idempotency_key: str) -> "MediaJob | None": ...
+    async def get(self, tenant_id: str, idempotency_key: str) -> MediaJob | None: ...
 
 
 @dataclass(frozen=True)
