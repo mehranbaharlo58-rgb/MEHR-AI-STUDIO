@@ -73,3 +73,14 @@ test("Live Engineer page boots directly into the authenticated voice and vision 
   assert.ok(liveEngineerScript.includes('sendSampledCameraFrame'));
   assert.doesNotThrow(() => new vm.Script(liveEngineerScript));
 });
+
+test("experimental primary relay is gated, uses silent PCM capture, bounded sampled images, and response caps", () => {
+  assert.ok(liveEngineerScript.includes('get("primaryRelay")==="1"'));
+  assert.ok(liveEngineerScript.includes('"/api/live/relay/tickets"'));
+  assert.ok(liveEngineerScript.includes('type:"input_audio_buffer.append"'));
+  assert.ok(liveEngineerScript.includes('type:"response.create",response:{max_output_tokens:512,output_modalities:["audio"]}'));
+  assert.ok(liveEngineerScript.includes('type:"input_image"'));
+  assert.ok(liveEngineerScript.includes('silentOutput.gain.value=0'));
+  assert.ok(liveEngineerScript.includes('if(!micTrack)throw new Error("ابتدا میکروفون را فعال کنید.")'));
+  assert.ok(liveEngineerScript.includes('if(document.hidden||active.socket.readyState!==WebSocket.OPEN'));
+});
