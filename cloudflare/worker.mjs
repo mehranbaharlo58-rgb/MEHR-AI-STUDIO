@@ -1,3 +1,6 @@
+import liveApi, { LiveSessionRegistry } from "./live-api.mjs";
+export { LiveSessionRegistry };
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -117,6 +120,8 @@ function extractText(result) {
 
 export default {
   async fetch(request, env) {
+    const liveUrl = new URL(request.url);
+    if (liveUrl.pathname.startsWith("/api/live/")) return liveApi.fetch(request, env);
     const cors = corsHeaders(request, env);
     if (!cors) return json({ ok: false, error: "origin_not_allowed" }, 403);
 
