@@ -10,6 +10,8 @@ from mehr_ai_studio.hoosha_mcp import (
     ApprovalRequiredError,
     DuplicateOrAmbiguousJobError,
     HooshaMCPConnector,
+    MediaJob,
+    SQLiteDurableJobStore,
     ToolContractError,
     TrustedCostQuote,
 )
@@ -335,5 +337,66 @@ def test_paid_generation_fails_closed_without_server_approval_authority():
                 approval=approval(payload),
             )
         assert session.calls == []
+
+    asyncio.run(run())
+
+
+
+def durable_job(*, tenant="t1", key="job-1", approval_id="approval-1"):
+    return MediaJob(
+        tenant_id=tenant,
+        user_id="u1",
+        idempotency_key=key,
+        tool_name="generate_image",
+        request_sha256="a" * 64,
+        expected_credits=5,
+        approval_id=approval_id,
+        quote_id="quote-1",
+    )
+
+
+def test_sqlite_job_store_persists_jobs_and_recovery_states(tmp_path):
+    database = tmp_path / "hoosha.sqlite"
+    first = SQLiteDurableJobStore(database)
+
+    async def run():
+        job = durable_job()
+        assert await first.reserve(job)
+        await first.update(type(job)(**{**job.__dict__, "status": "submitting"}))
+        restarted = SQLiteDurableJobStore(database)
+        saved = await restarted.get("t1", "job-1")
+        assert saved is not None
+        assert saved.status == "submitting"
+        assert saved.approval_id == "approval-1"
+        candidates = await restarted.list_reconciliation_candidates()
+        assert [item.idempotency_key for item in candidates] == ["job-1"]
+
+    asyncio.run(run())
+
+
+def test_sqlite_job_store_atomically_consumes_approval_receipt(tmp_path):
+    database = tmp_path / "hoosha.sqlite"
+    store_a = SQLiteDurableJobStore(database)
+    store_b = SQLiteDurableJobStore(database)
+
+    async def run():
+        assert await store_a.reserve(durable_job(key="first", approval_id="one-time"))
+        assert not await store_b.reserve(durable_job(key="second", approval_id="one-time"))
+        assert await store_b.get("t1", "second") is None
+
+    asyncio.run(run())
+
+
+def test_sqlite_job_store_serializes_concurrent_idempotency_reservations(tmp_path):
+    database = tmp_path / "hoosha.sqlite"
+    store_a = SQLiteDurableJobStore(database)
+    store_b = SQLiteDurableJobStore(database)
+
+    async def run():
+        results = await asyncio.gather(
+            store_a.reserve(durable_job(key="same", approval_id="receipt-a")),
+            store_b.reserve(durable_job(key="same", approval_id="receipt-b")),
+        )
+        assert sorted(results) == [False, True]
 
     asyncio.run(run())
