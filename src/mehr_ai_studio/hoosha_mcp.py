@@ -281,6 +281,129 @@ def _validate_arguments(tool: Any, arguments: Mapping[str, Any]) -> dict[str, An
     return dict(arguments)
 
 
+
+class ApprovalAuthority:
+    """Server-only HMAC issuer for one-time, quote-bound approval receipts."""
+
+    def __init__(self, secret: bytes, *, max_ttl_seconds: int = 900) -> None:
+        if not isinstance(secret, bytes) or len(secret) < 32:
+            raise ValueError("approval signing secret must contain at least 32 bytes")
+        if (
+            isinstance(max_ttl_seconds, bool)
+            or not isinstance(max_ttl_seconds, int)
+            or not 1 <= max_ttl_seconds <= 900
+        ):
+            raise ValueError("approval max TTL must be between 1 and 900 seconds")
+        self._secret = secret
+        self._max_ttl_seconds = max_ttl_seconds
+
+    @classmethod
+    def from_env(cls) -> ApprovalAuthority:
+        import os
+
+        raw = os.getenv("HOOSHA_APPROVAL_SIGNING_SECRET", "")
+        if not raw:
+            raise RuntimeError("HOOSHA_APPROVAL_SIGNING_SECRET is required")
+        return cls(raw.encode("utf-8"))
+
+    def issue(
+        self,
+        *,
+        tenant_id: str,
+        user_id: str,
+        tool_name: str,
+        arguments: Mapping[str, Any],
+        quote: TrustedCostQuote,
+    ) -> ApprovalReceipt:
+        now = datetime.now(UTC)
+        if (
+            not tenant_id
+            or not user_id
+            or tool_name not in PAID_TOOLS
+            or quote.tool_name != tool_name
+            or isinstance(quote.credits, bool)
+            or not isinstance(quote.credits, int)
+            or quote.credits <= 0
+            or not quote.quote_id
+            or quote.expires_at.tzinfo is None
+            or quote.expires_at <= now
+        ):
+            raise ApprovalRequiredError("trusted_current_provider_quote_required")
+        expires_at = min(
+            quote.expires_at,
+            now + timedelta(seconds=self._max_ttl_seconds),
+        )
+        claims = {
+            "v": 1,
+            "approval_id": secrets.token_urlsafe(24),
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "tool_name": tool_name,
+            "request_sha256": _canonical_hash(arguments),
+            "quoted_credits": quote.credits,
+            "quote_id": quote.quote_id,
+            "issued_at": now.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        }
+        payload = base64.urlsafe_b64encode(
+            json.dumps(claims, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).rstrip(b"=").decode("ascii")
+        signature = hmac.new(
+            self._secret, payload.encode("ascii"), hashlib.sha256
+        ).digest()
+        encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+        return ApprovalReceipt(f"{payload}.{encoded_signature}")
+
+    def verify(
+        self,
+        receipt: ApprovalReceipt | None,
+        *,
+        tenant_id: str,
+        user_id: str,
+        tool_name: str,
+        request_sha256: str,
+        expected_credits: int,
+    ) -> dict[str, Any]:
+        if not isinstance(receipt, ApprovalReceipt) or not isinstance(receipt.token, str):
+            raise ApprovalRequiredError("signed_current_matching_approval_required")
+        try:
+            payload, encoded_signature = receipt.token.split(".", 1)
+            signature = base64.urlsafe_b64decode(
+                encoded_signature + "=" * (-len(encoded_signature) % 4)
+            )
+            expected_signature = hmac.new(
+                self._secret, payload.encode("ascii"), hashlib.sha256
+            ).digest()
+            if not hmac.compare_digest(signature, expected_signature):
+                raise ValueError("signature")
+            raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+            claims = json.loads(raw)
+            issued_at = datetime.fromisoformat(claims["issued_at"])
+            expires_at = datetime.fromisoformat(claims["expires_at"])
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            raise ApprovalRequiredError("invalid_approval_receipt") from exc
+        now = datetime.now(UTC)
+        if (
+            claims.get("v") != 1
+            or claims.get("tenant_id") != tenant_id
+            or claims.get("user_id") != user_id
+            or claims.get("tool_name") != tool_name
+            or claims.get("request_sha256") != request_sha256
+            or claims.get("quoted_credits") != expected_credits
+            or isinstance(claims.get("quoted_credits"), bool)
+            or not isinstance(claims.get("quoted_credits"), int)
+            or issued_at.tzinfo is None
+            or expires_at.tzinfo is None
+            or issued_at > now
+            or expires_at <= now
+            or expires_at - issued_at > timedelta(seconds=self._max_ttl_seconds)
+            or not isinstance(claims.get("approval_id"), str)
+            or not isinstance(claims.get("quote_id"), str)
+        ):
+            raise ApprovalRequiredError("current_matching_cost_approval_required")
+        return claims
+
+
 class HooshaMCPConnector:
     """Allowlisted MCP adapter with approval-gated, non-retryable paid jobs."""
 
