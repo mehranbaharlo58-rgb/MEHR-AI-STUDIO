@@ -175,8 +175,9 @@ def test_live_adapter_posts_once_and_uses_server_secret():
         api_key="server-secret",
         client=client,
     )
-    with pytest.raises(ImageProviderError, match="invalid image output"):
-        adapter.generate_image(model_id="provider-image-v1", prompt="test")
+    result = adapter.generate_image(model_id="provider-image-v1", prompt="test")
+    assert result.model_id == "provider-image-v1"
+    assert result.outputs[0].b64_json == base64.b64encode(b"fake").decode()
     assert len(requests) == 1
     assert requests[0].url.path == "/v1/images/generations"
     client.close()
