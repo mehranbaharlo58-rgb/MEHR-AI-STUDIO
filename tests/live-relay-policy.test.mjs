@@ -67,6 +67,8 @@ test("rejects unbounded conversation roles, remote image URLs, and non-JPEG imag
     type: "conversation.item.create",
     item: { type: "message", role: "user", content: [{ type: "input_image", image_url: "data:image/png;base64,AQIDBA==" }] },
   }), counters).error, "image_must_be_bounded_jpeg_data_uri");
+  assert.equal(validateLiveRelayClientMessage(json(imageItem("AQIDBA==")), counters).error,
+    "image_must_be_bounded_jpeg_data_uri");
 });
 
 test("enforces per-frame, frame-count, and cumulative image byte limits", () => {
