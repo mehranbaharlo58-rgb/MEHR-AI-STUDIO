@@ -52,8 +52,17 @@ export function createLiveRelayCounters() {
     outputTokens: 0,
     outputAudioBytes: 0,
     seenClientEventIds: new Set(),
+    seenClientEventIdOrder: [],
     seenServerEventIds: new Set(),
+    seenServerEventIdOrder: [],
   };
+}
+
+function rememberBoundedEventId(set, order, id, capacity = 2048) {
+  if (!id) return;
+  set.add(id);
+  order.push(id);
+  if (order.length > capacity) set.delete(order.shift());
 }
 
 export function validateLiveRelayClientMessage(raw, counters, limits = LIVE_RELAY_LIMITS) {
@@ -126,7 +135,7 @@ export function validateLiveRelayClientMessage(raw, counters, limits = LIVE_RELA
     }
   }
 
-  if (event.event_id) counters.seenClientEventIds.add(event.event_id);
+  if (event.event_id) rememberBoundedEventId(counters.seenClientEventIds, counters.seenClientEventIdOrder, event.event_id);
   counters.audioInputBytes += audioBytes;
   counters.imageInputBytes += imageBytes;
   counters.imageFrames += imageFrames;
@@ -140,7 +149,7 @@ export function accountLiveRelayServerEvent(event, counters, limits = LIVE_RELAY
   if (event.event_id && counters.seenServerEventIds.has(event.event_id)) {
     return { ok: true, duplicate: true, close: false };
   }
-  if (event.event_id) counters.seenServerEventIds.add(event.event_id);
+  if (event.event_id) rememberBoundedEventId(counters.seenServerEventIds, counters.seenServerEventIdOrder, event.event_id);
 
   let outputAudioBytes = 0;
   if (event.type === "response.output_audio.delta") {
