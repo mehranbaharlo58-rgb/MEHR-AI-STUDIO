@@ -182,6 +182,13 @@ class ImageGenerationManager:
                 (tenant_id, idempotency_key.strip()),
             ).fetchone()
             if existing:
+                if (
+                    existing["catalog_model_id"] != catalog_model_id
+                    or existing["prompt"] != prompt.strip()
+                ):
+                    raise ImagePipelineError(
+                        "idempotency key was already used with a different request"
+                    )
                 db.commit()
                 return dict(existing)
             account = db.execute(
