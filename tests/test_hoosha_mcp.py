@@ -1,6 +1,6 @@
 """Regression tests for the approval-gated Hoosha MCP boundary."""
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -62,7 +62,7 @@ class MemoryJobStore:
 
 
 def approval(payload, *, credits=5, tool_name="generate_image", tenant="t1", user="u1"):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return PaidOperationApproval(
         tenant_id=tenant, user_id=user, tool_name=tool_name,
         request_sha256=_canonical_hash(payload), approved_credits=credits,
