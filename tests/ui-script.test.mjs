@@ -38,7 +38,7 @@ test("MEHR Live exposes separate media controls and clearly discloses sampled ca
   assert.ok(html.includes('id="livePanel"'));
   assert.ok(html.includes('id="liveMicStart"'));
   assert.ok(html.includes('id="liveCameraStart"'));
-  assert.ok(html.includes("فریم‌های ثابت هر ۳ ثانیه ارسال می‌شوند"));
+  assert.ok(html.includes("تصویر به‌صورت فریم‌های نمونه‌برداری‌شده ارسال می‌شود"));
   assert.ok(html.includes("صدا فقط هنگام اتصال به مدل ارسال می‌شود"));
 });
 
