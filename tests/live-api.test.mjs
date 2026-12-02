@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { LiveSessionRegistry, LiveSessionControl, decodeSfuJpegPacket } from "../cloudflare/live-api.mjs";
+import worker, { LiveSessionRegistry, LiveSessionControl, LivePrimaryRelay, decodeSfuJpegPacket } from "../cloudflare/live-api.mjs";
 
 const env = {
   ALLOWED_ORIGIN: "https://mehranbaharlo58-rgb.github.io",
@@ -1492,4 +1492,108 @@ test("compensates a created Realtime call when the provider SDP response is inva
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+class RelayTestSocket {
+  constructor() { this.readyState = 1; this.listeners = new Map(); this.sent = []; }
+  accept() { this.accepted = true; }
+  addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list); }
+  send(value) { if (this.readyState !== 1) throw new Error("socket closed"); this.sent.push(value); }
+  close(code = 1000, reason = "") { this.readyState = 3; this.closed = { code, reason }; for (const fn of this.listeners.get("close") || []) fn({ code, reason }); }
+  emit(type, data) { for (const fn of this.listeners.get(type) || []) fn({ data }); }
+}
+class RelayTestResponse {
+  constructor(body = null, init = {}) { this.body = body; this.status = init.status || 200; this.headers = new Headers(init.headers || {}); this.webSocket = init.webSocket; }
+}
+function relayState() {
+  const values = new Map();
+  const storage = {
+    get: async (key) => values.get(key),
+    put: async (key, value) => { values.set(key, structuredClone(value)); },
+    delete: async (key) => values.delete(key),
+    setAlarm: async (when) => { values.set("alarm", when); },
+    deleteAlarm: async () => { values.delete("alarm"); },
+    transaction: async (callback) => callback(storage),
+  };
+  return { storage, values };
+}
+
+test("primary relay issues hashed one-use tickets and rejects replay", async () => {
+  const originalFetch = globalThis.fetch;
+  const OriginalResponse = globalThis.Response;
+  const OriginalPair = globalThis.WebSocketPair;
+  const provider = new RelayTestSocket();
+  let providerUrl = "";
+  let providerHeaders;
+  globalThis.Response = RelayTestResponse;
+  globalThis.WebSocketPair = class {
+    constructor() { this[0] = new RelayTestSocket(); this[1] = new RelayTestSocket(); }
+  };
+  globalThis.fetch = async (url, init) => {
+    providerUrl = String(url);
+    providerHeaders = new Headers(init.headers);
+    return { status: 101, webSocket: provider };
+  };
+  try {
+    const state = relayState();
+    const env = { OPENAI_API_KEY: "test-key", ALLOWED_ORIGIN: "https://app.example.test" };
+    const relay = new LivePrimaryRelay(state, env);
+    const ticket = "a".repeat(64);
+    const issued = await relay.fetch(new Request("https://relay.internal/issue", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "123e4567-e89b-12d3-a456-426614174000", ticket,
+        subject: "user-1", tenantId: "tenant-1", expiresAt: Math.floor(Date.now()/1000)+300,
+        consent: { microphone: true, camera: false },
+      }),
+    }));
+    assert.equal(issued.status, 201);
+    const stored = state.values.get("relaySession");
+    assert.notEqual(stored.ticketHash, ticket);
+    assert.equal(stored.ticketConsumed, false);
+
+    const badOrigin = await relay.fetch(new Request("https://relay.internal/ws", {
+      headers: { Upgrade: "websocket", Origin: "https://evil.test", "Sec-WebSocket-Protocol": "mehr-relay."+ticket },
+    }));
+    assert.equal(badOrigin.status, 403);
+
+    const request = new Request("https://relay.internal/ws", {
+      headers: { Upgrade: "websocket", Origin: env.ALLOWED_ORIGIN,
+        "Sec-WebSocket-Protocol": "mehr-relay."+ticket+", mehr.live" },
+    });
+    const connected = await relay.fetch(request);
+    assert.equal(connected.status, 101);
+    assert.equal(connected.headers.get("Sec-WebSocket-Protocol"), "mehr.live");
+    assert.equal(providerUrl, "https://api.openai.com/v1/realtime?model=gpt-realtime-2.1");
+    assert.equal(providerHeaders.get("authorization"), "Bearer test-key");
+    assert.equal(providerHeaders.get("openai-beta"), "realtime=v1");
+    assert.equal(provider.sent.length, 1);
+    const config = JSON.parse(provider.sent[0]);
+    assert.equal(config.type, "session.update");
+    assert.equal(config.session.max_response_output_tokens, 512);
+    assert.equal(state.values.get("relaySession").ticketConsumed, true);
+
+    const replay = await relay.fetch(request);
+    assert.equal(replay.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.Response = OriginalResponse;
+    if (OriginalPair === undefined) delete globalThis.WebSocketPair;
+    else globalThis.WebSocketPair = OriginalPair;
+  }
+});
+
+test("primary relay refuses ticket issuance without explicit microphone consent", async () => {
+  const state = relayState();
+  const relay = new LivePrimaryRelay(state, { OPENAI_API_KEY: "test-key" });
+  const result = await relay.fetch(new Request("https://relay.internal/issue", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sessionId: "123e4567-e89b-12d3-a456-426614174000", ticket: "b".repeat(64),
+      subject: "user-1", tenantId: "tenant-1", expiresAt: Math.floor(Date.now()/1000)+300,
+      consent: { microphone: false, camera: false },
+    }),
+  }));
+  assert.equal(result.status, 400);
 });
