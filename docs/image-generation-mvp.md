@@ -7,7 +7,7 @@
 - Idempotent credit grants and job creation.
 - Atomic credit reservation before generation, settlement on success, and release on a known failure.
 - Unknown provider timeout state (`reconcile_required`) that keeps the reservation rather than risking a duplicate paid request.
-- Local durable asset files with tenant-scoped metadata gallery; accepted formats are PNG, JPEG, and WebP.
+- Pluggable private asset storage: local filesystem for development or Cloudflare R2 through its S3-compatible API; tenant-scoped metadata gallery; accepted formats are PNG, JPEG, and WebP.
 - MCP tools on the local stdio server and authenticated MCP server:
   - `image_credit_balance`
   - `create_image_job`
@@ -31,7 +31,7 @@ The runtime uses these fixed values rather than tenant-editable `AIModel.model_i
 
 Optional settings:
 
-- `MEHR_IMAGE_ASSET_DIR`: local asset directory; default `mehr_image_assets`
+- `MEHR_IMAGE_STORAGE_BACKEND`: `local` (default) or `r2`; unknown values fail closed.\n- `MEHR_IMAGE_ASSET_DIR`: local asset directory; default `mehr_image_assets` (used only by the local backend).\n- For R2: install `pip install '.[r2]'`, then set `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. Create a private bucket and scope the R2 API token to that bucket with object read/write permissions. Never expose R2 credentials to the browser.
 - `MEHR_IMAGE_CREDITS_PER_IMAGE`: credits reserved per job; default `1`
 - `AI_TIMEOUT_SECONDS`: provider timeout, shared with the existing server configuration
 
@@ -73,7 +73,7 @@ The new `ui/image-studio.html` page uses the same API URL and bearer token saved
 
 - The authenticated REST API and browser Image Studio screen are implemented, but not yet deployed or live-tested against a real OIDC issuer.
 - No live provider account/key has been configured or used in CI; tests use mocked HTTP transports and fake adapters.
-- Asset files are stored on the application filesystem. Production deployment needs durable object storage, backups, retention/deletion policy, and a private authenticated asset-serving route.
+- The R2 adapter and private tenant-prefixed object keys are implemented and covered by mocked storage tests. Actual R2 storage is not enabled or integration-tested yet. Production still requires bucket creation, scoped credentials, backup/retention/deletion policy, and a private authenticated asset-serving route.\n- Job, credit-ledger, and registry metadata remain in SQLite. `MEHR_DB_PATH` must point to a persistent mounted volume for a single-instance deployment; multi-replica production requires a shared transactional database and migration/recovery tests. R2 alone does not make SQLite metadata durable.
 - Credit grants are administrative ledger entries, not payments. No payment processor or customer checkout has been connected.
 - `reconcile_required` needs a human-reviewed provider reconciliation operation; there is no automatic refund or retry.
 
