@@ -90,3 +90,41 @@ def test_runtime_disables_provider_when_owner_config_is_incomplete(tmp_path, mon
     ))
     manager = build_image_manager("tenant-a")
     assert manager.adapters == {}
+
+
+def test_runtime_selects_r2_storage_only_when_explicitly_configured(tmp_path, monkeypatch):
+    from mehr_ai_studio import image_runtime
+
+    database = tmp_path / "registry.sqlite"
+    marker = object()
+    monkeypatch.setattr(
+        image_runtime,
+        "R2AssetStorage",
+        SimpleNamespace(from_env=lambda: marker),
+    )
+    monkeypatch.setattr(
+        image_runtime,
+        "settings",
+        SimpleNamespace(database_path=database, request_timeout=30.0),
+    )
+    monkeypatch.setenv("MEHR_IMAGE_STORAGE_BACKEND", "r2")
+    monkeypatch.setenv("MEHR_IMAGE_ASSET_DIR", str(tmp_path / "assets"))
+    monkeypatch.delenv("AI_IMAGE_CATALOG_MODEL_ID", raising=False)
+
+    manager = image_runtime.build_image_manager("tenant-a")
+
+    assert manager.asset_storage is marker
+
+
+def test_runtime_rejects_unknown_asset_storage_backend(tmp_path, monkeypatch):
+    from mehr_ai_studio.image_runtime import build_image_manager
+
+    monkeypatch.setattr(
+        "mehr_ai_studio.image_runtime.settings",
+        SimpleNamespace(database_path=tmp_path / "registry.sqlite", request_timeout=30.0),
+    )
+    monkeypatch.setenv("MEHR_IMAGE_STORAGE_BACKEND", "public-bucket")
+
+    import pytest
+    with pytest.raises(RuntimeError, match="MEHR_IMAGE_STORAGE_BACKEND"):
+        build_image_manager("tenant-a")
