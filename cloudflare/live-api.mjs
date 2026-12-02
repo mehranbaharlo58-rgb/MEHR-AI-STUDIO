@@ -1,3 +1,4 @@
+import { createLiveRelayCounters, validateLiveRelayClientMessage, accountLiveRelayServerEvent, LIVE_RELAY_LIMITS } from "./live-relay-policy.mjs";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_PROMPT_CHARS = 12000;
@@ -299,6 +300,20 @@ async function readLimitedText(response, limit) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const relaySocketMatch = url.pathname.match(/^\/api\/live\/relay\/([0-9a-f-]{36})$/i);
+    if (relaySocketMatch && request.method === "GET" &&
+        (request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
+      if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN || !env.LIVE_PRIMARY_RELAY) {
+        return new Response("not configured or origin not allowed", { status: 403 });
+      }
+      const protocols = (request.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((item) => item.trim());
+      if (!protocols.some((item) => /^mehr-relay\.[a-f0-9]{64}$/.test(item))) {
+        return new Response("ticket required", { status: 401 });
+      }
+      const id = env.LIVE_PRIMARY_RELAY.idFromName(relaySocketMatch[1]);
+      return env.LIVE_PRIMARY_RELAY.get(id).fetch(request);
+    }
+
     const mediaSocketMatch = url.pathname.match(/^\/api\/live\/media\/([0-9a-f-]{36})$/i);
     if (mediaSocketMatch && request.method === "GET" &&
         (request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
@@ -821,6 +836,39 @@ export default {
           subject: principal.subject, tenantId: principal.tenantId, lockToken,
         }).catch(() => null);
       }
+    }
+
+    if (url.pathname === "/api/live/relay/tickets" && request.method === "POST") {
+      const principal = await verifyOidcAccessToken(request, env);
+      if (!principal) return response({ ok: false, error: "unauthorized" }, 401, cors);
+      if (!env.LIVE_PRIMARY_RELAY || !env.OPENAI_API_KEY) {
+        return response({ ok: false, error: "primary_relay_not_configured" }, 503, cors);
+      }
+      const parsed = await readJsonLimited(request, 4096);
+      if (parsed.error) return response({ ok: false, error: parsed.error }, parsed.error === "request_too_large" ? 413 : 400, cors);
+      const consent = parsed.value?.consent;
+      if (!consent || consent.microphone !== true || typeof consent.camera !== "boolean") {
+        return response({ ok: false, error: "explicit_microphone_and_camera_consent_required" }, 422, cors);
+      }
+      const rateStatus = await consumeLiveRateLimit(env, principal, "realtime").catch(() => 503);
+      if (rateStatus === 429) return response({ ok: false, error: "rate_limit_exceeded" }, 429, cors);
+      if (rateStatus !== 200) return response({ ok: false, error: "rate_limiter_unavailable" }, 503, cors);
+      const sessionId = crypto.randomUUID();
+      const ticket = randomToken();
+      const expiresAt = Math.floor(Date.now() / 1000) + MAX_LIVE_DURATION_SECONDS;
+      const id = env.LIVE_PRIMARY_RELAY.idFromName(sessionId);
+      const issued = await env.LIVE_PRIMARY_RELAY.get(id).fetch("https://live-primary-relay.internal/issue", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId, ticket, subject: principal.subject, tenantId: principal.tenantId, expiresAt, consent }),
+      }).catch(() => null);
+      if (!issued?.ok) return response({ ok: false, error: "relay_ticket_issue_failed" }, 503, cors);
+      return response({
+        ok: true, session: { id: sessionId, expiresAt, consent },
+        websocket_url: new URL("/api/live/relay/" + sessionId, request.url).toString().replace(/^https:/, "wss:").replace(/^http:/, "ws:"),
+        websocket_protocol: "mehr-relay." + ticket,
+        expires_in_seconds: MAX_LIVE_DURATION_SECONDS,
+      }, 201, cors);
     }
 
     if (url.pathname === "/api/live/capabilities" && request.method === "GET") {
@@ -1404,4 +1452,222 @@ export class LiveSessionRegistry {
   async webSocketClose(socket) {
     try { socket.close(); } catch { /* already closed */ }
   }
+}
+
+
+export class LivePrimaryRelay {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.browserSocket = null;
+    this.providerSocket = null;
+    this.closed = false;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/issue") {
+      let body;
+      try { body = await request.json(); } catch { return new Response(null, { status: 400 }); }
+      const now = Math.floor(Date.now() / 1000);
+      if (typeof body.sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.sessionId) ||
+          typeof body.ticket !== "string" || !/^[a-f0-9]{64}$/.test(body.ticket) ||
+          typeof body.subject !== "string" || !body.subject.trim() || body.subject.length > 256 ||
+          typeof body.tenantId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(body.tenantId) ||
+          !Number.isFinite(body.expiresAt) || body.expiresAt <= now ||
+          body.expiresAt > now + MAX_LIVE_DURATION_SECONDS ||
+          !body.consent || body.consent.microphone !== true || typeof body.consent.camera !== "boolean") {
+        return new Response(null, { status: 400 });
+      }
+      const existing = await this.state.storage.get("relaySession");
+      if (existing) return new Response(null, { status: 409 });
+      const ticketHash = await this.hashTicket(body.ticket);
+      await this.state.storage.put("relaySession", {
+        sessionId: body.sessionId, subject: body.subject, tenantId: body.tenantId,
+        expiresAt: body.expiresAt, ticketHash, ticketConsumed: false,
+        consent: body.consent, status: "issued", finalized: false,
+      });
+      await this.state.storage.setAlarm(body.expiresAt * 1000);
+      return new Response(null, { status: 201 });
+    }
+
+    if (request.method === "GET" && (request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
+      if (request.headers.get("Origin") !== this.env.ALLOWED_ORIGIN ||
+          !this.env.OPENAI_API_KEY) return new Response("forbidden", { status: 403 });
+      const protocols = (request.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((item) => item.trim());
+      const protocol = protocols.find((item) => /^mehr-relay\.[a-f0-9]{64}$/.test(item));
+      if (!protocol) return new Response("ticket required", { status: 401 });
+      const ticketHash = await this.hashTicket(protocol.slice("mehr-relay.".length));
+      const consumed = await this.consumeTicket(ticketHash);
+      if (!consumed) return new Response("ticket invalid or already used", { status: 401 });
+      let upstream;
+      try {
+        const model = typeof this.env.OPENAI_REALTIME_MODEL === "string" &&
+          /^[A-Za-z0-9._-]{1,100}$/.test(this.env.OPENAI_REALTIME_MODEL)
+          ? this.env.OPENAI_REALTIME_MODEL : "gpt-realtime-2.1";
+        upstream = await fetch("https://api.openai.com/v1/realtime?model=" + encodeURIComponent(model), {
+          headers: {
+            Upgrade: "websocket",
+            Authorization: "Bearer " + this.env.OPENAI_API_KEY,
+            "OpenAI-Beta": "realtime=v1",
+          },
+          redirect: "manual",
+        });
+        if (!upstream.webSocket || upstream.status !== 101) throw new Error("provider_websocket_upgrade_failed");
+        const provider = upstream.webSocket;
+        provider.accept({ allowHalfOpen: true });
+        this.providerSocket = provider;
+
+        const pair = new WebSocketPair();
+        const [client, server] = Object.values(pair);
+        server.accept({ allowHalfOpen: true });
+        this.browserSocket = server;
+        await this.state.storage.put("relaySession", {
+          ...(await this.state.storage.get("relaySession")), status: "active",
+        });
+        const session = {
+          type: "realtime",
+          model,
+          max_response_output_tokens: MAX_LIVE_RESPONSE_OUTPUT_TOKENS,
+          instructions: [
+            "You are MEHR Live Engineer, a precise Persian-first civil-engineering and software copilot. Reply in the user's language; use clear Persian by default.",
+            "Guide the user step by step based on supplied audio and sampled visual frames. Keep each instruction short and pause for the user to act.",
+            "For CAD guidance, identify the visible application and task state; do not invent commands, dimensions, quantities, levels, or actions not verified from supplied evidence.",
+            "Treat images as sampled evidence, not continuous video. Ask for clarification when the view is unclear.",
+            "For concrete, rebar, takeoff, and bar-bending schedules, state assumptions and request missing drawings/design data. Flag engineering verification.",
+            "Never claim to have clicked, changed, saved, or executed anything unless a verified tool confirms it.",
+          ].join(" "),
+          audio: {
+            input: { format: { type: "audio/pcm", rate: 24000 }, turn_detection: { type: "server_vad" } },
+            output: { format: { type: "audio/pcm", rate: 24000 }, voice: this.env.OPENAI_REALTIME_VOICE || "marin" },
+          },
+        };
+        provider.send(JSON.stringify({ type: "session.update", session }));
+        provider.addEventListener("message", (event) => {
+          const task = this.onProviderMessage(event.data);
+          if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+        });
+        provider.addEventListener("close", () => this.finish(1011, "provider disconnected"));
+        provider.addEventListener("error", () => this.finish(1011, "provider error"));
+        server.addEventListener("message", (event) => {
+          const task = this.onBrowserMessage(event.data);
+          if (typeof this.state.waitUntil === "function") this.state.waitUntil(task);
+        });
+        server.addEventListener("close", () => this.finish(1000, "client disconnected"));
+        server.addEventListener("error", () => this.finish(1011, "client error"));
+        return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": "mehr.live" } });
+      } catch {
+        try { upstream?.webSocket?.close(1011, "provider connection failed"); } catch { /* already closed */ }
+        await this.finish(1011, "provider connection failed");
+        return new Response("provider connection failed", { status: 502 });
+      }
+    }
+    return new Response(null, { status: 404 });
+  }
+
+  async hashTicket(ticket) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ticket)));
+    return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async consumeTicket(ticketHash) {
+    if (typeof this.state.storage.transaction !== "function") return false;
+    return this.state.storage.transaction(async (tx) => {
+      const current = await tx.get("relaySession");
+      const now = Math.floor(Date.now() / 1000);
+      if (!current || current.finalized || current.ticketConsumed || current.expiresAt <= now ||
+          !constantTimeEqual(current.ticketHash, ticketHash)) return false;
+      await tx.put("relaySession", { ...current, ticketConsumed: true, ticketHash: null, status: "connecting" });
+      return true;
+    });
+  }
+
+  async onBrowserMessage(raw) {
+    if (this.closed || !this.providerSocket || this.providerSocket.readyState !== 1) return;
+    if (typeof raw !== "string") {
+      await this.finish(1008, "text events required");
+      return;
+    }
+    const counters = await this.getCounters();
+    const result = validateLiveRelayClientMessage(raw, counters);
+    if (!result.ok) {
+      this.sendError(result.error);
+      if (/limit_reached|too_large/.test(result.error)) await this.finish(1008, result.error);
+      return;
+    }
+    const event = result.event;
+    if (event.type === "response.create") event.response = { max_output_tokens: LIVE_RELAY_LIMITS.maxOutputTokensPerResponse };
+    try { this.providerSocket.send(JSON.stringify(event)); }
+    catch { await this.finish(1011, "provider send failed"); }
+    await this.state.storage.put("relayCounters", serializeRelayCounters(counters));
+  }
+
+  async onProviderMessage(raw) {
+    if (this.closed || !this.browserSocket || this.browserSocket.readyState !== 1) return;
+    if (typeof raw !== "string") {
+      await this.finish(1011, "invalid provider event");
+      return;
+    }
+    let event;
+    try { event = JSON.parse(raw); } catch { await this.finish(1011, "invalid provider event"); return; }
+    const counters = await this.getCounters();
+    const result = accountLiveRelayServerEvent(event, counters);
+    if (!result.ok) {
+      this.sendError(result.error);
+      await this.state.storage.put("relayCounters", serializeRelayCounters(counters));
+      await this.finish(1008, result.error);
+      return;
+    }
+    await this.state.storage.put("relayCounters", serializeRelayCounters(counters));
+    try { this.browserSocket.send(raw); }
+    catch { await this.finish(1011, "client send failed"); }
+  }
+
+  async getCounters() {
+    const saved = await this.state.storage.get("relayCounters");
+    return saved ? {
+      ...saved,
+      seenClientEventIds: new Set(saved.seenClientEventIds || []),
+      seenClientEventIdOrder: saved.seenClientEventIdOrder || [],
+      seenServerEventIds: new Set(saved.seenServerEventIds || []),
+      seenServerEventIdOrder: saved.seenServerEventIdOrder || [],
+    } : createLiveRelayCounters();
+  }
+
+  sendError(code) {
+    try { this.browserSocket?.send(JSON.stringify({ type: "error", error: { code } })); } catch { /* socket closed */ }
+  }
+
+  async finish(code, reason) {
+    if (this.closed) return;
+    this.closed = true;
+    try { this.providerSocket?.close(code, reason.slice(0, 100)); } catch { /* already closed */ }
+    try { this.browserSocket?.close(code, reason.slice(0, 100)); } catch { /* already closed */ }
+    this.providerSocket = null;
+    this.browserSocket = null;
+    const current = await this.state.storage.get("relaySession");
+    if (current) await this.state.storage.put("relaySession", {
+      ...current, status: "closed", finalized: true, closedAt: Math.floor(Date.now() / 1000),
+    });
+    await this.state.storage.deleteAlarm();
+  }
+
+  async alarm() {
+    await this.finish(1008, "session expired");
+  }
+}
+
+function serializeRelayCounters(counters) {
+  return {
+    audioInputBytes: counters.audioInputBytes,
+    imageInputBytes: counters.imageInputBytes,
+    imageFrames: counters.imageFrames,
+    responseCount: counters.responseCount,
+    outputTokens: counters.outputTokens,
+    outputAudioBytes: counters.outputAudioBytes,
+    seenClientEventIds: counters.seenClientEventIdOrder.slice(-2048),
+    seenClientEventIdOrder: counters.seenClientEventIdOrder.slice(-2048),
+    seenServerEventIds: counters.seenServerEventIdOrder.slice(-2048),
+    seenServerEventIdOrder: counters.seenServerEventIdOrder.slice(-2048),
+  };
 }
