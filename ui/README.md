@@ -42,7 +42,9 @@ The separate Cloudflare Worker integration serves the home composer and MEHR Liv
 
 The Live Room includes separate microphone and camera permission controls, local camera preview, microphone mute, stop-all teardown, and a direct Realtime WebRTC audio path through the Cloudflare Worker. Camera input is consent-gated: sampled JPEG frames are sent at a bounded interval, with an optional SFU video bridge. It is not a continuous high-frame-rate video stream.
 
-The browser and Worker code paths are present, but live provider credentials, OIDC/Worker configuration, and real Android/desktop end-to-end operation have not been verified in production. See [MEHR Live Voice & Vision Architecture](../docs/MEHR-LIVE-VOICE-VISION.md) for the product contract and release gates.
+The Live Engineer workspace now has a dedicated current-guidance card. Assistant text/audio-transcript deltas populate that card while the user's recognized speech remains in the session transcript. The room also reports the number and timestamp of camera frames successfully handed to the Realtime data channel; this is client-side transport feedback, not proof that the model understood every frame. Response, error, and channel-close states are surfaced separately.
+
+The browser and Worker code paths are present, but live provider credentials, OIDC/Worker configuration, and real Android/desktop end-to-end operation have not been verified in production. The guidance panel is driven by the provider's natural-language transcript; it does not yet expose a structured CAD action plan, execute desktop commands, or calculate quantities. See [MEHR Live Voice & Vision Architecture](../docs/MEHR-LIVE-VOICE-VISION.md) for the product contract and release gates.
 
 ## Next integration sequence
 1. Configure and verify a real OIDC resource server for the MCP endpoint.
