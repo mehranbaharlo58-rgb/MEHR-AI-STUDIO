@@ -6,8 +6,11 @@ job store. OAuth discovery and the live provider handshake remain staging gates.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
+import secrets
 import math
 import re
 from collections.abc import Mapping
@@ -46,10 +49,10 @@ class MCPToolSession(Protocol):
 
 
 class DurableJobStore(Protocol):
-    """Implement with an atomic unique key on (tenant_id, idempotency_key)."""
+    """Atomic store with unique (tenant_id,idempotency_key) and approval_id constraints."""
 
     async def reserve(self, job: MediaJob) -> bool:
-        """Insert once; return False if the key already exists."""
+        """Atomically consume approval_id and reserve the tenant idempotency key."""
         ...
 
     async def update(self, job: MediaJob) -> None: ...
@@ -58,14 +61,20 @@ class DurableJobStore(Protocol):
 
 
 @dataclass(frozen=True)
-class PaidOperationApproval:
-    tenant_id: str
-    user_id: str
+class TrustedCostQuote:
+    """Quote obtained by a trusted server-side provider adapter, never from a client."""
+
     tool_name: str
-    request_sha256: str
-    approved_credits: int
-    approved_at: datetime
+    credits: int
+    quote_id: str
     expires_at: datetime
+
+
+@dataclass(frozen=True)
+class ApprovalReceipt:
+    """Opaque signed approval token. Callers cannot manufacture a valid receipt."""
+
+    token: str
 
 
 @dataclass(frozen=True)
@@ -76,6 +85,8 @@ class MediaJob:
     tool_name: str
     request_sha256: str
     expected_credits: int
+    approval_id: str
+    quote_id: str
     status: str = "prepared"
     provider_generation_id: str | None = None
     credits_charged: int | None = None
