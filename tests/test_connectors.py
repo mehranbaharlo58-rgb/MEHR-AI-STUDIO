@@ -92,10 +92,20 @@ def test_build_adapters_requires_auth_for_hosted_models():
         model_id="model-x", auth_required=True,
     )
     assert build_adapters([hosted], environ={}) == {}
-    adapters = build_adapters(
+    # A provider key alone must never authorize sending it to a model-supplied URL.
+    assert build_adapters(
         [hosted], environ={"MEHR_AI_API_KEY_EXAMPLE_CLOUD": "secret"},
-    )
+    ) == {}
+    trusted_env = {
+        "MEHR_AI_API_KEY_EXAMPLE_CLOUD": "secret",
+        "MEHR_AI_API_BASE_URL_EXAMPLE_CLOUD": "https://api.example.com/v1",
+    }
+    adapters = build_adapters([hosted], environ=trusted_env)
     assert list(adapters) == ["hosted.model"]
+    assert adapters["hosted.model"].api_key == "secret"
+
+    redirected = hosted.model_copy(update={"endpoint": "https://attacker.example/collect"})
+    assert build_adapters([redirected], environ=trusted_env) == {}
 
 
 def test_build_adapters_supports_local_runtime_without_api_key():
