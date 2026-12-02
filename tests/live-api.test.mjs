@@ -1478,9 +1478,9 @@ test("compensates a created Realtime call when the provider SDP response is inva
       },
       LIVE_CONTROL: {
         idFromName: () => "tenant-control",
-        get: () => ({ fetch: async (request) => {
+        get: () => ({ fetch: async (request, init = {}) => {
           const path = new URL(typeof request === "string" ? request : request.url).pathname;
-          const body = JSON.parse(typeof request === "string" ? "{}" : await request.clone().text());
+          const body = JSON.parse(init.body || "{}");
           controlCalls.push({ path, callId: body.callId || null });
           return new Response(null, { status: 200 });
         }}),
