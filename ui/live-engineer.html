@@ -862,7 +862,7 @@ function waitForIceGathering(pc){
 }
 async function disconnectLiveSession(){
  const active=liveConnection;liveConnection=null;
- if(active?.relay){if(active.frameTimer)clearInterval(active.frameTimer);try{active.socket?.close(1000,"user disconnected");}catch{}try{active.worklet?.disconnect();active.source?.disconnect();}catch{}if(active.audioContext)await active.audioContext.close().catch(()=>{});$("#liveRemoteAudio").srcObject=null;updateLiveGuidanceState("جلسه قطع است");$("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;$("#liveAgentState").textContent="قطع";updateLiveState();return;}
+ if(active?.relay){if(active.frameTimer)clearInterval(active.frameTimer);try{active.socket?.close(1000,"user disconnected");}catch{}try{active.worklet?.disconnect();active.source?.disconnect();active.silentOutput?.disconnect();}catch{}if(active.audioContext)await active.audioContext.close().catch(()=>{});$("#liveRemoteAudio").srcObject=null;updateLiveGuidanceState("جلسه قطع است");$("#liveConnect").disabled=false;$("#liveDisconnect").disabled=true;$("#liveAgentState").textContent="قطع";updateLiveState();return;}
  if(active?.frameTimer)clearInterval(active.frameTimer);
  if(active?.sfuStarting)active.sfuCancel=true;
  if(active?.sfu)await stopSfuVideoBridge(active).catch(()=>null);
@@ -1063,6 +1063,9 @@ function primaryRelayEnabled(){return new URLSearchParams(location.search).get("
 function relaySend(active,event){if(active?.socket?.readyState!==WebSocket.OPEN)throw new Error("کانال رله آماده نیست.");active.socket.send(JSON.stringify(event));}
 function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return btoa(binary);}
 async function startPrimaryRelay(){
+ const micTrack=liveState.mic?.getAudioTracks().find(t=>t.readyState==="live");
+ if(!micTrack)throw new Error("ابتدا میکروفون را فعال کنید.");
+ if(liveConnection)throw new Error("یک جلسهٔ زنده از قبل برقرار است.");
  const base=getConnection().url.replace(/\/+$/,"");
  const token=liveAccessToken||$("#liveOidcToken").value.trim();
  if(!base)throw new Error("ابتدا نشانی Worker را در تنظیمات ثبت کنید.");
@@ -1092,14 +1095,14 @@ async function startPrimaryRelay(){
  const audioContext=new AudioContextClass();
  await audioContext.resume();
  const source=audioContext.createMediaStreamSource(liveState.mic);
- const workletSource=`class MehrPcmCapture extends AudioWorkletProcessor{constructor(){super();this.buf=[];this.phase=0;}process(inputs){const x=inputs[0]?.[0];if(!x)return true;const ratio=sampleRate/24000;for(let i=0;i<x.length;i++){this.phase+=1;if(this.phase>=ratio){this.phase-=ratio;let v=Math.max(-1,Math.min(1,x[i]));this.buf.push(v<0?v*32768:v*32767);}}while(this.buf.length>=2048){const chunk=this.buf.splice(0,2048);const b=new ArrayBuffer(chunk.length*2),v=new DataView(b);for(let i=0;i<chunk.length;i++)v.setInt16(i*2,chunk[i],true);this.port.postMessage(b,[b]);}}}
+ const workletSource=`class MehrPcmCapture extends AudioWorkletProcessor{constructor(){super();this.buf=[];this.pos=0;this.prev=0;this.hasPrev=false;}process(inputs){const x=inputs[0]?.[0];if(!x)return true;const step=sampleRate/24000;for(let i=0;i<x.length;i++){const cur=x[i];if(!this.hasPrev){this.prev=cur;this.hasPrev=true;continue;}while(this.pos<1){const v=this.prev+(cur-this.prev)*this.pos;const clamped=Math.max(-1,Math.min(1,v));this.buf.push(clamped<0?clamped*32768:clamped*32767);this.pos+=step;}this.pos-=1;this.prev=cur;}while(this.buf.length>=2048){const chunk=this.buf.splice(0,2048);const b=new ArrayBuffer(chunk.length*2),v=new DataView(b);for(let i=0;i<chunk.length;i++)v.setInt16(i*2,chunk[i],true);this.port.postMessage(b,[b]);}return true;}}
 registerProcessor("mehr-pcm-capture",MehrPcmCapture);`;
  const moduleUrl=URL.createObjectURL(new Blob([workletSource],{type:"text/javascript"}));
  try{await audioContext.audioWorklet.addModule(moduleUrl);}finally{URL.revokeObjectURL(moduleUrl);}
  const worklet=new AudioWorkletNode(audioContext,"mehr-pcm-capture");
  worklet.port.onmessage=e=>{if(liveConnection!==active||socket.readyState!==WebSocket.OPEN)return;try{relaySend(active,{type:"input_audio_buffer.append",audio:bytesToBase64(new Uint8Array(e.data))});}catch(error){$("#liveStatus").textContent=error.message;}};
- source.connect(worklet);worklet.connect(audioContext.destination);
- active.audioContext=audioContext;active.source=source;active.worklet=worklet;
+ const silentOutput=audioContext.createGain();silentOutput.gain.value=0;source.connect(worklet);worklet.connect(silentOutput);silentOutput.connect(audioContext.destination);
+ active.audioContext=audioContext;active.source=source;active.worklet=worklet;active.silentOutput=silentOutput;
  if(cameraTrack){active.frameTimer=setInterval(()=>sendPrimaryRelayFrame(active),3000);sendPrimaryRelayFrame(active);}
  $("#liveDisconnect").disabled=false;$("#liveAgentState").textContent="متصل";updateLiveGuidanceState("رله صوتی برقرار است");
  $("#liveStatus").textContent="رله آزمایشی فعال است؛ برای قطع، از دکمه قطع ارتباط استفاده کنید.";
