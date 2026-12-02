@@ -62,3 +62,12 @@ def test_local_storage_scopes_files_by_tenant_and_round_trips(tmp_path):
     assert (tmp_path / "objects" / "tenant-a" / "image.png").is_file()
     with pytest.raises(FileNotFoundError):
         storage.get("tenant-b", "image.png")
+
+
+def test_local_storage_reads_legacy_flat_assets(tmp_path):
+    root = tmp_path / "objects"
+    root.mkdir()
+    (root / "old-image.png").write_bytes(b"legacy")
+    storage = LocalAssetStorage(root)
+
+    assert storage.get("tenant-a", "old-image.png") == b"legacy"
