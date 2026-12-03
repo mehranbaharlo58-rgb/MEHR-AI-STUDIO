@@ -93,3 +93,84 @@ def test_network_failure_is_marked_ambiguous_and_not_retried():
             quote_usd_micros=2500,
         )
     assert calls == 1
+
+
+def test_v2_image_reservation_and_asset_metadata_use_typed_signed_routes():
+    paths = []
+    def handler(request):
+        paths.append(request.url.path)
+        body = json.loads(request.content)
+        assert request.headers["X-Mehr-Signature"]
+        if request.url.path.endswith("/reserve"):
+            assert body["credits_to_reserve"] == 3
+            assert body["quote_usd_micros"] == 125000
+            return httpx.Response(201, json={"ok": True, "job_id": "image-job-1"})
+        assert body["storage_key"] == "tenant-a/assets/image-1.webp"
+        return httpx.Response(201, json={"ok": True, "asset_id": "asset-1"})
+    api = client(handler)
+    api.reserve_image_job(
+        job_id="image-job-1", idempotency_key="image-idem-1",
+        request_hash="image-request-hash", catalog_model_id="image-model",
+        provider_model_id="provider-image-model", provider_id="provider-a",
+        prompt="A landscape", credits_to_reserve=3, quote_id="quote-1",
+        quote_usd_micros=125000, pricing_version="2026-12-03",
+        pricing_source="verified-price-table",
+    )
+    api.record_image_asset(
+        asset_id="asset-1", job_id="image-job-1",
+        storage_key="tenant-a/assets/image-1.webp",
+        mime_type="image/webp", byte_size=2048,
+    )
+    assert paths == [
+        "/internal/v2/image/jobs/reserve",
+        "/internal/v2/image/assets/record",
+    ]
+
+
+def test_v2_hoosha_reservation_and_reconciliation_are_typed():
+    paths = []
+    def handler(request):
+        paths.append(request.url.path)
+        body = json.loads(request.content)
+        assert request.headers["X-Mehr-Signature"]
+        if request.url.path.endswith("/reserve"):
+            assert body["request_sha256"] == "a" * 64
+            assert body["approval_id"] == "approval-1"
+            return httpx.Response(201, json={"ok": True, "job_id": "hoosha-job-1"})
+        assert body == {"state": "unknown", "limit": 10}
+        return httpx.Response(200, json={"ok": True, "items": []})
+    api = client(handler)
+    api.reserve_hoosha_job(
+        idempotency_key="hoosha-job-1", approval_id="approval-1",
+        user_id="user-1", tool_name="media.generate",
+        request_sha256="a" * 64, expected_credits=4, quote_id="quote-2",
+        quote_usd_micros=250000, provider_id="provider-b",
+        model_id="media-model", pricing_version="2026-12-03",
+        pricing_source="verified-price-table",
+    )
+    api.list_spend_reconciliation(state="unknown", limit=10)
+    assert paths == [
+        "/internal/v2/hoosha/jobs/reserve",
+        "/internal/v2/reconciliation/spend",
+    ]
+
+
+def test_v2_client_rejects_unsafe_asset_keys_and_unconfirmed_failure():
+    api = client(lambda request: httpx.Response(200, json={"ok": True}))
+    with pytest.raises(ValueError, match="tenant-prefixed"):
+        api.record_image_asset(
+            asset_id="asset-1", job_id="job-1",
+            storage_key="tenant-b/assets/asset.webp",
+            mime_type="image/webp", byte_size=1024,
+        )
+    with pytest.raises(ValueError, match="pre-provider"):
+        api.update_image_job_status(job_id="job-1", status="failed", failure_confirmed=True)
+    with pytest.raises(ValueError, match="SHA-256"):
+        api.reserve_hoosha_job(
+            idempotency_key="job-1", approval_id="approval-1",
+            user_id="user-1", tool_name="media.generate",
+            request_sha256="bad", expected_credits=1, quote_id="quote-1",
+            quote_usd_micros=100, provider_id="provider-a",
+            model_id="model-a", pricing_version="v1",
+            pricing_source="verified",
+        )
