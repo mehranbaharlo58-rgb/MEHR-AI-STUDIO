@@ -6,6 +6,7 @@ does not fall back to SQLite and does not retry ambiguous gateway outcomes.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -37,6 +38,20 @@ class D1HooshaMediaJob:
 
 class D1HooshaStoreError(RuntimeError):
     """D1 response could not be safely interpreted as a Hoosha job."""
+
+
+def _bounded_json_result(value: Any) -> Any:
+    """Persist only bounded JSON data; MCP SDK result objects are not JSON records."""
+    candidate = value if isinstance(value, Mapping) else getattr(value, "structuredContent", None)
+    if not isinstance(candidate, Mapping):
+        return None
+    try:
+        encoded = json.dumps(candidate, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        return None
+    if len(encoded.encode("utf-8")) > 8192:
+        return None
+    return dict(candidate)
 
 
 class D1HooshaJobStore:
@@ -105,8 +120,9 @@ class D1HooshaJobStore:
             kwargs["provider_generation_id"] = job.provider_generation_id
         if job.credits_charged is not None:
             kwargs["credits_charged"] = job.credits_charged
-        if job.result is not None:
-            kwargs["result"] = job.result
+        persisted_result = _bounded_json_result(job.result)
+        if persisted_result is not None:
+            kwargs["result"] = persisted_result
         if job.failure_code is not None:
             kwargs["failure_code"] = job.failure_code
         if job.status == "failed":
@@ -148,21 +164,37 @@ class D1HooshaJobStore:
         )
         if any(key not in data for key in required):
             raise D1HooshaStoreError("d1_job_record_missing_required_fields")
-        try:
-            return D1HooshaMediaJob(
-                tenant_id=tenant_id,
-                user_id=str(data["user_id"]),
-                idempotency_key=str(data["idempotency_key"]),
-                tool_name=str(data["tool_name"]),
-                request_sha256=str(data["request_sha256"]),
-                expected_credits=int(data["expected_credits"]),
-                approval_id=str(data["approval_id"]),
-                quote_id=str(data["quote_id"]),
-                status=str(data["status"]),
-                provider_generation_id=data.get("provider_generation_id"),
-                credits_charged=data.get("credits_charged"),
-                result=data.get("result"),
-                failure_code=data.get("failure_code"),
-            )
-        except (TypeError, ValueError) as exc:
-            raise D1HooshaStoreError("d1_job_record_invalid") from exc
+        string_fields = (
+            "user_id", "idempotency_key", "tool_name", "request_sha256",
+            "approval_id", "quote_id", "status",
+        )
+        if any(not isinstance(data[key], str) or not data[key].strip() for key in string_fields):
+            raise D1HooshaStoreError("d1_job_record_invalid")
+        credits = data["expected_credits"]
+        charged = data.get("credits_charged")
+        if isinstance(credits, bool) or not isinstance(credits, int) or credits <= 0:
+            raise D1HooshaStoreError("d1_job_record_invalid")
+        if charged is not None and (
+            isinstance(charged, bool) or not isinstance(charged, int) or charged < 0
+        ):
+            raise D1HooshaStoreError("d1_job_record_invalid")
+        if data["status"] not in {"prepared", "submitting", "unknown", "submitted", "failed"}:
+            raise D1HooshaStoreError("d1_job_record_invalid")
+        for field in ("provider_generation_id", "failure_code"):
+            if data.get(field) is not None and not isinstance(data[field], str):
+                raise D1HooshaStoreError("d1_job_record_invalid")
+        return D1HooshaMediaJob(
+            tenant_id=tenant_id,
+            user_id=data["user_id"],
+            idempotency_key=data["idempotency_key"],
+            tool_name=data["tool_name"],
+            request_sha256=data["request_sha256"],
+            expected_credits=credits,
+            approval_id=data["approval_id"],
+            quote_id=data["quote_id"],
+            status=data["status"],
+            provider_generation_id=data.get("provider_generation_id"),
+            credits_charged=charged,
+            result=data.get("result"),
+            failure_code=data.get("failure_code"),
+        )
