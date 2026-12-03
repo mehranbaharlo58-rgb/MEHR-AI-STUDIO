@@ -1,6 +1,6 @@
 -- Local-only D1 smoke test for v2 credit-accounting triggers.
 -- Run only against Wrangler's ephemeral --local database in CI.
-INSERT INTO tenants (tenant_id) VALUES ('ci-d1-smoke');
+INSERT INTO tenants (tenant_id, label, status) VALUES ('ci-d1-smoke', 'CI D1 smoke tenant', 'active');
 
 INSERT INTO image_credit_ledger
   (ledger_id, tenant_id, event_key, event_type, amount, actor_id)
