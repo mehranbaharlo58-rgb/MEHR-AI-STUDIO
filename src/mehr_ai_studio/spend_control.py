@@ -358,7 +358,17 @@ class SQLiteSpendBudget:
             if row is None:
                 raise SpendControlError("spend_reservation_not_found")
             if row["state"] == "settled":
-                if row["actual_usd_micros"] != actual_cost_usd_micros:
+                audit = db.execute(
+                    "SELECT evidence_reference,actor_id FROM image_spend_ledger "
+                    "WHERE tenant_id=? AND job_id=? AND event_type='settle'",
+                    (tenant_id, job_id),
+                ).fetchone()
+                if (
+                    row["actual_usd_micros"] != actual_cost_usd_micros
+                    or audit is None
+                    or audit["evidence_reference"] != evidence_reference
+                    or audit["actor_id"] != actor_id
+                ):
                     raise SpendControlError("spend_settlement_idempotency_conflict")
                 db.commit()
                 return dict(row)
