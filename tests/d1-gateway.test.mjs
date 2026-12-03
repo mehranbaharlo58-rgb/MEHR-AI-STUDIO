@@ -764,6 +764,7 @@ test("v2 Image asset listing is bounded and tenant scoped", async () => {
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async all() {
           query = { sql: this.sql, values: this.values };
           return { results: [{ asset_id: "asset-1", storage_key: tenant + "/assets/a.webp" }] };
@@ -788,6 +789,7 @@ test("v2 Image asset read and credit balance remain tenant scoped", async () => 
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           seen.push({ sql: this.sql, values: this.values });
           if (this.sql.includes("image_credit_accounts")) return { available: 8, reserved: 2 };
@@ -811,7 +813,11 @@ test("v2 Image asset read and credit balance remain tenant scoped", async () => 
 
 test("v2 Image asset listing rejects invalid limits before query", async () => {
   let queried = false;
-  const db = { prepare() { queried = true; throw new Error("must not query"); } };
+  const db = { prepare(sql) { return {
+    bind() { return this; },
+    async run() { return { meta: { changes: 1 } }; },
+    async all() { queried = true; throw new Error("must not query"); },
+  }; } };
   const response = await gateway.fetch(req("/internal/v2/image/assets/list", {
     body: { limit: 101 },
   }), env({ DB: db }));
