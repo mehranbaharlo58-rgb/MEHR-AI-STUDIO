@@ -567,7 +567,31 @@ test("v2 owner settlement replay rejects conflicting evidence", async () => {
 });
 
 test("v2 Image asset metadata is tenant-prefixed and completes the durable job", async () => {
-  const db = v2Db({ changes: [1, 2, 1] });
+  let statusReads = 0;
+  let statements = [];
+  const db = {
+    statements: () => statements,
+    prepare(sql) {
+      return {
+        sql,
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (this.sql.includes("SELECT status FROM image_jobs")) {
+            statusReads += 1;
+            return { status: statusReads === 1 ? "running" : "succeeded" };
+          }
+          return null;
+        },
+        async all() { return { results: [] }; },
+        async run() { return { meta: { changes: 1 } }; },
+      };
+    },
+    async batch(items) {
+      statements = items;
+      return items.map(() => ({ meta: { changes: 1 } }));
+    },
+  };
   const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
     body: {
       asset_id: "asset-v2-001",
@@ -580,13 +604,12 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
   const body = await response.json();
   assert.equal(response.status, 201);
   assert.equal(body.job_status, "succeeded");
-  assert.equal(db.statements().length, 3);
-  assert.match(db.statements()[0].sql, /INSERT INTO image_assets/);
-  assert.match(db.statements()[1].sql, /UPDATE image_jobs SET status=CASE/);
-  assert.match(db.statements()[1].sql, /ELSE 'blocked' END/);
-  assert.match(db.statements()[2].sql, /state='unknown'/);
+  assert.equal(statements.length, 3);
+  assert.match(statements[0].sql, /INSERT OR IGNORE INTO image_assets/);
+  assert.match(statements[1].sql, /UPDATE image_jobs SET status='succeeded'/);
+  assert.match(statements[1].sql, /SELECT COUNT\(\*\) FROM image_assets/);
+  assert.match(statements[2].sql, /state='unknown'/);
 });
-
 test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
   let touched = false;
   const db = {
