@@ -253,5 +253,38 @@ class D1WorkflowMigrationTests(unittest.TestCase):
         self.assertEqual(status, "running")
 
 
+    def test_owner_credit_grant_trigger_creates_and_increments_tenant_account(self):
+        self.db.execute(
+            """
+            INSERT INTO image_credit_ledger(
+                ledger_id,tenant_id,event_key,job_id,event_type,amount,actor_id
+            ) VALUES('grant-1','tenant-a','owner-grant-1',NULL,'grant',5,'owner-1')
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO image_credit_ledger(
+                ledger_id,tenant_id,event_key,job_id,event_type,amount,actor_id
+            ) VALUES('grant-2','tenant-a','owner-grant-2',NULL,'grant',2,'owner-1')
+            """
+        )
+        account = self.db.execute(
+            "SELECT available,reserved FROM image_credit_accounts WHERE tenant_id='tenant-a'"
+        ).fetchone()
+        self.assertEqual((account["available"], account["reserved"]), (7, 0))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO image_credit_ledger(
+                    ledger_id,tenant_id,event_key,job_id,event_type,amount,actor_id
+                ) VALUES('grant-3','tenant-a','owner-grant-1',NULL,'grant',5,'owner-1')
+                """
+            )
+        account = self.db.execute(
+            "SELECT available,reserved FROM image_credit_accounts WHERE tenant_id='tenant-a'"
+        ).fetchone()
+        self.assertEqual((account["available"], account["reserved"]), (7, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
