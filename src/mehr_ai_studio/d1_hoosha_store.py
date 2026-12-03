@@ -74,6 +74,10 @@ class D1HooshaJobStore:
             raise TypeError("client must implement the typed D1 Hoosha gateway methods")
         self._client = client
 
+    def _assert_tenant_scope(self, job: MediaJob) -> None:
+        if job.tenant_id != self._client.tenant_id:
+            raise D1HooshaStoreError("tenant_scope_mismatch")
+
     async def reserve(
         self,
         job: MediaJob,
@@ -81,6 +85,7 @@ class D1HooshaJobStore:
         usd_quote: TrustedUsdQuote | None = None,
         spend_budget: Any | None = None,
     ) -> bool:
+        self._assert_tenant_scope(job)
         if usd_quote is None or spend_budget is not self:
             raise D1HooshaStoreError("d1_store_requires_trusted_quote_and_self_budget_marker")
         model_id = usd_quote.model_id
@@ -110,6 +115,7 @@ class D1HooshaJobStore:
         return True
 
     async def update(self, job: MediaJob) -> None:
+        self._assert_tenant_scope(job)
         if job.status not in {"submitting", "unknown", "submitted"}:
             raise D1HooshaStoreError("unsupported_d1_hoosha_job_transition")
         kwargs: dict[str, Any] = {
