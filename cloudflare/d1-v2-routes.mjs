@@ -534,11 +534,17 @@ async function recordImageAsset(db, tenantId, body) {
   // the complete batch and leaves no partial metadata behind.
   let completeSql =
     "UPDATE image_jobs SET status=CASE WHEN (SELECT COUNT(*) FROM image_assets " +
-    "WHERE tenant_id=? AND job_id=?)=? ";
+    "WHERE tenant_id=? AND job_id=?)=? " +
+    "AND EXISTS (SELECT 1 FROM workflow_spend_reservations " +
+    "WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved') ";
   completeSql += " THEN 'succeeded' ELSE 'blocked' END, " +
     "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
     "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')";
-  const completeBindings = [tenantId, body.job_id, assets.length, tenantId, body.job_id];
+  const completeBindings = [
+    tenantId, body.job_id, assets.length,
+    tenantId, body.job_id,
+    tenantId, body.job_id,
+  ];
   for (const asset of assets) {
     completeSql += " AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? " +
       "AND job_id=? AND storage_key=? AND mime_type=? AND byte_size=?)";
