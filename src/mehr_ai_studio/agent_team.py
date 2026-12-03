@@ -182,7 +182,7 @@ async def execute_wave(
                 task_id=task.task_id, agent_id=task.agent_id, status="failed",
                 error="timeout", elapsed_ms=round((time.perf_counter() - started) * 1000),
             ))
-        except Exception as exc:  # isolate a specialist failure from other tasks
+        except Exception as exc:  # noqa: BLE001 - isolate arbitrary specialist runner failures
             return asdict(AgentResult(
                 task_id=task.task_id, agent_id=task.agent_id, status="failed",
                 error=type(exc).__name__,
