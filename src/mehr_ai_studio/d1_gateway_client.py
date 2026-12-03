@@ -270,6 +270,52 @@ class D1GatewayClient:
             "byte_size": byte_size,
         })
 
+    def record_image_assets(
+        self, *, job_id: str, assets: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Atomically persist all outputs from one image-generation job."""
+        self._require_id("job_id", job_id)
+        if not isinstance(assets, list) or not 1 <= len(assets) <= 8:
+            raise ValueError("assets must contain between 1 and 8 image records")
+        normalized: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for asset in assets:
+            if not isinstance(asset, dict):
+                raise ValueError("each image asset must be an object")
+            asset_id = asset.get("asset_id")
+            storage_key = asset.get("storage_key")
+            mime_type = asset.get("mime_type")
+            byte_size = asset.get("byte_size")
+            self._require_id("asset_id", asset_id)
+            if asset_id in seen:
+                raise ValueError("asset_id values must be unique")
+            seen.add(asset_id)
+            parts = storage_key.split("/") if isinstance(storage_key, str) else []
+            if (
+                not isinstance(storage_key, str)
+                or len(storage_key) > 512
+                or len(parts) < 2
+                or parts[0] != self.tenant_id
+                or any(part in {"", ".", ".."} for part in parts[1:])
+                or "\\\\" in storage_key
+                or "\\x00" in storage_key
+            ):
+                raise ValueError("storage_key must be a safe tenant-prefixed object key")
+            if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
+                raise ValueError("unsupported asset MIME type")
+            if isinstance(byte_size, bool) or not isinstance(byte_size, int) or not 0 < byte_size <= 25 * 1024 * 1024:
+                raise ValueError("byte_size is outside the allowed range")
+            normalized.append({
+                "asset_id": asset_id,
+                "storage_key": storage_key,
+                "mime_type": mime_type,
+                "byte_size": byte_size,
+            })
+        return self._post_tenant("/internal/v2/image/assets/record", {
+            "job_id": job_id,
+            "assets": normalized,
+        })
+
     def reserve_hoosha_job(
         self,
         *,
