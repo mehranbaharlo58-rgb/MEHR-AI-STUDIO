@@ -1,6 +1,4 @@
 -- D1 staging gateway schema v1. Apply only to the isolated staging database.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS tenants (
   tenant_id TEXT PRIMARY KEY,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
