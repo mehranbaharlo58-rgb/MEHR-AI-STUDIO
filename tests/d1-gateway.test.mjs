@@ -605,3 +605,31 @@ test("health reports v2 readiness only when all six tables and all three trigger
   assert.equal(body.schema, 2);
   assert.equal(body.v2_ready, true);
 });
+
+test("v2 owner credit grant requires owner token and inserts an auditable ledger event", async () => {
+  const ownerToken = "v2-owner-token-with-at-least-thirty-two-bytes";
+  let inserted;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { inserted = { sql: this.sql, values: this.values }; return { meta: { changes: 1 } }; },
+      };
+    },
+  };
+  const payload = { tenant_id: tenant, event_key: "owner-grant-2026-001", amount: 100, actor_id: "owner-1" };
+  const denied = await gateway.fetch(req("/internal/v2/owner/image/credits/grant", {
+    body: payload, token: TOKEN,
+  }), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  assert.equal(denied.status, 401);
+  const accepted = await gateway.fetch(req("/internal/v2/owner/image/credits/grant", {
+    body: payload, token: ownerToken,
+  }), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  const body = await accepted.json();
+  assert.equal(accepted.status, 201);
+  assert.equal(body.granted, 100);
+  assert.match(inserted.sql, /event_type,amount,actor_id/);
+  assert.ok(inserted.values.includes("owner-grant-2026-001"));
+  assert.ok(inserted.values.includes("owner-1"));
+});
