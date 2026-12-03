@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 
-
 class ImageCostQuoteProvider(Protocol):
     """Server-side source of versioned, upper-bound image cost quotes."""
 
