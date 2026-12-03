@@ -357,10 +357,17 @@ async function recordImageAsset(db, tenantId, body) {
     UPDATE image_jobs SET status='succeeded', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')
       AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? AND job_id=?)
-  `).bind(tenantId, body.job_id, tenantId, body.asset_id, body.job_id);
+      AND EXISTS (SELECT 1 FROM workflow_spend_reservations
+        WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown'))
+  `).bind(tenantId, body.job_id, tenantId, body.asset_id, body.job_id, tenantId, body.job_id);
+  const markSpendUnknown = db.prepare(`
+    UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
+      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='succeeded')
+  `).bind(tenantId, body.job_id, tenantId, body.job_id);
   try {
-    const results = await db.batch([insert, complete]);
-    if ((results[0]?.meta?.changes || 0) !== 1 || (results[1]?.meta?.changes || 0) !== 1) {
+    const results = await db.batch([insert, complete, markSpendUnknown]);
+    if (results.some((item, index) => index < 2 && (item?.meta?.changes || 0) !== 1)) {
       return response({ ok: false, error: "asset_record_or_job_transition_failed" }, 409);
     }
     return response({ ok: true, asset_id: body.asset_id, job_status: "succeeded" }, 201);
