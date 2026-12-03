@@ -7,6 +7,19 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
 };
 
+
+function bearerMatches(request, token) {
+  const expected = typeof token === "string" ? token : "";
+  const supplied = request.headers.get("Authorization") || "";
+  if (expected.length < 32 || !supplied.startsWith("Bearer ")) return false;
+  const actual = supplied.slice(7);
+  let difference = actual.length ^ expected.length;
+  for (let index = 0; index < Math.max(actual.length, expected.length); index += 1) {
+    difference |= (actual.charCodeAt(index) || 0) ^ (expected.charCodeAt(index) || 0);
+  }
+  return difference === 0;
+}
+
 function response(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: HEADERS });
 }
@@ -495,8 +508,7 @@ export async function handleD1V2(request, env, url) {
   if (!route) return null;
   if (request.method !== "POST") return response({ ok: false, error: "method_not_allowed" }, 405);
   if (route.action === "owner_settle") {
-    const ownerToken = typeof env.OWNER_TOKEN === "string" ? env.OWNER_TOKEN : "";
-    if (ownerToken.length < 32 || (request.headers.get("Authorization") || "") !== `Bearer ${ownerToken}`) {
+    if (!bearerMatches(request, env.OWNER_TOKEN)) {
       return response({ ok: false, error: "owner_unauthorized" }, 401);
     }
     if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
@@ -504,9 +516,7 @@ export async function handleD1V2(request, env, url) {
     if (parsed.error) return response({ ok: false, error: parsed.error }, parsed.status);
     return settleV2Spend(env.DB, parsed.body);
   }
-  const gatewayToken = typeof env.GATEWAY_TOKEN === "string" ? env.GATEWAY_TOKEN : "";
-  const supplied = request.headers.get("Authorization") || "";
-  if (gatewayToken.length < 32 || supplied !== `Bearer ${gatewayToken}`) {
+  if (!bearerMatches(request, env.GATEWAY_TOKEN)) {
     return response({ ok: false, error: "unauthorized" }, 401);
   }
   if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
