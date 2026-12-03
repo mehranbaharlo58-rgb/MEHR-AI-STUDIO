@@ -336,11 +336,22 @@ class SQLiteDurableJobStore:
         db.row_factory = sqlite3.Row
         return db
 
-    async def reserve(self, job: MediaJob) -> bool:
+    async def reserve(
+        self, job: MediaJob, *, usd_quote: TrustedUsdQuote | None = None,
+        spend_budget: SQLiteHooshaSpendBudget | None = None,
+    ) -> bool:
+        if (usd_quote is None) != (spend_budget is None):
+            raise HooshaSpendError("quote_and_spend_budget_must_be_configured_together")
         now = datetime.now(UTC).isoformat()
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
+            if spend_budget is not None and usd_quote is not None:
+                spend_budget.ensure_schema(db)
+                spend_budget.reserve_on(
+                    db, tenant_id=job.tenant_id, job_id=job.idempotency_key,
+                    quote=usd_quote,
+                )
             db.execute(
                 """
                 INSERT INTO hoosha_media_jobs (
@@ -697,7 +708,7 @@ class HooshaMCPConnector:
             or claims.get("usd_pricing_version") != usd_quote.pricing_version
             or claims.get("usd_pricing_source") != usd_quote.pricing_source
             or claims.get("usd_max_micros") != usd_quote.max_usd_micros
-            or claims.get("usd_expires_at") != usd_quote.expires_at.isoformat()
+            or datetime.fromisoformat(claims.get("usd_expires_at", "")) <= datetime.now(UTC)
         ):
             raise ApprovalRequiredError("usd_quote_does_not_match_signed_approval")
         if not self._paid_operations_enabled:
