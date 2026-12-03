@@ -16,6 +16,7 @@ Status: isolated execution boundary; not yet a live Hoosha connection.
 
 - OAuth authorization-code flow, callback handling, and token persistence.
 - A live Hoosha quote adapter that obtains and cryptographically/authoritatively verifies the provider's current cost before the server issues a receipt. `TrustedCostQuote` is an internal server-side contract, not a client API; paid calls must remain disabled until a trusted quote source is connected.
+- USD spend controls are not implemented on this branch. `TrustedCostQuote.credits` is an internal application-credit amount, not USD; it does not enforce per-request, tenant daily/monthly, or global daily/monthly monetary limits. Do not treat credits as a financial ceiling.
 - Multi-replica/shared-database storage. The SQLite implementation is for a single instance on a persistent mounted volume; shared transactional storage needs a separate adapter and integration tests.
 - Automatic provider-history reconciliation. The store exposes `prepared`/`submitting`/`unknown` candidates, but matching them against Hoosha generation history still requires the live provider adapter.
 - OAuth authorization-code flow, callback handling, encrypted token persistence, live provider handshake, deployment, or paid generation.
