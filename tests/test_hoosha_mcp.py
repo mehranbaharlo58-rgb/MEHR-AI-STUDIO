@@ -83,6 +83,42 @@ class MemoryJobStore:
         return self.jobs.get((tenant_id, idempotency_key))
 
 
+class SharedSpendJobStore(MemoryJobStore):
+    async def reserve(self, job, *, usd_quote=None, spend_budget=None):
+        assert spend_budget is self
+        return await super().reserve(job, usd_quote=usd_quote, spend_budget=spend_budget)
+
+
+def test_connector_passes_same_store_as_job_and_d1_spend_capability():
+    session = FakeSession()
+    store = SharedSpendJobStore()
+    connector = HooshaMCPConnector(
+        session,
+        store,
+        approval_authority=TEST_AUTHORITY,
+        paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(),
+        spend_budget=store,
+    )
+    payload = {"prompt": "shared D1 store contract", "model": "hoosha-v1"}
+
+    async def run():
+        await connector.discover_tools()
+        job = await connector.generate(
+            tenant_id="t1",
+            user_id="u1",
+            tool_name="generate_image",
+            arguments=payload,
+            idempotency_key="shared-store-job",
+            expected_credits=5,
+            approval=approval(payload),
+        )
+        assert job.status == "submitted"
+        assert len(session.calls) == 1
+
+    asyncio.run(run())
+
+
 TEST_AUTHORITY = ApprovalAuthority(b"test-hoosha-approval-signing-secret-32-bytes")
 
 
