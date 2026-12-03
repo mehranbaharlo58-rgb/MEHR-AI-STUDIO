@@ -105,3 +105,48 @@ CREATE INDEX IF NOT EXISTS idx_workflow_spend_global_period
   ON workflow_spend_reservations(utc_day, utc_month, state);
 CREATE INDEX IF NOT EXISTS idx_workflow_spend_reconcile
   ON workflow_spend_reservations(state, created_at);
+
+
+-- Credit accounting is coupled to the terminal job transition inside SQLite.
+-- A trigger aborts the entire D1 batch if the corresponding credit reservation
+-- is missing or inconsistent; callers cannot mark success/failure partially.
+CREATE TRIGGER IF NOT EXISTS trg_image_job_success_settles_credits
+AFTER UPDATE OF status ON image_jobs
+WHEN NEW.status='succeeded' AND OLD.status<>'succeeded'
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM image_credit_accounts
+    WHERE tenant_id=NEW.tenant_id AND reserved>=NEW.credits_reserved
+  ) THEN RAISE(ABORT, 'image_credit_reservation_missing') END;
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM image_credit_ledger
+    WHERE tenant_id=NEW.tenant_id AND event_key='reserve:'||NEW.job_id
+  ) THEN RAISE(ABORT, 'image_credit_reserve_ledger_missing') END;
+  UPDATE image_credit_accounts
+  SET reserved=reserved-NEW.credits_reserved,
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  WHERE tenant_id=NEW.tenant_id;
+  INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
+  VALUES(lower(hex(randomblob(16))),NEW.tenant_id,'settle:'||NEW.job_id,NEW.job_id,'settle',NEW.credits_reserved);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_image_job_preprovider_failure_releases_credits
+AFTER UPDATE OF status ON image_jobs
+WHEN NEW.status='failed' AND OLD.status<>'failed'
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM image_credit_accounts
+    WHERE tenant_id=NEW.tenant_id AND reserved>=NEW.credits_reserved
+  ) THEN RAISE(ABORT, 'image_credit_reservation_missing') END;
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM image_credit_ledger
+    WHERE tenant_id=NEW.tenant_id AND event_key='reserve:'||NEW.job_id
+  ) THEN RAISE(ABORT, 'image_credit_reserve_ledger_missing') END;
+  UPDATE image_credit_accounts
+  SET available=available+NEW.credits_reserved,
+      reserved=reserved-NEW.credits_reserved,
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  WHERE tenant_id=NEW.tenant_id;
+  INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
+  VALUES(lower(hex(randomblob(16))),NEW.tenant_id,'release:'||NEW.job_id,NEW.job_id,'release',NEW.credits_reserved);
+END;
