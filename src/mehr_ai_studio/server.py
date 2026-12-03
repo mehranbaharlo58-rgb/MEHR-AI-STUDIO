@@ -4,7 +4,11 @@ from datetime import UTC, datetime
 from mcp.server.fastmcp import FastMCP
 
 from . import __version__
-from .agent_runtime import execute_local_agent_project, execute_local_agent_wave
+from .agent_runtime import (
+    execute_local_agent_project, execute_local_agent_wave,
+    resume_local_agent_project,
+)
+from .agent_run_store import AgentRunStore
 from .agent_team import build_project_plan, list_agents
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
@@ -20,6 +24,7 @@ from .workflow import run_content_workflow as execute_content_workflow
 app = FastMCP("MEHR AI STUDIO")
 store = StudioStore(settings.database_path)
 ai_registry = AIRegistryStore(settings.database_path)
+agent_runs = AgentRunStore(settings.database_path)
 
 
 @app.tool()
@@ -85,9 +90,42 @@ async def run_project_agent_team(
             registry_store=ai_registry,
             context=context,
             confirmed=confirm_local_execution,
+            run_store=agent_runs,
+            tenant_id=DEFAULT_TENANT_ID,
         )
     except ValueError as exc:
         return {"ok": False, "error": "invalid_agent_project_request", "message": str(exc)}
+
+
+@app.tool()
+def read_project_agent_run(run_id: str) -> dict:
+    """Read one persisted specialist-team run from the local tenant store."""
+    result = agent_runs.read_run(run_id, tenant_id=DEFAULT_TENANT_ID)
+    return result or {"found": False, "run_id": run_id}
+
+
+@app.tool()
+def list_project_agent_runs(limit: int = 20) -> dict:
+    """List recent persisted specialist-team runs for the local tenant."""
+    return {"runs": agent_runs.list_runs(tenant_id=DEFAULT_TENANT_ID, limit=limit)}
+
+
+@app.tool()
+async def resume_project_agent_team(
+    run_id: str,
+    confirm_local_execution: bool = False,
+) -> dict:
+    """Resume a blocked local-only run from its last fully completed wave."""
+    try:
+        return await resume_local_agent_project(
+            run_id,
+            registry_store=ai_registry,
+            run_store=agent_runs,
+            tenant_id=DEFAULT_TENANT_ID,
+            confirmed=confirm_local_execution,
+        )
+    except (ValueError, KeyError) as exc:
+        return {"ok": False, "error": "invalid_agent_resume_request", "message": str(exc)}
 
 
 @app.tool()
