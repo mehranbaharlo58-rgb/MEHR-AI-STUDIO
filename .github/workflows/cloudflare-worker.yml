@@ -3,10 +3,10 @@ on:
   push:
     paths:
       - "cloudflare/**"
-      - "tests/cloudflare-worker.test.mjs"
+      - "tests/cloudflare-worker.test.mjs"\n      - "tests/d1-gateway.test.mjs"
       - "tests/ui-script.test.mjs"
       - "ui/**"
-      - "wrangler.jsonc"
+      - "wrangler.jsonc"\n      - "wrangler.d1-staging.jsonc"
       - ".github/workflows/cloudflare-worker.yml"
   pull_request:
     paths:
@@ -27,4 +27,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/cloudflare-worker.test.mjs tests/ui-script.test.mjs
+      - run: node --test tests/cloudflare-worker.test.mjs tests/d1-gateway.test.mjs tests/ui-script.test.mjs
