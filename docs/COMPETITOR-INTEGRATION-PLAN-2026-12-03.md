@@ -143,3 +143,44 @@ The first implementation spike should answer five measurable questions before an
 5. What is the measured per-minute cost and what fallback behavior occurs when a provider is unavailable?
 
 No answer should be marked passed until there is test output or a dated, reproducible live smoke-test record.
+
+
+## Iranian market scan — public evidence, 2026-12-03
+
+This is a source-backed shortlist, not an exhaustive census of every Iranian AI product. Counts and feature claims below are vendor-published or vendor-comparison claims and have not been independently load-tested.
+
+| Platform | Publicly evidenced positioning | MEHR-relevant patterns to inspect | Evidence |
+|---|---|---|---|
+| 1xAI | Persian chat, image/video tools, API and developer model comparison | Multi-product catalogue, model discovery, API docs, pricing and service status | https://1xai.ir/providers |
+| AvalAI | Multi-provider AI API listed in the 1xAI comparison | Provider aggregation, model catalogue and API onboarding | https://avalai.ir/ |
+| NetArz / Gisoo | OpenAI-compatible API, Persian AI app, model catalogue; Gisoo is described as the same account/wallet family | Regional endpoint, streaming/WebSocket, model and price discovery, shared account/wallet | https://netarz.ir/ai-api and https://netarz.ir/gisoo |
+| Hibana Cloud | API documentation for chat, image, video, audio, embeddings and speech endpoints | Breadth of modalities, idempotency, rate limits, inventory and error docs | https://hibanacloud.ir/docs/models |
+| Liara AI | Listed by 1xAI's comparison as a multi-model API | Provider API catalogue and deployment/service packaging; needs direct validation | https://ai.liara.ir/ |
+| Hooshi | Listed by 1xAI's comparison as an API model catalogue | Model list and pricing; needs direct validation | https://api.hooshi.ai/ |
+| BoxAPI | OpenAI-compatible API documentation for text, image and video generation | Standard SDK compatibility, video job IDs/status, streaming, cost metadata | https://boxapi.ir/docs/ai |
+| Banana AI API | Developer platform with one key, multimodal model catalogue and MCP server | Shared credit model, unified API, MCP tool exposure, image/video/audio endpoints | https://api.bananaai.ir/ |
+| Sarovi API | Developer model catalogue spanning chat, image, video, speech, transcription and audio | Shared credit, multimodal model catalogue and SDK/docs | https://api.sarovi.ir/developers/models |
+| PicoAI | Web studio plus OpenAI/Anthropic-compatible API and toman billing | Smart routing, transparent billing, failed-request billing behavior, integration guides | https://picoai.ir/ |
+| GapGPT | Publicly identified as a Persian chat and image-generation platform; API depth needs separate verification | Consumer chat UX, model choice, image tools and subscription design | https://gapgpt.app/ |
+
+### Verification boundaries
+
+- The 1xAI comparison page itself names AvalAI, NetArz/Gisoo, Hibana, Liara, Hooshi, and BoxAPI as comparison providers. Treat its model counts as a dated snapshot from that vendor, not as independently verified market facts.
+- Hibana's official docs explicitly expose chat, streaming, image/file/audio/video input, image/video generation, embeddings, speech-to-text, text-to-speech, decision models, error handling, rate limits, and idempotency documentation.
+- Banana AI's official API landing page advertises 66 models, four output categories, a shared API key, toman/credit billing, and an MCP server. These are vendor claims and require account/API tests before we rely on them.
+- NetArz's official docs advertise an OpenAI-compatible API and a regional Gisoo endpoint with streaming, WebSocket, and MCP routes. Regional availability and latency must be tested from the actual deployment environment.
+- BoxAPI's official docs describe standard chat-completions compatibility, image generation, streaming, video job IDs, and a video status lifecycle. Test actual responses and billing before integration.
+- PicoAI's public site describes an OpenAI/Anthropic-compatible API, model catalogue, smart routing, and failed-request billing behavior. The claims should be tested using a small controlled account.
+- The previous broad Iranian shortlist contained names for which this review did not establish sufficient official product/API evidence (including DeepFA and SipcoAI). They are not treated as verified competitors in this shortlist until independently confirmed.
+
+### Highest-priority Iranian benchmark targets
+
+1. **Hibana** — broadest clearly documented modality/API surface in the inspected official docs.
+2. **Banana AI API** — direct overlap with multi-model + media + MCP positioning.
+3. **NetArz/Gisoo** — strong benchmark for regional routing, WebSocket/realtime and MCP endpoints.
+4. **BoxAPI** — useful benchmark for OpenAI-compatible SDKs and asynchronous video jobs.
+5. **PicoAI** — useful benchmark for productized studio UX, routing, and transparent billing.
+6. **1xAI and AvalAI** — model aggregation and product packaging benchmark.
+7. **Sarovi** — broad modality catalogue and shared-credit presentation benchmark.
+
+The next benchmark should compare the same 12 tasks across these providers: Persian chat, long-context document Q&A, image understanding, image generation, video generation, TTS, STT, streaming, tool calling, MCP discovery, job status/cancel, and failed-request credit settlement. Record actual latency, quality, API schema, price, error behavior, and whether the feature works without a foreign payment instrument. No account creation, paid test, or external purchase is assumed by this document.
