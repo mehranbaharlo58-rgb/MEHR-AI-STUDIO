@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any
 from .d1_gateway_client import D1GatewayError
 
 if TYPE_CHECKING:
+    from .d1_gateway_client import D1GatewayClient
+    from .hoosha_mcp import MediaJob
     from .hoosha_spend import TrustedUsdQuote
 
 
@@ -70,20 +72,20 @@ class D1HooshaJobStore:
         if usd_quote.tool_name != job.tool_name:
             raise D1HooshaStoreError("quote_tool_does_not_match_job")
         result = await asyncio.to_thread(
-                self._client.reserve_hoosha_job,
-                idempotency_key=job.idempotency_key,
-                approval_id=job.approval_id,
-                user_id=job.user_id,
-                tool_name=job.tool_name,
-                request_sha256=job.request_sha256,
-                expected_credits=job.expected_credits,
-                quote_id=usd_quote.quote_id,
-                quote_usd_micros=usd_quote.max_usd_micros,
-                provider_id=usd_quote.provider_id,
-                model_id=model_id,
-                pricing_version=usd_quote.pricing_version,
-                pricing_source=usd_quote.pricing_source,
-            )
+            self._client.reserve_hoosha_job,
+            idempotency_key=job.idempotency_key,
+            approval_id=job.approval_id,
+            user_id=job.user_id,
+            tool_name=job.tool_name,
+            request_sha256=job.request_sha256,
+            expected_credits=job.expected_credits,
+            quote_id=usd_quote.quote_id,
+            quote_usd_micros=usd_quote.max_usd_micros,
+            provider_id=usd_quote.provider_id,
+            model_id=model_id,
+            pricing_version=usd_quote.pricing_version,
+            pricing_source=usd_quote.pricing_source,
+        )
         if not isinstance(result, Mapping) or result.get("ok") is not True:
             raise D1HooshaStoreError("d1_reservation_response_invalid")
         if result.get("reused") is True:
