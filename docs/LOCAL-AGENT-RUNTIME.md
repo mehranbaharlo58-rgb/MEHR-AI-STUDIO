@@ -57,3 +57,17 @@ The full-team tool passes bounded summaries from earlier waves as context to lat
 ## 5. Verification boundary
 
 CI verifies the code and tests, not the availability of the user's local Ollama process. A successful live smoke test requires the MCP server and local inference endpoint to be running on the same host and a local model to be registered and reachable.
+
+
+## 6. Run history and recovery
+
+The full-team tool now persists each run in the same local SQLite database used by MEHR AI STUDIO.
+
+- `run_project_agent_team` returns a `run_id` when persistence is enabled.
+- `read_project_agent_run` reads one run and its checkpoint state.
+- `list_project_agent_runs` lists recent runs for the local tenant.
+- If a run becomes `blocked`, call `resume_project_agent_team` with that `run_id` and `confirm_local_execution=true`. The store atomically claims the blocked run so a second caller cannot resume it concurrently.
+- Recovery starts from the last fully completed wave. The blocked wave is retried as a whole; successful tasks from a partially failed wave can therefore be repeated as local inference.
+- A process interruption that leaves a run in `running` state is not automatically recovered yet. Do not manually edit the SQLite database to change its status.
+
+Run history is tenant-scoped. The current MCP server uses the existing local single-user default tenant; this is not, by itself, a production multi-tenant authentication boundary.
