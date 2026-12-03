@@ -453,9 +453,9 @@ async function listHooshaJobsForReconciliation(db, tenantId, body) {
 async function getHooshaJob(db, tenantId, body) {
   if (!validString(body.idempotency_key)) return response({ ok: false, error: "invalid_idempotency_key" }, 422);
   const job = await db.prepare(`
-    SELECT idempotency_key, tool_name, request_sha256, expected_credits, quote_id,
-      status, provider_generation_id, credits_charged, result_json, failure_code,
-      created_at, updated_at
+    SELECT idempotency_key, user_id, approval_id, tool_name, request_sha256,
+      expected_credits, quote_id, status, provider_generation_id, credits_charged,
+      result_json, failure_code, created_at, updated_at
     FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=?
   `).bind(tenantId, body.idempotency_key).first();
   if (!job) return response({ ok: false, error: "job_not_found" }, 404);
