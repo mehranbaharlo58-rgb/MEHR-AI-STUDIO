@@ -184,3 +184,45 @@ This is a source-backed shortlist, not an exhaustive census of every Iranian AI 
 7. **Sarovi** — broad modality catalogue and shared-credit presentation benchmark.
 
 The next benchmark should compare the same 12 tasks across these providers: Persian chat, long-context document Q&A, image understanding, image generation, video generation, TTS, STT, streaming, tool calling, MCP discovery, job status/cancel, and failed-request credit settlement. Record actual latency, quality, API schema, price, error behavior, and whether the feature works without a foreign payment instrument. No account creation, paid test, or external purchase is assumed by this document.
+
+
+## API capability benchmark — official documentation review, 2026-12-03
+
+This pass reviewed currently reachable official documentation/landing pages. It is still a documentation benchmark: no provider credentials were created, no paid requests were sent, and no latency or output-quality measurements were collected.
+
+| Provider | Documented API surface | Operational details visible in docs | Decision for MEHR |
+|---|---|---|---|
+| Gisoo / NetArz | OpenAI-compatible chat, Responses, embeddings, images, speech, transcription, music, video, models and usage; Gisoo also documents Anthropic Messages and Realtime WebSocket | Streaming; an Iran-oriented regional base URL; prepaid USD-denominated credit topped up through an Iranian bank-card flow; account verification is required above a small initial spend cap; vendor says failed calls before output are not charged | Best first candidate for a controlled Persian voice/realtime compatibility spike, subject to eligibility, account, legal and network checks. Do not make it the only provider. |
+| Banana AI API (new portal) | Unified API for chat, image, video and audio; remote MCP server | MCP documentation/model/pricing tools are advertised as usable without a key; account and generation tools require a bearer key; successful generation consumes credit; the vendor advertises 66 models and toman/credit billing | Strong benchmark for model discovery and MCP-assisted provider catalogue ingestion. Integrate only against the new `api.bananaai.ir` portal; do not build against the legacy `bananaai.ir` API host. |
+| Hibana Cloud | Official docs cover multimodal input and generation; video uses a dedicated videos endpoint | Video jobs are asynchronous; poll by job ID; no webhook/callback is documented; at most four concurrent videos per user; generated file retention is under one hour; failed video generation is documented as automatically refunded | Useful reference for a normalized asynchronous media-job contract. MEHR must download/store verified outputs promptly and own its own credit ledger. |
+| BoxAPI | Public docs previously identified chat, image and video endpoints | Detailed auth, callback, retention, refund and cancellation semantics have not yet been independently confirmed in this pass | Keep on shortlist; do not implement against assumptions until the exact endpoint and error contracts are inspected. |
+| PicoAI | Public site describes OpenAI/Anthropic-compatible API and smart routing | Billing and failure behavior remain vendor claims; no live test performed | Benchmark UX and billing transparency; not a first runtime dependency. |
+
+### Verified documentation details and source links
+
+- Gisoo quickstart: `https://gisoo.pro/en/docs/quickstart` — OpenAI-compatible API, API-key setup, prepaid USD credit, Iranian bank-card top-up, and identity-verification spend limit.
+- Gisoo API overview: `https://gisoo.pro/en` — documented endpoint families and vendor-published catalogue/provider breadth.
+- Gisoo Realtime: `https://gisoo.pro/docs/realtime` — WebSocket-compatible realtime voice interface and regional endpoint guidance.
+- NetArz AI docs: `https://netarz.ir/docs/ai` — OpenAI-compatible base URL, streaming and WebSocket claims.
+- Banana MCP docs: `https://api.bananaai.ir/docs/mcp` — MCP endpoint, documentation/model/pricing tools, and key-gated account/generation tools.
+- Banana API landing page: `https://api.bananaai.ir/` — vendor-published 66-model / four-output-category / toman-credit claims.
+- Banana legacy migration notice: `https://bananaai.ir/docs/api` — directs developers to the new API portal and states that the legacy API is scheduled for shutdown.
+- Hibana video docs: `https://hibanacloud.ir/docs/video-generation` — dedicated asynchronous video endpoint, polling, concurrency, file retention and refund behavior.
+
+### Integration implications
+
+1. **Normalize providers by capability, not by marketing model count.** Each adapter must publish supported operations, streaming mode, input/output modalities, async job support, cancellation, maximum concurrency, retention, and billing semantics.
+2. **Add a provider capability evidence record.** Store `source_url`, `checked_at`, `evidence_type` (`vendor_docs`, `automated_test`, or `live_smoke_test`), and a verification status. Documentation-only claims must never set runtime status to `tested`.
+3. **Use separate contracts for realtime sessions and media jobs.** WebSocket voice sessions have lifecycle and interruption semantics; video generation is an asynchronous job with polling, expiry, and output retrieval. Do not force both into a single generic chat connector.
+4. **Protect MEHR's credit ledger.** A provider's own refund/charge behavior is not a substitute for MEHR's idempotent reservation, settlement and reconciliation records.
+5. **Keep secrets and user media server-side.** Never send provider keys to the browser. Apply explicit consent, bounded camera sampling, retention controls, and tenant authorization before forwarding media.
+6. **No production vendor selected yet.** Gisoo/NetArz is the leading realtime test candidate; Banana is the leading MCP/catalogue benchmark; Hibana is the leading documented async-video contract benchmark. Selection remains provisional until reproducible tests compare Persian quality, latency, cost, error rates, regional reachability, and terms.
+
+### Evidence references
+
+- Gisoo quickstart: https://gisoo.pro/en/docs/quickstart
+- Gisoo realtime: https://gisoo.pro/docs/realtime
+- Banana MCP: https://api.bananaai.ir/docs/mcp
+- Banana API portal: https://api.bananaai.ir/
+- Hibana video generation: https://hibanacloud.ir/docs/video-generation
+
