@@ -224,7 +224,21 @@ export default {
     if (url.pathname === "/internal/health" && request.method === "GET") {
       if (!authorized(request, env)) return reply({ ok: false, error: "unauthorized" }, 401);
       if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
-      return reply({ ok: true, service: "mehr-d1-staging-gateway", schema: 1 });
+      const schemaCheck = await env.DB.prepare(`
+        SELECT COUNT(*) AS object_count FROM sqlite_master
+        WHERE (type='table' AND name IN (
+          'image_credit_accounts','image_credit_ledger','image_jobs',
+          'image_assets','hoosha_media_jobs','workflow_spend_reservations'
+        )) OR (type='trigger' AND name IN (
+          'trg_image_job_success_settles_credits',
+          'trg_image_job_preprovider_failure_releases_credits'
+        ))
+      `).first();
+      const v2Ready = Number(schemaCheck?.object_count || 0) === 8;
+      return reply({
+        ok: true, service: "mehr-d1-staging-gateway",
+        schema: v2Ready ? 2 : 1, v2_ready: v2Ready,
+      });
     }
     if (url.pathname === "/internal/v1/spend/settle" && request.method === "POST") {
       if (!ownerAuthorized(request, env)) return reply({ ok: false, error: "owner_unauthorized" }, 401);
