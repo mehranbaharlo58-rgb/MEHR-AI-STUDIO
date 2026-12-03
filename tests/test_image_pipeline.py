@@ -65,8 +65,29 @@ def setup_manager(tmp_path: Path, adapter=None):
         database_path=tmp_path / "studio.sqlite",
         asset_directory=tmp_path / "assets",
         credits_per_image=2,
+        paid_generation_enabled=True,
     )
     return manager, provider
+
+
+
+def test_paid_generation_is_disabled_by_default_before_credit_reservation(tmp_path):
+    provider = FakeAdapter()
+    manager = ImageGenerationManager(
+        registry=AIRegistry([model()]),
+        adapters={"test-image-model": provider},
+        database_path=tmp_path / "disabled.sqlite",
+        asset_directory=tmp_path / "disabled-assets",
+        credits_per_image=2,
+    )
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    with pytest.raises(ImagePipelineError, match="paid_image_generation_disabled"):
+        manager.create_job(
+            tenant_id="tenant-a", catalog_model_id="test-image-model",
+            prompt="house", idempotency_key="blocked-request",
+        )
+    assert manager.credit_balance("tenant-a") == {"available": 4, "reserved": 0}
+    assert provider.calls == 0
 
 
 def test_credit_grants_are_idempotent(tmp_path):
