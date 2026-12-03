@@ -176,7 +176,11 @@ class D1HooshaJobStore:
             self._client.list_hoosha_reconciliation_candidates, limit=limit
         )
         items = result.get("items") if isinstance(result, Mapping) else None
-        if not isinstance(items, list):
+        if (
+            not isinstance(result, Mapping)
+            or result.get("ok") is not True
+            or not isinstance(items, list)
+        ):
             raise D1HooshaStoreError("d1_reconciliation_response_invalid")
         return [self._to_job(self._client.tenant_id, item) for item in items]
 
