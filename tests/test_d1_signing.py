@@ -14,9 +14,7 @@ class D1TenantSigningTests(unittest.TestCase):
             timestamp=1_800_000_000,
         )
         digest = hashlib.sha256(body).hexdigest()
-        canonical = "\n".join(
-            ("POST", "/internal/v1/jobs/reserve", "tenant-a", "1800000000", digest)
-        ).encode()
+        canonical = f"POST\n/internal/v1/jobs/reserve\ntenant-a\n1800000000\n{digest}".encode()
         expected = hmac.new(secret.encode(), canonical, hashlib.sha256).hexdigest()
         self.assertEqual(headers["X-Mehr-Signature"], expected)
         self.assertEqual(headers["X-Mehr-Timestamp"], "1800000000")
