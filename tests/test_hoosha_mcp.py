@@ -104,7 +104,7 @@ class FixedUsdQuoteProvider:
         return usd_quote(tool_name, model_id)
 
 
-def test_budget():
+def make_budget():
     return SQLiteHooshaSpendBudget(HooshaSpendLimits(
         max_request_usd_micros=50000,
         tenant_daily_usd_micros=100000,
@@ -159,7 +159,7 @@ def test_read_only_call_works_and_paid_call_is_not_exposed_as_read():
 
 def test_paid_generation_requires_exact_current_approval_and_persists_job():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True, usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget())
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True, usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget())
     payload = {"prompt": "A test image", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -187,7 +187,7 @@ def test_paid_hoosha_operation_is_disabled_even_with_valid_approval():
     session, store = FakeSession(), MemoryJobStore()
     connector = HooshaMCPConnector(
         session, store, approval_authority=TEST_AUTHORITY,
-        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget(),
     )
     payload = {"prompt": "must stay blocked", "model": "hoosha-v1"}
     async def run():
@@ -229,7 +229,7 @@ def test_duplicate_idempotency_key_never_submits_twice():
     session, store = FakeSession(), MemoryJobStore()
     connector = HooshaMCPConnector(
         session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
-        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget(),
     )
     payload = {"prompt": "once", "model": "hoosha-v1"}
     async def run():
@@ -253,7 +253,7 @@ def test_transport_error_marks_job_unknown_and_prevents_retry():
     session, store = FakeSession(error=TimeoutError("simulated disconnect")), MemoryJobStore()
     connector = HooshaMCPConnector(
         session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
-        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget(),
     )
     payload = {"prompt": "possibly accepted", "model": "hoosha-v1"}
     async def run():
@@ -363,7 +363,7 @@ def test_one_signed_receipt_cannot_be_consumed_twice():
     session, store = FakeSession(), MemoryJobStore()
     connector = HooshaMCPConnector(
         session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
-        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget(),
     )
     payload = {"prompt": "one use", "model": "hoosha-v1"}
     receipt = approval(payload)
@@ -522,7 +522,7 @@ def test_usd_budget_enforces_tenant_and_global_monthly_ceilings(tmp_path):
 
 def test_hoosha_spend_settlement_requires_evidence_and_is_idempotent(tmp_path):
     store = SQLiteDurableJobStore(tmp_path / "settlement-hoosha.sqlite")
-    budget = test_budget()
+    budget = make_budget()
     quote = usd_quote()
     async def run():
         assert await store.reserve(durable_job(), usd_quote=quote, spend_budget=budget)
@@ -558,7 +558,7 @@ def test_hoosha_spend_settlement_requires_evidence_and_is_idempotent(tmp_path):
 
 def test_successful_provider_response_keeps_usd_reservation_unknown(tmp_path):
     store = SQLiteDurableJobStore(tmp_path / "unknown-hoosha.sqlite")
-    budget = test_budget()
+    budget = make_budget()
     quote = usd_quote()
     async def run():
         assert await store.reserve(durable_job(), usd_quote=quote, spend_budget=budget)
@@ -575,7 +575,7 @@ def test_paid_connector_atomically_reserves_usd_and_keeps_success_unknown(tmp_pa
     store = SQLiteDurableJobStore(tmp_path / "connector-paid.sqlite")
     connector = HooshaMCPConnector(
         session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
-        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=make_budget(),
     )
     payload = {"prompt": "integration", "model": "hoosha-v1"}
     async def run():
