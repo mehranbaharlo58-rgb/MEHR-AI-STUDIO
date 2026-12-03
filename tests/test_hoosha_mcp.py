@@ -518,3 +518,53 @@ def test_usd_budget_enforces_tenant_and_global_monthly_ceilings(tmp_path):
         assert await store.get("t2", "three") is None
     asyncio.run(run())
 
+
+
+def test_hoosha_spend_settlement_requires_evidence_and_is_idempotent(tmp_path):
+    store = SQLiteDurableJobStore(tmp_path / "settlement-hoosha.sqlite")
+    budget = test_budget()
+    quote = usd_quote()
+    async def run():
+        assert await store.reserve(durable_job(), usd_quote=quote, spend_budget=budget)
+        pending = store.list_spend_reconciliation()
+        assert len(pending) == 1 and pending[0]["state"] == "reserved"
+        with pytest.raises(HooshaSpendError, match="verified_cost_evidence_and_actor_required"):
+            store.settle_spend(
+                tenant_id="t1", job_id="job-1", actual_usd_micros=100,
+                evidence_reference="", actor_id="",
+            )
+        settled = store.settle_spend(
+            tenant_id="t1", job_id="job-1", actual_usd_micros=120,
+            evidence_reference="provider-invoice:2026-12:line-9",
+            actor_id="owner:operator-1",
+        )
+        assert settled["state"] == "settled"
+        assert settled["amount_usd_micros"] == 120
+        replay = store.settle_spend(
+            tenant_id="t1", job_id="job-1", actual_usd_micros=120,
+            evidence_reference="provider-invoice:2026-12:line-9",
+            actor_id="owner:operator-1",
+        )
+        assert replay["state"] == "settled"
+        with pytest.raises(HooshaSpendError, match="idempotency_conflict"):
+            store.settle_spend(
+                tenant_id="t1", job_id="job-1", actual_usd_micros=121,
+                evidence_reference="provider-invoice:2026-12:line-10",
+                actor_id="owner:operator-1",
+            )
+        assert store.list_spend_reconciliation() == []
+    asyncio.run(run())
+
+
+def test_successful_provider_response_keeps_usd_reservation_unknown(tmp_path):
+    store = SQLiteDurableJobStore(tmp_path / "unknown-hoosha.sqlite")
+    budget = test_budget()
+    quote = usd_quote()
+    async def run():
+        assert await store.reserve(durable_job(), usd_quote=quote, spend_budget=budget)
+        job = await store.get("t1", "job-1")
+        await store.update(type(job)(**{**job.__dict__, "status": "submitted"}))
+        pending = store.list_spend_reconciliation()
+        assert pending[0]["state"] == "unknown"
+    asyncio.run(run())
+
