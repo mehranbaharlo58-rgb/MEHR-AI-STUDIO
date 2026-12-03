@@ -472,9 +472,10 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
   const body = await response.json();
   assert.equal(response.status, 201);
   assert.equal(body.job_status, "succeeded");
-  assert.equal(db.statements().length, 2);
+  assert.equal(db.statements().length, 3);
   assert.match(db.statements()[0].sql, /INSERT INTO image_assets/);
   assert.match(db.statements()[1].sql, /UPDATE image_jobs SET status='succeeded'/);
+  assert.match(db.statements()[2].sql, /state='unknown'/);
 });
 
 test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
