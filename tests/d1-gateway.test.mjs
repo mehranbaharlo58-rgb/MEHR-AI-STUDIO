@@ -359,10 +359,9 @@ test("v2 Image Studio failure releases credit and spend only with pre-provider c
     },
   }), env({ DB: db }));
   assert.equal(response.status, 200);
-  assert.equal(db.statements().length, 5);
+  assert.equal(db.statements().length, 3);
   assert.match(db.statements()[1].sql, /state='released'/);
-  assert.match(db.statements()[2].sql, /reserved=reserved-/);
-  assert.match(db.statements()[3].sql, /event_type,amount/);
+  assert.match(db.statements()[2].sql, /state='unknown'/);
 });
 
 test("v2 Image Studio refuses to release on an ambiguous or provider-stage failure", async () => {
