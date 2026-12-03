@@ -429,6 +429,27 @@ async function getImageJob(db, tenantId, body) {
   `).bind(tenantId, body.job_id).all();
   return response({ ok: true, job, assets: assets.results || [] });
 }
+async function listHooshaJobsForReconciliation(db, tenantId, body) {
+  const limit = body.limit === undefined ? 50 : body.limit;
+  const statuses = body.statuses === undefined ? ["prepared", "submitting", "unknown"] : body.statuses;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Array.isArray(statuses) || statuses.length < 1 || statuses.length > 3
+    || statuses.some((status) => !["prepared", "submitting", "unknown"].includes(status))
+    || new Set(statuses).size !== statuses.length) {
+    return response({ ok: false, error: "invalid_reconciliation_filter" }, 422);
+  }
+  const placeholders = statuses.map(() => "?").join(",");
+  const rows = await db.prepare(`
+    SELECT idempotency_key, user_id, tool_name, request_sha256, expected_credits,
+      approval_id, quote_id, status, provider_generation_id, credits_charged,
+      failure_code, created_at, updated_at
+    FROM hoosha_media_jobs
+    WHERE tenant_id=? AND status IN (${placeholders})
+    ORDER BY updated_at ASC, idempotency_key ASC LIMIT ?
+  `).bind(tenantId, ...statuses, limit).all();
+  return response({ ok: true, items: rows.results || [] });
+}
+
 async function getHooshaJob(db, tenantId, body) {
   if (!validString(body.idempotency_key)) return response({ ok: false, error: "invalid_idempotency_key" }, 422);
   const job = await db.prepare(`
@@ -621,6 +642,7 @@ export async function handleD1V2(request, env, url) {
     ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
     ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
     ["/internal/v2/hoosha/jobs/get", { domain: "hoosha", action: "get" }],
+    ["/internal/v2/hoosha/jobs/reconcile", { domain: "hoosha", action: "reconcile" }],
     ["/internal/v2/reconciliation/spend", { domain: "shared", action: "list" }],
     ["/internal/v2/spend/settle", { domain: "shared", action: "owner_settle" }],
     ["/internal/v2/owner/image/credits/grant", { domain: "shared", action: "owner_credit_grant" }],
@@ -660,6 +682,7 @@ export async function handleD1V2(request, env, url) {
   if (route.domain === "image" && route.action === "assets_get") return getImageAsset(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "credits_balance") return getImageCreditBalance(env.DB, tenantId);
   if (route.domain === "hoosha" && route.action === "get") return getHooshaJob(env.DB, tenantId, body);
+  if (route.domain === "hoosha" && route.action === "reconcile") return listHooshaJobsForReconciliation(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
   if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
   if (route.domain === "hoosha" && route.action === "reserve") return reserveHoosha(env.DB, tenantId, body, env);
