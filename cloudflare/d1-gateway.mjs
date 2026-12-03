@@ -1,3 +1,5 @@
+import { handleD1V2 } from "./d1-v2-routes.mjs";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -217,6 +219,8 @@ export default {
       return reply({ ok: false, error: "method_not_allowed" }, 405);
     }
     const url = new URL(request.url);
+    const v2Response = await handleD1V2(request, env, url);
+    if (v2Response) return v2Response;
     if (url.pathname === "/internal/health" && request.method === "GET") {
       if (!authorized(request, env)) return reply({ ok: false, error: "unauthorized" }, 401);
       if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
