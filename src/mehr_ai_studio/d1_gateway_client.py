@@ -247,9 +247,16 @@ class D1GatewayClient:
     ) -> dict[str, Any]:
         self._require_id("asset_id", asset_id)
         self._require_id("job_id", job_id)
-        if not isinstance(storage_key, str) or not storage_key.startswith(
-            f"{self.tenant_id}/"
-        ) or len(storage_key) > 512 or ".." in storage_key or "\\" in storage_key:
+        parts = storage_key.split("/") if isinstance(storage_key, str) else []
+        if (
+            not isinstance(storage_key, str)
+            or len(storage_key) > 512
+            or len(parts) < 2
+            or parts[0] != self.tenant_id
+            or any(part in {"", ".", ".."} for part in parts[1:])
+            or "\\" in storage_key
+            or "\x00" in storage_key
+        ):
             raise ValueError("storage_key must be a safe tenant-prefixed object key")
         if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
             raise ValueError("unsupported image asset MIME type")
