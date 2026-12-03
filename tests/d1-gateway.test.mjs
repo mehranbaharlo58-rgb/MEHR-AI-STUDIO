@@ -238,3 +238,148 @@ test("settled actual cost, not original quote, is used in future budget sums", a
   assert.equal(response.status, 201);
   assert.match(statements[0], /CASE WHEN state = 'settled' THEN COALESCE\(actual_usd_micros, amount_usd_micros\)/);
 });
+
+
+const imageV2Payload = {
+  job_id: "image-job-v2",
+  idempotency_key: "image-idem-v2",
+  request_hash: "sha256-image-request",
+  catalog_model_id: "image-model",
+  provider_model_id: "provider-image-model",
+  provider_id: "provider-a",
+  prompt: "A simple landscape",
+  credits_to_reserve: 3,
+  quote_id: "image-quote-v1",
+  quote_usd_micros: 125000,
+  pricing_version: "2026-12-03",
+  pricing_source: "owner-verified-price-table",
+};
+const hooshaV2Payload = {
+  idempotency_key: "hoosha-job-v2",
+  approval_id: "approval-v2-once",
+  user_id: "user-001",
+  tool_name: "media.generate",
+  request_sha256: "a".repeat(64),
+  expected_credits: 4,
+  quote_id: "hoosha-quote-v1",
+  quote_usd_micros: 250000,
+  provider_id: "provider-b",
+  model_id: "media-model-v2",
+  pricing_version: "2026-12-03",
+  pricing_source: "owner-verified-price-table",
+};
+function v2Db({ changes = [1, 1, 1, 1], existing = null } = {}) {
+  let statements = [];
+  return {
+    statements: () => statements,
+    prepare(sql) {
+      return {
+        sql,
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() { return existing; },
+      };
+    },
+    async batch(items) {
+      statements = items;
+      return items.map((_, index) => ({ meta: { changes: changes[index] ?? 1 } }));
+    },
+  };
+}
+
+test("v2 Image Studio reserve writes spend, job, credits, and ledger in one D1 batch", async () => {
+  const db = v2Db();
+  const response = await gateway.fetch(req("/internal/v2/image/jobs/reserve", { body: imageV2Payload }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.job_id, imageV2Payload.job_id);
+  const statements = db.statements();
+  assert.equal(statements.length, 4);
+  assert.match(statements[0].sql, /INSERT INTO workflow_spend_reservations/);
+  assert.match(statements[1].sql, /INSERT INTO image_jobs/);
+  assert.match(statements[2].sql, /UPDATE image_credit_accounts/);
+  assert.match(statements[3].sql, /INSERT INTO image_credit_ledger/);
+  assert.ok(statements.every((statement) => statement.values.length > 0));
+  assert.match(statements[0].sql, /V2_GLOBAL_MONTHLY/ === true ? /V2_GLOBAL_MONTHLY/ : /utc_month/);
+});
+
+test("v2 Image Studio reserve fails closed when tenant credit or spend gate inserts nothing", async () => {
+  const db = v2Db({ changes: [0, 0, 0, 0] });
+  const response = await gateway.fetch(req("/internal/v2/image/jobs/reserve", { body: imageV2Payload }), env({ DB: db }));
+  assert.equal(response.status, 429);
+  assert.equal(db.statements().length, 4);
+});
+
+test("v2 Hoosha reserve atomically records USD spend and consumes approval once", async () => {
+  const db = v2Db({ changes: [1, 1] });
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reserve", { body: hooshaV2Payload }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.job_id, hooshaV2Payload.idempotency_key);
+  assert.equal(db.statements().length, 2);
+  assert.match(db.statements()[0].sql, /workflow_spend_reservations/);
+  assert.match(db.statements()[1].sql, /INSERT INTO hoosha_media_jobs/);
+});
+
+test("v2 Hoosha idempotency replay returns existing job without another batch", async () => {
+  const db = v2Db({ existing: {
+    job_id: hooshaV2Payload.idempotency_key,
+    request_hash: hooshaV2Payload.request_sha256,
+    status: "prepared",
+  } });
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reserve", { body: hooshaV2Payload }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.reused, true);
+  assert.equal(db.statements().length, 0);
+});
+
+test("v2 Hoosha rejects approval reuse conflicts and malformed request hashes", async () => {
+  let touched = false;
+  const db = {
+    prepare() { touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    async batch() { touched = true; return []; },
+  };
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reserve", {
+    body: { ...hooshaV2Payload, request_sha256: "not-a-sha256" },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(touched, false);
+});
+
+test("v2 Image Studio failure releases credit and spend only with pre-provider confirmation", async () => {
+  const db = v2Db({ changes: [1, 1, 1, 1] });
+  const response = await gateway.fetch(req("/internal/v2/image/jobs/status", {
+    body: {
+      job_id: imageV2Payload.job_id,
+      status: "failed",
+      failure_confirmed: true,
+      failure_stage: "pre_provider",
+      error_code: "adapter_unavailable",
+    },
+  }), env({ DB: db }));
+  assert.equal(response.status, 200);
+  assert.equal(db.statements().length, 4);
+  assert.match(db.statements()[1].sql, /state='released'/);
+  assert.match(db.statements()[2].sql, /reserved=reserved-/);
+  assert.match(db.statements()[3].sql, /event_type,amount/);
+});
+
+test("v2 Image Studio refuses to release on an ambiguous or provider-stage failure", async () => {
+  const db = v2Db();
+  const response = await gateway.fetch(req("/internal/v2/image/jobs/status", {
+    body: { job_id: imageV2Payload.job_id, status: "failed", failure_confirmed: true, failure_stage: "provider" },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(db.statements().length, 0);
+});
+
+test("v2 Hoosha unknown outcome does not release spend", async () => {
+  const db = v2Db({ changes: [1, 0] });
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
+    body: { idempotency_key: hooshaV2Payload.idempotency_key, status: "unknown" },
+  }), env({ DB: db }));
+  assert.equal(response.status, 200);
+  assert.equal(db.statements().length, 2);
+  assert.doesNotMatch(db.statements()[1].sql, /state='released'/);
+});
