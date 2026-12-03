@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS image_credit_ledger (
   job_id TEXT,
   event_type TEXT NOT NULL CHECK (event_type IN ('grant','reserve','settle','release')),
   amount INTEGER NOT NULL CHECK (amount > 0),
+  actor_id TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   UNIQUE (tenant_id, event_key)
 );
@@ -106,6 +107,18 @@ CREATE INDEX IF NOT EXISTS idx_workflow_spend_global_period
 CREATE INDEX IF NOT EXISTS idx_workflow_spend_reconcile
   ON workflow_spend_reservations(state, created_at);
 
+
+
+CREATE TRIGGER IF NOT EXISTS trg_image_credit_grant_applies_account
+AFTER INSERT ON image_credit_ledger
+WHEN NEW.event_type='grant'
+BEGIN
+  INSERT INTO image_credit_accounts(tenant_id,available,reserved)
+  VALUES(NEW.tenant_id,NEW.amount,0)
+  ON CONFLICT(tenant_id) DO UPDATE SET
+    available=available+NEW.amount,
+    updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now');
+END;
 
 -- Credit accounting is coupled to the terminal job transition inside SQLite.
 -- A trigger aborts the entire D1 batch if the corresponding credit reservation
