@@ -83,7 +83,7 @@ class OutputCountAdapter(FakeAdapter):
 
     def generate_image(self, *, model_id, prompt, response_format="b64_json"):
         self.calls += 1
-        raw = b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-payload"
+        raw = b"\x89PNG\r\n\x1a\n" + b"fake-png-payload"
         encoded = base64.b64encode(raw).decode()
         return ImageGenerationResult(
             provider_id="test-provider",
