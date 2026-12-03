@@ -404,6 +404,12 @@ class SQLiteDurableJobStore:
             )
             if cursor.rowcount != 1:
                 raise HooshaMCPError("durable_job_not_found_for_update")
+            if job.status in {"unknown", "submitted"}:
+                db.execute(
+                    "UPDATE hoosha_usd_reservations SET state='unknown' "
+                    "WHERE tenant_id=? AND job_id=? AND state='reserved'",
+                    (job.tenant_id, job.idempotency_key),
+                )
             db.commit()
         except Exception:
             db.rollback()
