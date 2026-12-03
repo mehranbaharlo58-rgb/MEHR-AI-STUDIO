@@ -10,7 +10,10 @@ from .catalog import seed_ai_catalog as seed_catalog_records
 from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
 from .core import assess_text, build_content_brief
+from .image_pipeline import ImagePipelineError
+from .image_runtime import build_image_manager
 from .provider import ProviderError, ProviderNotConfigured, generate_text
+from .spend_control import SpendControlError
 from .store import DEFAULT_TENANT_ID, StudioStore
 from .workflow import resume_content_workflow as execute_resume_content_workflow
 from .workflow import run_content_workflow as execute_content_workflow
@@ -267,6 +270,100 @@ async def test_ai_connector(model_id: str) -> dict:
         "latency_ms": probe["latency_ms"],
         "response": probe["response"],
     }
+
+
+
+@app.tool()
+def grant_image_credits(amount: int, event_key: str) -> dict:
+    """Owner-local administrative credit grant; not exposed by authenticated HTTP."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    return manager.grant_credits(DEFAULT_TENANT_ID, amount, event_key)
+
+
+@app.tool()
+def image_credit_balance() -> dict:
+    """Read the local tenant's available and reserved image credits."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    return manager.credit_balance(DEFAULT_TENANT_ID)
+
+
+@app.tool()
+def create_image_job(catalog_model_id: str, prompt: str, idempotency_key: str) -> dict:
+    """Explicitly create and execute one paid image-generation job."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    try:
+        job = manager.create_job(
+            tenant_id=DEFAULT_TENANT_ID,
+            catalog_model_id=catalog_model_id,
+            prompt=prompt,
+            idempotency_key=idempotency_key,
+        )
+        result = manager.execute_job(DEFAULT_TENANT_ID, job["job_id"])
+        return {
+            "job": result,
+            "assets": manager.list_assets(DEFAULT_TENANT_ID) if result["status"] == "succeeded" else [],
+            "credit_balance": manager.credit_balance(DEFAULT_TENANT_ID),
+        }
+    except ImagePipelineError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.tool()
+def read_image_job(job_id: str) -> dict:
+    """Read one image job from the local tenant partition."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    try:
+        return {"job": manager.get_job(DEFAULT_TENANT_ID, job_id)}
+    except ImagePipelineError:
+        return {"found": False, "job_id": job_id}
+
+
+@app.tool()
+def list_image_assets(limit: int = 50) -> dict:
+    """List metadata for the local tenant's generated image gallery."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    return {"assets": manager.list_assets(DEFAULT_TENANT_ID, limit=limit)}
+
+
+@app.tool()
+def list_image_spend_reconciliation(limit: int = 50) -> dict:
+    """Owner-local list of image spend reservations awaiting provider billing review."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    if manager.spend_budget is None:
+        return {"ok": False, "error": "image_spend_control_not_configured"}
+    return {"ok": True, "items": manager.spend_budget.list_reconciliation(limit=limit)}
+
+
+@app.tool()
+def settle_image_spend(
+    job_id: str,
+    actual_cost_usd_micros: int,
+    evidence_reference: str,
+) -> dict:
+    """Owner-local settlement from a verified provider invoice/usage record; never public HTTP."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    if manager.spend_budget is None:
+        return {"ok": False, "error": "image_spend_control_not_configured"}
+    try:
+        result = manager.spend_budget.settle(
+            DEFAULT_TENANT_ID,
+            job_id,
+            actual_cost_usd_micros,
+            evidence_reference=evidence_reference,
+            actor_id="local-owner-stdio",
+        )
+        return {"ok": True, "reservation": result}
+    except (SpendControlError, ValueError) as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.tool()
+def reconcile_stale_image_jobs(stale_after_seconds: int = 900) -> dict:
+    """Owner-local recovery: flag interrupted jobs for manual reconciliation; never refund or retry."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    return manager.reconcile_stale_running_jobs(
+        DEFAULT_TENANT_ID, stale_after_seconds=stale_after_seconds
+    )
 
 
 def main() -> None:

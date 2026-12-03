@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f3ed">
+<title>MEHR AI STUDIO — تولید تصویر</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#253247;background:#f6f3ed;--surface:#fffefa;--line:#e8e2d7;--muted:#788174;--green:#477b72;--soft:#e8f0eb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#dbe7dc88,transparent 38%),#f6f3ed}
+main{max-width:1080px;margin:auto;padding:26px 18px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.brand{font-size:17px;font-weight:700;color:#294c49}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:6px}
+a{color:var(--green);text-decoration:none;font-size:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 12px 30px #3f483b0a}
+h1{font-size:24px;margin:0 0 7px}h2{font-size:15px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px;line-height:1.7}
+.connection{display:grid;grid-template-columns:1fr 1.4fr auto;gap:8px;align-items:end}
+label{display:block;font-size:11px;color:#667267;margin-bottom:6px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;color:#253247;padding:11px;font:inherit;font-size:12px;min-width:0}
+textarea{min-height:120px;resize:vertical;line-height:1.8}
+button{border:0;border-radius:9px;background:var(--green);color:white;padding:11px 16px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:var(--soft);color:#376b61;border:1px solid #d6e4da}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.balance{margin-inline-start:auto;background:var(--soft);color:#376b61;border-radius:20px;padding:7px 12px;font-size:11px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{min-width:0}
+.notice{font-size:11px;line-height:1.7;color:#80602d;background:#f8f0e2;border:1px solid #eee1c8;padding:10px 12px;border-radius:9px;margin-top:12px}
+#status{font-size:12px;color:var(--muted);margin-top:10px;min-height:20px}#status.error{color:#a44940}#status.good{color:#397b5e}
+.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.asset{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}.asset img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#f2eee6}
+.asset p{font-size:10px;color:var(--muted);padding:9px;margin:0;overflow-wrap:anywhere}
+@media(max-width:700px){main{padding:18px 12px 35px}.connection,.formgrid{grid-template-columns:1fr}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.balance{margin-inline-start:0}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<div class="brand">MEHR AI STUDIO <small>استودیوی تولید تصویر</small></div>
+<a href="./index.html">بازگشت به داشبورد ←</a>
+</header>
+
+<section class="panel">
+<h1>تولید تصویر با هوش مصنوعی</h1>
+<p class="muted">مدل عملیاتی را انتخاب کن، درخواست را ثبت کن و خروجی‌ها را در گالری اختصاصی حساب ببین.</p>
+<div class="connection">
+<div><label for="apiUrl">آدرس API امن (HTTPS)</label><input id="apiUrl" type="url" placeholder="https://studio.example.com"></div>
+<div><label for="apiToken">توکن دسترسی (فقط در نشست مرورگر)</label><input id="apiToken" type="password" autocomplete="off" placeholder="Bearer token"></div>
+<button id="connect">اتصال و بررسی</button>
+</div>
+<div id="status" role="status" aria-live="polite">برای شروع، آدرس API و توکن معتبر را وارد کن.</div>
+</section>
+
+<section class="panel">
+<div class="row"><h2>ساخت تصویر</h2><span id="balance" class="balance">اعتبار: —</span></div>
+<div class="formgrid">
+<div class="field"><label for="model">مدل تصویر</label><select id="model" disabled><option value="">ابتدا اتصال را بررسی کن</option></select></div>
+<div class="field"><label for="prompt">شرح تصویر</label><textarea id="prompt" maxlength="8000" placeholder="تصویر موردنظر را دقیق توصیف کن..." disabled></textarea></div>
+</div>
+<div class="row" style="margin-top:12px"><button id="generate" disabled>تولید تصویر</button><button id="refresh" class="secondary" disabled>به‌روزرسانی گالری</button></div>
+<div class="notice">با فشردن «تولید تصویر»، یک درخواست واقعی به ارائه‌دهنده ارسال می‌شود. اعتبار داخلی رزرو و در موفقیت مصرف می‌شود؛ هزینه احتمالی ارائه‌دهنده نیز تابع حساب و تعرفه همان سرویس است.</div>
+</section>
+
+<section class="panel">
+<div class="row"><h2>گالری خروجی‌ها</h2><span id="galleryCount" class="muted">۰ تصویر</span></div>
+<div id="gallery" class="gallery"><p class="muted">هنوز تصویری ثبت نشده است.</p></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let apiBase="",token="",objectUrls=[],pendingKey="",pendingSignature="";
+function setStatus(message,type=""){const el=$("status");el.textContent=message;el.className=type;}
+function headers(json=false){return {...(json?{"Content-Type":"application/json"}:{}),Authorization:"Bearer "+token};}
+async function api(path,options={}){const response=await fetch(apiBase+path,{...options,headers:{...headers(Boolean(options.body)),...(options.headers||{})}});if(!response.ok){let detail="HTTP "+response.status;try{const data=await response.json();detail=data.error||detail;}catch{}throw new Error(detail);}return response;}
+async function connect(){
+ const raw=$("apiUrl").value.trim().replace(/\/+$/,"");const key=$("apiToken").value.trim();
+ try{const parsed=new URL(raw);if(parsed.protocol!=="https:")throw new Error("فقط آدرس HTTPS مجاز است.");if(key.length<20)throw new Error("توکن دسترسی معتبر وارد کن.");
+ apiBase=raw;token=key;sessionStorage.setItem("mehr-api-url",apiBase);sessionStorage.setItem("mehr-api-token",token);
+ await loadModels();await loadBalance();await loadGallery();$("prompt").disabled=false;$("refresh").disabled=false;setStatus("اتصال امن برقرار شد.","good");
+ }catch(error){setStatus("خطا: "+error.message,"error");}
+}
+async function loadModels(){const response=await api("/api/image/models");const data=await response.json();$("model").innerHTML="";for(const model of data.models||[]){const option=document.createElement("option");option.value=model.id;option.textContent=model.name+" — "+model.provider;$("model").append(option);}if(!data.models?.length){const option=document.createElement("option");option.value="";option.textContent="مدل عملیاتی تنظیم نشده است";$("model").append(option);$("generate").disabled=true;}else{$("model").disabled=false;$("generate").disabled=false;}}
+async function loadBalance(){const response=await api("/api/image/credits");const data=await response.json();$("balance").textContent="اعتبار آزاد: "+data.available+" | رزرو: "+data.reserved;}
+async function loadGallery(){
+ objectUrls.forEach(URL.revokeObjectURL);objectUrls=[];$("gallery").replaceChildren();
+ const response=await api("/api/image/assets?limit=50");const data=await response.json();const assets=data.assets||[];$("galleryCount").textContent=assets.length+" تصویر";
+ if(!assets.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="هنوز تصویری ثبت نشده است.";$("gallery").append(empty);return;}
+ for(const asset of assets){const card=document.createElement("article");card.className="asset";const img=document.createElement("img");img.alt="تصویر تولیدشده "+asset.asset_id;const file=await api("/api/image/assets/"+encodeURIComponent(asset.asset_id));const blob=await file.blob();const url=URL.createObjectURL(blob);objectUrls.push(url);img.src=url;const caption=document.createElement("p");caption.textContent=asset.mime_type+" · "+Math.ceil(asset.byte_size/1024)+" KB";card.append(img,caption);$("gallery").append(card);}
+}
+$("connect").addEventListener("click",connect);
+$("refresh").addEventListener("click",async()=>{try{await loadBalance();await loadGallery();setStatus("گالری به‌روزرسانی شد.","good");}catch(error){setStatus(error.message,"error");}});
+$("generate").addEventListener("click",async()=>{
+ const prompt=$("prompt").value.trim(),catalog_model_id=$("model").value;
+ if(!prompt||!catalog_model_id){setStatus("مدل و شرح تصویر را کامل کن.","error");return;}
+ const signature=catalog_model_id+"\\n"+prompt;
+ if(pendingSignature!==signature){pendingSignature=signature;pendingKey=crypto.randomUUID();}
+ $("generate").disabled=true;setStatus("درخواست ارسال شد؛ در حال تولید تصویر…");
+ try{const response=await api("/api/image/jobs",{method:"POST",body:JSON.stringify({catalog_model_id,prompt,idempotency_key:pendingKey})});const data=await response.json();if(data.job?.status==="reconcile_required"){setStatus("نتیجه درخواست از سمت ارائه‌دهنده نامشخص است؛ اعتبار تا بررسی حفظ شده و درخواست تکرار نمی‌شود.","error");}
+ else if(data.job?.status==="succeeded"){setStatus("تولید تصویر موفق بود.","good");$("prompt").value="";pendingKey="";pendingSignature="";}
+ else{setStatus("وضعیت job: "+(data.job?.status||"نامشخص"),"error");if(data.job?.status==="failed"){pendingKey="";pendingSignature="";}}
+ await loadBalance();await loadGallery();
+ }catch(error){setStatus("خطا: "+error.message+"؛ در تلاش مجدد همین درخواست تکرار نخواهد شد.","error");}
+ finally{$("generate").disabled=false;}
+});
+$("apiUrl").value=sessionStorage.getItem("mehr-api-url")||"";
+$("apiToken").value=sessionStorage.getItem("mehr-api-token")||"";
+if($("apiUrl").value&&$("apiToken").value)connect();
+</script>
+</body>
+</html>

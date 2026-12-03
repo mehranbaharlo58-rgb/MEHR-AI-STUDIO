@@ -28,3 +28,8 @@ This is an early-access front end connected to the authenticated Cloudflare Work
 4. Stream workflow status and render structured outputs.
 5. Add accessibility and automated browser tests.
 6. Preserve human approval for external or irreversible actions.
+
+
+## Image Studio
+
+The dashboard sidebar includes **Image Studio**, which opens `image-studio.html`. It reuses the dashboard's session-only API URL and bearer token and calls the authenticated image REST endpoints documented in `docs/image-generation-mvp.md`. The browser does not receive provider API keys. The screen is functional only when the authenticated Python HTTP service is deployed with OIDC, a trusted image model configuration, and provisioned tenant credits.
