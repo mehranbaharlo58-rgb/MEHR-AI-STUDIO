@@ -228,3 +228,37 @@ class D1HooshaJobStore:
             result=data.get("result"),
             failure_code=data.get("failure_code"),
         )
+
+
+def create_hoosha_d1_connector(
+    session: Any,
+    client: D1GatewayClient,
+    *,
+    approval_authority: Any,
+    paid_operations_enabled: bool = False,
+    usd_quote_provider: Any | None = None,
+    connector_factory: Any | None = None,
+) -> Any:
+    """Compose Hoosha with one D1 store for both jobs and USD spend.
+
+    The connector import is lazy because the D1 adapter can be reviewed and
+    tested independently before the Hoosha runtime PR is integrated. Production
+    callers should omit connector_factory; tests may inject a compatible factory.
+    Paid operations remain disabled unless the caller explicitly enables them.
+    """
+    if connector_factory is None:
+        try:
+            from .hoosha_mcp import HooshaMCPConnector
+        except ImportError as exc:
+            raise RuntimeError("hoosha_runtime_connector_unavailable") from exc
+        connector_factory = HooshaMCPConnector
+
+    store = D1HooshaJobStore(client)
+    return connector_factory(
+        session,
+        store,
+        approval_authority=approval_authority,
+        paid_operations_enabled=paid_operations_enabled is True,
+        usd_quote_provider=usd_quote_provider,
+        spend_budget=store,
+    )
