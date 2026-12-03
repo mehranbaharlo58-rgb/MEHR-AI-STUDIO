@@ -143,3 +143,206 @@ class D1GatewayClient:
             "status": status,
             "failure_confirmed": failure_confirmed,
         })
+
+
+    @staticmethod
+    def _require_name(name: str, value: str) -> None:
+        if not isinstance(value, str) or not _NAME_RE.fullmatch(value):
+            raise ValueError(f"invalid {name}")
+
+    @staticmethod
+    def _require_id(name: str, value: str) -> None:
+        if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+            raise ValueError(f"invalid {name}")
+
+    @staticmethod
+    def _require_positive_int(name: str, value: int) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+
+    def reserve_image_job(
+        self,
+        *,
+        job_id: str,
+        idempotency_key: str,
+        request_hash: str,
+        catalog_model_id: str,
+        provider_model_id: str,
+        provider_id: str,
+        prompt: str,
+        credits_to_reserve: int,
+        quote_id: str,
+        quote_usd_micros: int,
+        pricing_version: str,
+        pricing_source: str,
+    ) -> dict[str, Any]:
+        for name, value in (
+            ("job_id", job_id), ("idempotency_key", idempotency_key),
+            ("request_hash", request_hash), ("quote_id", quote_id),
+        ):
+            self._require_id(name, value)
+        for name, value in (
+            ("catalog_model_id", catalog_model_id),
+            ("provider_model_id", provider_model_id),
+            ("provider_id", provider_id),
+            ("pricing_version", pricing_version),
+        ):
+            self._require_name(name, value)
+        self._require_positive_int("credits_to_reserve", credits_to_reserve)
+        self._require_positive_int("quote_usd_micros", quote_usd_micros)
+        if not isinstance(prompt, str) or not 1 <= len(prompt) <= 8000:
+            raise ValueError("prompt must contain between 1 and 8000 characters")
+        if not isinstance(pricing_source, str) or not 1 <= len(pricing_source) <= 256:
+            raise ValueError("invalid pricing_source")
+        return self._post_tenant("/internal/v2/image/jobs/reserve", {
+            "job_id": job_id,
+            "idempotency_key": idempotency_key,
+            "request_hash": request_hash,
+            "catalog_model_id": catalog_model_id,
+            "provider_model_id": provider_model_id,
+            "provider_id": provider_id,
+            "prompt": prompt,
+            "credits_to_reserve": credits_to_reserve,
+            "quote_id": quote_id,
+            "quote_usd_micros": quote_usd_micros,
+            "pricing_version": pricing_version,
+            "pricing_source": pricing_source,
+        })
+
+    def update_image_job_status(
+        self,
+        *,
+        job_id: str,
+        status: str,
+        error_code: str | None = None,
+        failure_confirmed: bool = False,
+        failure_stage: str | None = None,
+    ) -> dict[str, Any]:
+        self._require_id("job_id", job_id)
+        if status not in {"running", "succeeded", "failed", "reconcile_required"}:
+            raise ValueError("invalid image job status")
+        if status == "failed" and (
+            failure_confirmed is not True or failure_stage != "pre_provider"
+        ):
+            raise ValueError("failed status requires confirmed pre-provider failure")
+        payload: dict[str, Any] = {"job_id": job_id, "status": status}
+        if error_code is not None:
+            self._require_id("error_code", error_code)
+            payload["error_code"] = error_code
+        if status == "failed":
+            payload["failure_confirmed"] = True
+            payload["failure_stage"] = "pre_provider"
+        return self._post_tenant("/internal/v2/image/jobs/status", payload)
+
+    def record_image_asset(
+        self,
+        *,
+        asset_id: str,
+        job_id: str,
+        storage_key: str,
+        mime_type: str,
+        byte_size: int,
+    ) -> dict[str, Any]:
+        self._require_id("asset_id", asset_id)
+        self._require_id("job_id", job_id)
+        if not isinstance(storage_key, str) or not storage_key.startswith(
+            f"{self.tenant_id}/"
+        ) or len(storage_key) > 512 or ".." in storage_key or "\\" in storage_key:
+            raise ValueError("storage_key must be a safe tenant-prefixed object key")
+        if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
+            raise ValueError("unsupported image asset MIME type")
+        if isinstance(byte_size, bool) or not isinstance(byte_size, int) or not 0 < byte_size <= 25 * 1024 * 1024:
+            raise ValueError("byte_size is outside the allowed range")
+        return self._post_tenant("/internal/v2/image/assets/record", {
+            "asset_id": asset_id,
+            "job_id": job_id,
+            "storage_key": storage_key,
+            "mime_type": mime_type,
+            "byte_size": byte_size,
+        })
+
+    def reserve_hoosha_job(
+        self,
+        *,
+        idempotency_key: str,
+        approval_id: str,
+        user_id: str,
+        tool_name: str,
+        request_sha256: str,
+        expected_credits: int,
+        quote_id: str,
+        quote_usd_micros: int,
+        provider_id: str,
+        model_id: str,
+        pricing_version: str,
+        pricing_source: str,
+    ) -> dict[str, Any]:
+        for name, value in (
+            ("idempotency_key", idempotency_key), ("approval_id", approval_id),
+            ("user_id", user_id), ("quote_id", quote_id),
+        ):
+            self._require_id(name, value)
+        for name, value in (
+            ("tool_name", tool_name), ("provider_id", provider_id),
+            ("model_id", model_id), ("pricing_version", pricing_version),
+        ):
+            self._require_name(name, value)
+        if not isinstance(request_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", request_sha256):
+            raise ValueError("request_sha256 must be a lowercase SHA-256 hex digest")
+        self._require_positive_int("expected_credits", expected_credits)
+        self._require_positive_int("quote_usd_micros", quote_usd_micros)
+        if not isinstance(pricing_source, str) or not 1 <= len(pricing_source) <= 256:
+            raise ValueError("invalid pricing_source")
+        return self._post_tenant("/internal/v2/hoosha/jobs/reserve", {
+            "idempotency_key": idempotency_key,
+            "approval_id": approval_id,
+            "user_id": user_id,
+            "tool_name": tool_name,
+            "request_sha256": request_sha256,
+            "expected_credits": expected_credits,
+            "quote_id": quote_id,
+            "quote_usd_micros": quote_usd_micros,
+            "provider_id": provider_id,
+            "model_id": model_id,
+            "pricing_version": pricing_version,
+            "pricing_source": pricing_source,
+        })
+
+    def update_hoosha_job_status(
+        self,
+        *,
+        idempotency_key: str,
+        status: str,
+        provider_generation_id: str | None = None,
+        failure_code: str | None = None,
+        failure_confirmed: bool = False,
+        failure_stage: str | None = None,
+    ) -> dict[str, Any]:
+        self._require_id("idempotency_key", idempotency_key)
+        if status not in {"submitting", "unknown", "submitted", "failed"}:
+            raise ValueError("invalid Hoosha job status")
+        payload: dict[str, Any] = {"idempotency_key": idempotency_key, "status": status}
+        if provider_generation_id is not None:
+            self._require_id("provider_generation_id", provider_generation_id)
+            payload["provider_generation_id"] = provider_generation_id
+        if failure_code is not None:
+            self._require_id("failure_code", failure_code)
+            payload["failure_code"] = failure_code
+        if status == "failed":
+            if failure_confirmed is not True or failure_stage != "pre_provider":
+                raise ValueError("failed status requires confirmed pre-provider failure")
+            payload["failure_confirmed"] = True
+            payload["failure_stage"] = "pre_provider"
+        return self._post_tenant("/internal/v2/hoosha/jobs/status", payload)
+
+    def list_spend_reconciliation(
+        self, *, state: str | None = None, limit: int = 50
+    ) -> dict[str, Any]:
+        if state is not None and state not in {"reserved", "unknown", "settled", "released"}:
+            raise ValueError("invalid spend reconciliation state")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        payload: dict[str, Any] = {"limit": limit}
+        if state is not None:
+            payload["state"] = state
+        return self._post_tenant("/internal/v2/reconciliation/spend", payload)
