@@ -31,4 +31,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/cloudflare-worker.test.mjs tests/d1-gateway.test.mjs tests/ui-script.test.mjs
+      - run: node --check cloudflare/d1-gateway.mjs\n      - run: node --test tests/cloudflare-worker.test.mjs tests/d1-gateway.test.mjs tests/ui-script.test.mjs
