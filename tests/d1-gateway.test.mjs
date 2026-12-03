@@ -633,3 +633,27 @@ test("v2 owner credit grant requires owner token and inserts an auditable ledger
   assert.ok(inserted.values.includes("owner-grant-2026-001"));
   assert.ok(inserted.values.includes("owner-1"));
 });
+
+test("v2 Image reservation replay reuses identical requests and rejects changed hashes", async () => {
+  const existing = {
+    job_id: imageV2Payload.job_id,
+    request_hash: imageV2Payload.request_hash,
+    status: "queued",
+  };
+  const replayDb = v2Db({ existing });
+  const replay = await gateway.fetch(req("/internal/v2/image/jobs/reserve", {
+    body: imageV2Payload,
+  }), env({ DB: replayDb }));
+  const replayBody = await replay.json();
+  assert.equal(replay.status, 200);
+  assert.equal(replayBody.reused, true);
+  assert.equal(replayDb.statements().length, 0);
+
+  const conflictDb = v2Db({ existing });
+  const conflict = await gateway.fetch(req("/internal/v2/image/jobs/reserve", {
+    body: { ...imageV2Payload, request_hash: "different-request-hash" },
+  }), env({ DB: conflictDb }));
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).error, "idempotency_conflict");
+  assert.equal(conflictDb.statements().length, 0);
+});
