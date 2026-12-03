@@ -14,7 +14,7 @@ function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant, ti
   const raw = body === undefined ? "" : JSON.stringify(body);
   if (signed && tenantId) {
     const bodyHash = createHash("sha256").update(raw).digest("hex");
-    const canonical = [method.toUpperCase(), path, tenantId, timestamp, bodyHash].join("\\n");
+    const canonical = [method.toUpperCase(), path, tenantId, timestamp, bodyHash].join("\n");
     headers["X-Mehr-Timestamp"] = timestamp;
     headers["X-Mehr-Signature"] = createHmac("sha256", SIGNING_SECRET).update(canonical).digest("hex");
   }
