@@ -188,7 +188,7 @@ test("reserves spend and job in one D1 batch", async () => {
   let captured;
   const db = {
     prepare(sql) {
-      return { sql, values: [], bind(...values) { this.values = values; return this; } };
+      return { sql, values: [], bind(...values) { this.values = values; return this; }, async run() { return { meta: { changes: 1 } }; } };
     },
     async batch(statements) { captured = statements; return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
   };
@@ -283,7 +283,7 @@ test("job status transition and confirmed failure release are atomic", async () 
   let statements;
   const db = {
     prepare(sql) {
-      return { sql, values: [], bind(...values) { this.values = values; return this; } };
+      return { sql, values: [], bind(...values) { this.values = values; return this; }, async run() { return { meta: { changes: 1 } }; } };
     },
     async batch(items) { statements = items; return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
   };
@@ -301,7 +301,7 @@ test("unknown job outcomes cannot release reserved spend", async () => {
   let statements;
   const db = {
     prepare(sql) {
-      return { sql, values: [], bind(...values) { this.values = values; return this; } };
+      return { sql, values: [], bind(...values) { this.values = values; return this; }, async run() { return { meta: { changes: 1 } }; } };
     },
     async batch(items) { statements = items; return [{ meta: { changes: 1 } }, { meta: { changes: 0 } }]; },
   };
@@ -485,6 +485,7 @@ test("v2 tenant reconciliation is signed and tenant-scoped", async () => {
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async all() { query = { sql: this.sql, values: this.values }; return { results: [{ domain: "image", job_id: "job-a", state: "unknown" }] }; },
       };
     },
@@ -634,6 +635,7 @@ test("v2 Image job read is tenant-scoped and returns asset metadata", async () =
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           queries.push({ sql: this.sql, values: this.values });
           return { job_id: "image-job-v2", status: "running", credits_reserved: 3 };
@@ -663,6 +665,7 @@ test("v2 Hoosha job read returns parsed result metadata within tenant boundary",
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
         async first() {
           query = { sql: this.sql, values: this.values };
           return {
