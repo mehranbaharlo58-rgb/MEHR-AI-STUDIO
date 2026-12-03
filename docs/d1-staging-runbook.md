@@ -15,7 +15,7 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 2. Confirm the database name and UUID match the isolated staging database; do not select `mehr-ai-studio-customers-dev` or any production database.
 3. Review the migration `cloudflare/d1-migrations/0001_initial.sql` before applying it.
 4. Apply the migration only to the isolated staging database. Verify tables `tenants`, `jobs`, and `spend_reservations` exist.
-5. Create two independent random secrets of at least 32 characters. Store the application-to-Worker token only as `GATEWAY_TOKEN` and the owner settlement token only as `OWNER_TOKEN` on the staging Worker. Never paste either into ChatGPT, GitHub source, a browser, or a public issue.
+5. Create three independent random secrets of at least 32 characters. Store the application-to-Worker bearer token as `GATEWAY_TOKEN`, the tenant-request HMAC key as `TENANT_SIGNING_SECRET`, and the owner settlement token as `OWNER_TOKEN` on the staging Worker. Keep all three server-only; never paste them into ChatGPT, GitHub source, a browser, or a public issue.
 6. Configure staging-only numeric budget variables. Start with deliberately small limits. Never set unlimited values.
 7. Deploy only the dedicated Worker using the staging Wrangler environment after explicit owner approval.
 8. Verify authenticated `GET /internal/health` returns `{"ok":true,"service":"mehr-d1-staging-gateway","schema":1}`; verify unauthenticated requests return 401.
@@ -30,8 +30,9 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 - Prove D1 batch rollback on a duplicate job insert.
 - Prove the same tenant/idempotency key returns the original job only when request hashes match.
 - Prove a different tenant cannot access another tenant's job.
-- Add signed tenant identity between the Python service and this Worker; the shared application bearer secret plus caller-supplied tenant header is not yet a complete tenant identity system.
-- Add request signing or an equivalent tenant-identity mechanism between the Python service and this Worker; the shared bearer secret alone is not a complete tenant identity system.
+- Tenant-scoped reserve/status requests must include `X-Mehr-Tenant`, `X-Mehr-Timestamp` (Unix seconds), and `X-Mehr-Signature` (lowercase hex HMAC-SHA256). The canonical string is `METHOD\\nPATH\\nTENANT_ID\\nTIMESTAMP\\nSHA256_HEX(raw_body)`; the timestamp tolerance is ±300 seconds. The signing key must exist only in the trusted backend and must be distinct from both bearer tokens.
+- The HMAC establishes that the trusted backend authorized the tenant value; it does not isolate tenants from a compromised backend that holds the shared signing key. Timestamp freshness is not one-time replay protection; reserve idempotency and guarded state transitions remain necessary.
+- Implement the exact same canonical HMAC signer in the trusted Python backend; never sign in browser/mobile code.
 - Confirm actual provider USD usage independently; this gateway's quote is an owner-supplied upper bound, not a live price feed.
 
 ## Stop conditions
