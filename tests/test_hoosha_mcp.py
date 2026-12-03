@@ -784,3 +784,69 @@ def test_accepted_provider_result_remains_reconcilable_when_submitted_write_fail
         assert pending[0]["state"] == "reserved"
 
     asyncio.run(run())
+
+
+
+def test_cancellation_during_provider_call_keeps_job_submitting_and_blocks_retry(tmp_path):
+    class BlockingSession(FakeSession):
+        def __init__(self):
+            super().__init__()
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def call_tool(self, name, arguments):
+            self.calls.append((name, arguments))
+            self.started.set()
+            await self.release.wait()
+            return self.response
+
+    session = BlockingSession()
+    store = SQLiteDurableJobStore(tmp_path / "cancelled-provider-call.sqlite")
+    connector = HooshaMCPConnector(
+        session,
+        store,
+        approval_authority=TEST_AUTHORITY,
+        paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(),
+        spend_budget=make_budget(),
+    )
+    payload = {"prompt": "cancel while provider is pending", "model": "hoosha-v1"}
+
+    async def run():
+        await connector.discover_tools()
+        task = asyncio.create_task(connector.generate(
+            tenant_id="t1",
+            user_id="u1",
+            tool_name="generate_image",
+            arguments=payload,
+            idempotency_key="cancelled-provider-call",
+            expected_credits=5,
+            approval=approval(payload),
+        ))
+        await session.started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        saved = await store.get("t1", "cancelled-provider-call")
+        assert saved is not None
+        assert saved.status == "submitting"
+        assert len(session.calls) == 1
+
+        with pytest.raises(DuplicateOrAmbiguousJobError):
+            await connector.generate(
+                tenant_id="t1",
+                user_id="u1",
+                tool_name="generate_image",
+                arguments=payload,
+                idempotency_key="cancelled-provider-call",
+                expected_credits=5,
+                approval=approval(payload),
+            )
+        assert len(session.calls) == 1
+        candidates = await store.list_reconciliation_candidates()
+        assert [candidate.idempotency_key for candidate in candidates] == [
+            "cancelled-provider-call"
+        ]
+
+    asyncio.run(run())
