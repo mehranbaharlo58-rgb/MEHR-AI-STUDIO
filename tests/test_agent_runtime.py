@@ -1,8 +1,8 @@
 """Tests for local-only specialist execution and model distribution."""
 import asyncio
 
-from mehr_ai_studio.ai_stack import AIModel
 from mehr_ai_studio.agent_runtime import execute_local_agent_wave
+from mehr_ai_studio.ai_stack import AIModel
 
 
 class EmptyRegistry:
