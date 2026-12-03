@@ -1,0 +1,50 @@
+"""Tests for durable, tenant-scoped agent run checkpoints."""
+import pytest
+
+from mehr_ai_studio.agent_run_store import AgentRunStore
+
+
+def test_agent_run_survives_store_recreation_and_is_tenant_scoped(tmp_path):
+    path = tmp_path / "studio.sqlite3"
+    first = AgentRunStore(path)
+    created = first.create_run("Build an MVP", "baseline", tenant_id="tenant-a")
+    created["status"] = "blocked"
+    created["current_wave"] = 2
+    created["completed_waves"] = 1
+    created["checkpoint_context"] = "wave one evidence"
+    created["waves"] = [{"wave_number": 1, "result": {"ok": True}}]
+    first.save_run(created, tenant_id="tenant-a")
+
+    reopened = AgentRunStore(path)
+    saved = reopened.read_run(created["run_id"], tenant_id="tenant-a")
+    assert saved["status"] == "blocked"
+    assert saved["completed_waves"] == 1
+    assert saved["checkpoint_context"] == "wave one evidence"
+    assert reopened.read_run(created["run_id"], tenant_id="tenant-b") is None
+    assert reopened.list_runs(tenant_id="tenant-a")[0]["run_id"] == created["run_id"]
+    assert reopened.list_runs(tenant_id="tenant-b") == []
+
+
+def test_agent_run_rejects_invalid_inputs_and_unknown_updates(tmp_path):
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    with pytest.raises(ValueError):
+        store.create_run(" ", "")
+    with pytest.raises(ValueError):
+        store.create_run("valid goal", "x" * 8001)
+    with pytest.raises(ValueError):
+        store.list_runs(limit=0)
+    with pytest.raises(KeyError, match="agent_run_not_found"):
+        store.save_run({"run_id": "missing", "status": "blocked"})
+
+
+def test_agent_run_rejects_non_json_and_oversized_payloads(tmp_path):
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Build an MVP")
+    run["status"] = "blocked"
+    run["unsupported"] = object()
+    with pytest.raises(ValueError, match="JSON-serializable"):
+        store.save_run(run)
+
+    run["unsupported"] = "x" * 2_000_001
+    with pytest.raises(ValueError, match="2 MB"):
+        store.save_run(run)
