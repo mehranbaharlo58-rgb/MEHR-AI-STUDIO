@@ -1,12 +1,12 @@
 """SQLite regression coverage for the additive D1 v2 workflow migration."""
 
-import pathlib
+import os
 import sqlite3
 import unittest
 
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATIONS = ROOT / "cloudflare" / "d1-migrations"
+ROOT = os.path.dirname(os.path.dirname(__file__))
+MIGRATIONS = os.path.join(ROOT, "cloudflare", "d1-migrations")
 
 
 class D1WorkflowMigrationTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class D1WorkflowMigrationTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript((MIGRATIONS / "0001_initial.sql").read_text())
+        self.db.executescript(open(os.path.join(MIGRATIONS, "0001_initial.sql"), encoding="utf-8").read())
         self.db.execute("INSERT INTO tenants(tenant_id) VALUES('tenant-a')")
         self.db.execute(
             """
@@ -25,7 +25,7 @@ class D1WorkflowMigrationTests(unittest.TestCase):
             """
         )
         self.db.commit()
-        self.migration = (MIGRATIONS / "0002_domain_workflows.sql").read_text()
+        self.migration = open(os.path.join(MIGRATIONS, "0002_domain_workflows.sql"), encoding="utf-8").read()
         self.db.executescript(self.migration)
 
     def tearDown(self):
