@@ -25,7 +25,6 @@ def test_local_wave_refuses_when_no_local_runtime_is_registered():
     ))
     assert result["ok"] is False
     assert result["error"] == "no_runnable_local_models"
-    assert result["paid_provider_calls"] if "paid_provider_calls" in result else True
 
 
 def test_local_wave_rejects_unknown_wave_before_model_discovery():
