@@ -125,6 +125,15 @@ async def execute_local_agent_wave(
     }
 
 
+def _summarize_agent_result(item: dict) -> str:
+    output = item.get("output") or {}
+    text = output.get("text", "") if isinstance(output, dict) else str(output)
+    return (
+        f"{item.get('agent_id', 'unknown')} [{item.get('status', 'unknown')}]: "
+        f"{text[:900]}"
+    )
+
+
 
 async def execute_local_agent_project(
     goal: str,
@@ -230,14 +239,9 @@ async def execute_local_agent_project(
             ]
             state["waves"].append({"wave_number": wave_number, "result": result})
 
-        summaries = []
-        for item in result.get("results", []):
-            output = item.get("output") or {}
-            text = output.get("text", "") if isinstance(output, dict) else str(output)
-            summaries.append(
-                f"{item.get('agent_id', 'unknown')} [{item.get('status', 'unknown')}]: "
-                f"{text[:900]}"
-            )
+        summaries = [
+            _summarize_agent_result(item) for item in result.get("results", [])
+        ]
         accumulated_context = (
             accumulated_context
             + "\n\nPrior specialist wave results (model-generated; verify before acting):\n"
