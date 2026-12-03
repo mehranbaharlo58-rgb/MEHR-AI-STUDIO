@@ -48,7 +48,7 @@ async function readSignedTenantJson(request, env, tenantId, pathname) {
   }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
   const digestHex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\\n");
+  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\n");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
   );
