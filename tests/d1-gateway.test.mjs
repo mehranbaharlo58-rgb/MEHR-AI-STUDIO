@@ -300,7 +300,7 @@ test("v2 Image Studio reserve writes spend, job, credits, and ledger in one D1 b
   assert.match(statements[2].sql, /UPDATE image_credit_accounts/);
   assert.match(statements[3].sql, /INSERT INTO image_credit_ledger/);
   assert.ok(statements.every((statement) => statement.values.length > 0));
-  assert.match(statements[0].sql, /V2_GLOBAL_MONTHLY/ === true ? /V2_GLOBAL_MONTHLY/ : /utc_month/);
+  assert.match(statements[0].sql, /utc_month/);
 });
 
 test("v2 Image Studio reserve fails closed when tenant credit or spend gate inserts nothing", async () => {
