@@ -60,6 +60,9 @@ def build_image_manager(tenant_id: str = "default") -> ImageGenerationManager:
     elif storage_backend != "local":
         raise RuntimeError("MEHR_IMAGE_STORAGE_BACKEND must be 'local' or 'r2'")
     credits_per_image = int(os.getenv("MEHR_IMAGE_CREDITS_PER_IMAGE", "1"))
+    paid_generation_raw = os.getenv("MEHR_IMAGE_PAID_GENERATION_ENABLED", "false").strip().lower()
+    if paid_generation_raw not in {"true", "false"}:
+        raise RuntimeError("MEHR_IMAGE_PAID_GENERATION_ENABLED must be 'true' or 'false'")
     return ImageGenerationManager(
         registry=AIRegistry(models),
         adapters=adapters,
@@ -67,4 +70,5 @@ def build_image_manager(tenant_id: str = "default") -> ImageGenerationManager:
         asset_directory=asset_directory,
         credits_per_image=credits_per_image,
         asset_storage=asset_storage,
+        paid_generation_enabled=paid_generation_raw == "true",
     )
