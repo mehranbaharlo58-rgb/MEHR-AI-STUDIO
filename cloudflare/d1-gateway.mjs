@@ -31,6 +31,34 @@ function authorized(request, env) {
 function ownerAuthorized(request, env) {
   return tokenMatches(request, env.OWNER_TOKEN);
 }
+async function readSignedTenantJson(request, env, tenantId, pathname) {
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (declared > MAX_BODY_BYTES) return { error: "request_too_large" };
+  const raw = new Uint8Array(await request.arrayBuffer());
+  if (raw.byteLength > MAX_BODY_BYTES) return { error: "request_too_large" };
+  const timestamp = request.headers.get("X-Mehr-Timestamp") || "";
+  const signature = request.headers.get("X-Mehr-Signature") || "";
+  const secret = typeof env.TENANT_SIGNING_SECRET === "string" ? env.TENANT_SIGNING_SECRET : "";
+  if (secret.length < 32 || !/^[1-9][0-9]{0,11}$/.test(timestamp)
+    || !/^[a-f0-9]{64}$/.test(signature)) return { error: "invalid_tenant_signature" };
+  const now = Math.floor(Date.now() / 1000);
+  const signedAt = Number(timestamp);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(now - signedAt) > 300) {
+    return { error: "stale_tenant_signature" };
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+  const digestHex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\\n");
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
+  );
+  const signatureBytes = new Uint8Array(signature.match(/.{2}/g).map((part) => Number.parseInt(part, 16)));
+  const valid = await crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(canonical));
+  if (!valid) return { error: "invalid_tenant_signature" };
+  if (raw.byteLength === 0) return { body: {} };
+  try { return { body: JSON.parse(new TextDecoder().decode(raw)) }; }
+  catch { return { error: "invalid_json" }; }
+}
 async function readJson(request) {
   const declared = Number(request.headers.get("Content-Length") || 0);
   if (declared > MAX_BODY_BYTES) return null;
@@ -213,8 +241,10 @@ export default {
     if (url.pathname === "/internal/v1/jobs/status" && request.method === "POST") {
       const tenantId = request.headers.get("X-Mehr-Tenant") || "";
       if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
-      const body = await readJson(request);
-      if (body === null) return reply({ ok: false, error: "request_too_large" }, 413);
+      const signed = await readSignedTenantJson(request, env, tenantId, url.pathname);
+      if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
+      if (signed.error) return reply({ ok: false, error: signed.error }, 401);
+      const body = signed.body;
       if (!body || typeof body !== "object" || Array.isArray(body)
         || !ID_RE.test(body.job_id || "")
         || !["submitting","unknown","submitted","failed"].includes(body.status)
@@ -228,8 +258,10 @@ export default {
     }
     const tenantId = request.headers.get("X-Mehr-Tenant") || "";
     if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
-    const body = await readJson(request);
-    if (body === null) return reply({ ok: false, error: "request_too_large" }, 413);
+    const signed = await readSignedTenantJson(request, env, tenantId, url.pathname);
+    if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
+    if (signed.error) return reply({ ok: false, error: signed.error }, 401);
+    const body = signed.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return reply({ ok: false, error: "invalid_json" }, 400);
     }
