@@ -189,3 +189,24 @@ class LiveKitAgentRuntime:
                         await asyncio.wait_for(
                             result, timeout=self._cleanup_timeout
                         )
+
+
+def register_livekit_agent(
+    server: Any,
+    runtime: LiveKitAgentRuntime,
+    *,
+    agent_name: str = "mehr-ai-studio",
+) -> Any:
+    """Register the runtime as a LiveKit Agents rtc_session entrypoint."""
+    if not isinstance(agent_name, str) or not _IDENTIFIER_RE.fullmatch(agent_name):
+        raise ValueError("agent_name must be a safe 1-128 character identifier")
+    rtc_session = getattr(server, "rtc_session", None)
+    if not callable(rtc_session):
+        raise TypeError("server must expose a callable rtc_session decorator")
+
+    decorator = rtc_session(agent_name=agent_name)
+
+    async def entrypoint(ctx: ShutdownContext) -> None:
+        await runtime.run(ctx)
+
+    return decorator(entrypoint)
