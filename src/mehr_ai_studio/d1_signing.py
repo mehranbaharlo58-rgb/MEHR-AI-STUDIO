@@ -38,7 +38,7 @@ def build_tenant_signature_headers(
         raise ValueError("timestamp must be a positive Unix-seconds integer")
 
     body_digest = hashlib.sha256(body).hexdigest()
-    canonical = "\\n".join(
+    canonical = "\n".join(
         (method.upper(), path, tenant_id, str(signed_at), body_digest)
     ).encode("utf-8")
     signature = hmac.new(secret.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
