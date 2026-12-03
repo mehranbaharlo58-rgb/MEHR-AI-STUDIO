@@ -249,3 +249,25 @@ def test_v2_image_asset_list_rejects_unbounded_limit():
     api = client(lambda request: httpx.Response(200, json={"ok": True}))
     with pytest.raises(ValueError, match="between 1 and 100"):
         api.list_image_assets(limit=101)
+
+
+def test_v2_hoosha_reconciliation_candidates_use_signed_tenant_route():
+    seen = []
+    def handler(request):
+        seen.append((request.url.path, json.loads(request.content)))
+        assert request.headers["X-Mehr-Signature"]
+        return httpx.Response(200, json={"ok": True, "items": [{"status": "unknown"}]})
+    result = client(handler).list_hoosha_reconciliation_candidates(
+        limit=20, statuses=("submitting", "unknown"),
+    )
+    assert result["items"][0]["status"] == "unknown"
+    assert seen == [(
+        "/internal/v2/hoosha/jobs/reconcile",
+        {"limit": 20, "statuses": ["submitting", "unknown"]},
+    )]
+
+
+def test_v2_hoosha_reconciliation_client_rejects_invalid_statuses():
+    api = client(lambda request: httpx.Response(200, json={"ok": True}))
+    with pytest.raises(ValueError, match="unique tuple"):
+        api.list_hoosha_reconciliation_candidates(statuses=("submitted",))
