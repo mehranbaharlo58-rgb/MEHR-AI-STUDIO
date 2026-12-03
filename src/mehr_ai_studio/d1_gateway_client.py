@@ -189,6 +189,8 @@ class D1GatewayClient:
         ):
             self._require_name(name, value)
         self._require_positive_int("credits_to_reserve", credits_to_reserve)
+        if credits_to_reserve > 1_000_000_000:
+            raise ValueError("credits_to_reserve exceeds the allowed bound")
         self._require_positive_int("quote_usd_micros", quote_usd_micros)
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 8000:
             raise ValueError("prompt must contain between 1 and 8000 characters")
@@ -290,6 +292,8 @@ class D1GatewayClient:
         if not isinstance(request_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", request_sha256):
             raise ValueError("request_sha256 must be a lowercase SHA-256 hex digest")
         self._require_positive_int("expected_credits", expected_credits)
+        if expected_credits > 1_000_000_000:
+            raise ValueError("expected_credits exceeds the allowed bound")
         self._require_positive_int("quote_usd_micros", quote_usd_micros)
         if not isinstance(pricing_source, str) or not 1 <= len(pricing_source) <= 256:
             raise ValueError("invalid pricing_source")
