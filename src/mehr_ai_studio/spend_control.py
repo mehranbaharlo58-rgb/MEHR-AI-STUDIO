@@ -8,9 +8,57 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
+
+
+
+class ImageCostQuoteProvider(Protocol):
+    """Server-side source of versioned, upper-bound image cost quotes."""
+
+    def quote_for(self, *, provider_id: str, model_id: str) -> TrustedImageCostQuote: ...
+
+
+class EnvironmentImageCostQuoteProvider:
+    """Owner-configured fixed upper-bound quote for one exact provider model.
+
+    This is not a live provider price API. Owners must verify the configured
+    maximum against the provider's current pricing and update the version.
+    """
+
+    def __init__(
+        self, *, provider_id: str, model_id: str, pricing_version: str,
+        source: str, max_cost_usd_micros: int, ttl_seconds: int = 120,
+    ) -> None:
+        if not all(isinstance(item, str) and item.strip() for item in (
+            provider_id, model_id, pricing_version, source
+        )):
+            raise ValueError("provider, model, pricing version, and source are required")
+        if isinstance(max_cost_usd_micros, bool) or not isinstance(max_cost_usd_micros, int) or max_cost_usd_micros <= 0:
+            raise ValueError("max_cost_usd_micros must be a positive integer")
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 900:
+            raise ValueError("quote TTL must be between 1 and 900 seconds")
+        self.provider_id = provider_id.strip()
+        self.model_id = model_id.strip()
+        self.pricing_version = pricing_version.strip()
+        self.source = source.strip()
+        self.max_cost_usd_micros = max_cost_usd_micros
+        self.ttl_seconds = ttl_seconds
+
+    def quote_for(self, *, provider_id: str, model_id: str) -> TrustedImageCostQuote:
+        if provider_id != self.provider_id or model_id != self.model_id:
+            raise SpendControlError("no_trusted_price_for_provider_model")
+        now = datetime.now(UTC)
+        return TrustedImageCostQuote(
+            quote_id=f"{self.pricing_version}:{self.provider_id}:{self.model_id}:{now.timestamp():.6f}",
+            provider_id=self.provider_id,
+            model_id=self.model_id,
+            pricing_version=self.pricing_version,
+            max_cost_usd_micros=self.max_cost_usd_micros,
+            expires_at=now + timedelta(seconds=self.ttl_seconds),
+            source=self.source,
+        )
 
 
 class SpendControlError(RuntimeError):
@@ -253,8 +301,16 @@ class SQLiteSpendBudget:
     def mark_unknown(self, tenant_id: str, job_id: str) -> None:
         self._transition(tenant_id, job_id, "unknown")
 
+    def mark_unknown_on(self, db: sqlite3.Connection, tenant_id: str, job_id: str) -> None:
+        self._transition_on(db, tenant_id, job_id, "unknown")
+
     def release_confirmed_pre_provider_failure(self, tenant_id: str, job_id: str) -> None:
         self._transition(tenant_id, job_id, "released")
+
+    def release_confirmed_pre_provider_failure_on(
+        self, db: sqlite3.Connection, tenant_id: str, job_id: str
+    ) -> None:
+        self._transition_on(db, tenant_id, job_id, "released")
 
     def settle(
         self, tenant_id: str, job_id: str, actual_cost_usd_micros: int
@@ -308,6 +364,36 @@ class SQLiteSpendBudget:
             raise
         finally:
             db.close()
+
+    def _transition_on(
+        self, db: sqlite3.Connection, tenant_id: str, job_id: str, target: str
+    ) -> None:
+        if target not in {"unknown", "released"}:
+            raise SpendControlError("invalid_spend_state")
+        row = db.execute(
+            "SELECT * FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
+            (tenant_id, job_id),
+        ).fetchone()
+        if row is None:
+            raise SpendControlError("spend_reservation_not_found")
+        if row["state"] == target:
+            return
+        if row["state"] in {"released", "settled"}:
+            raise SpendControlError("terminal_spend_reservation_state")
+        now = datetime.now(UTC).isoformat()
+        db.execute(
+            "UPDATE image_spend_reservations SET state=?,updated_at=? WHERE tenant_id=? AND job_id=?",
+            (target, now, tenant_id, job_id),
+        )
+        if target == "released":
+            db.execute(
+                """
+                INSERT INTO image_spend_ledger(
+                    tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at
+                ) VALUES(?,?, 'release', ?, ?, ?)
+                """,
+                (tenant_id, job_id, 0, row["quote_id"], now),
+            )
 
     def _transition(self, tenant_id: str, job_id: str, target: str) -> None:
         if target not in {"unknown", "released"}:
