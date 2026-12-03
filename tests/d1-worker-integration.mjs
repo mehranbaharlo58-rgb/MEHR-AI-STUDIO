@@ -177,6 +177,22 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
       },
     ],
   };
+  const invalidBatch = {
+    ...assetBatchPayload,
+    assets: [
+      assetBatchPayload.assets[0],
+      { ...assetBatchPayload.assets[1], storage_key: "tenant-b/assets/cross-tenant.png" },
+    ],
+  };
+  const rejectedBatch = await tenantRequest("/internal/v2/image/assets/record", tenantA, invalidBatch);
+  assert.equal(rejectedBatch.status, 422);
+  const stillRunning = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
+    job_id: imagePayload.job_id,
+  });
+  const stillRunningBody = await json(stillRunning);
+  assert.equal(stillRunningBody.job.status, "running");
+  assert.equal(stillRunningBody.assets.length, 0);
+
   const assetBatch = await tenantRequest("/internal/v2/image/assets/record", tenantA, assetBatchPayload);
   assert.equal(assetBatch.status, 201);
   assert.equal((await json(assetBatch)).asset_ids.length, 2);
@@ -184,6 +200,15 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   const assetReplay = await tenantRequest("/internal/v2/image/assets/record", tenantA, assetBatchPayload);
   assert.equal(assetReplay.status, 200);
   assert.equal((await json(assetReplay)).reused, true);
+
+  const conflictingReplay = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
+    ...assetBatchPayload,
+    assets: [
+      assetBatchPayload.assets[0],
+      { ...assetBatchPayload.assets[1], byte_size: 4096 },
+    ],
+  });
+  assert.equal(conflictingReplay.status, 409);
 
   const recovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
     job_id: imagePayload.job_id,
