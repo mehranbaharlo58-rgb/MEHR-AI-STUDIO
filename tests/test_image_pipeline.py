@@ -76,6 +76,25 @@ class FakeAdapter:
         )
 
 
+class OutputCountAdapter(FakeAdapter):
+    def __init__(self, output_count: int):
+        super().__init__()
+        self.output_count = output_count
+
+    def generate_image(self, *, model_id, prompt, response_format="b64_json"):
+        self.calls += 1
+        raw = b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-payload"
+        encoded = base64.b64encode(raw).decode()
+        return ImageGenerationResult(
+            provider_id="test-provider",
+            model_id=model_id,
+            outputs=tuple(
+                ImageOutputContract(b64_json=encoded)
+                for _ in range(self.output_count)
+            ),
+        )
+
+
 def setup_manager(tmp_path: Path, adapter=None):
     provider = adapter or FakeAdapter()
     registry = AIRegistry([model()])
@@ -225,6 +244,30 @@ def test_success_settles_credit_and_saves_asset(tmp_path):
     assets = manager.list_assets("tenant-a")
     assert len(assets) == 1 and assets[0]["mime_type"] == "image/png"
     assert manager.read_asset("tenant-a", assets[0]["asset_id"])["data"].startswith(b"\x89PNG")
+    assert adapter.calls == 1
+
+
+@pytest.mark.parametrize("output_count", [0, 2])
+def test_unexpected_provider_output_count_never_settles_under_reserved_credits(
+    tmp_path, output_count
+):
+    adapter = OutputCountAdapter(output_count)
+    manager, _ = setup_manager(tmp_path, adapter)
+    manager.grant_credits("tenant-a", 2, "grant-output-count")
+    job = manager.create_job(
+        tenant_id="tenant-a",
+        catalog_model_id="test-image-model",
+        prompt="house",
+        idempotency_key=f"request-output-count-{output_count}",
+    )
+
+    result = manager.execute_job("tenant-a", job["job_id"])
+
+    assert result["status"] == "reconcile_required"
+    assert result["error_code"] == "post_request_outcome_unknown"
+    assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
+    assert manager.list_assets("tenant-a") == []
+    assert manager.spend_budget.get("tenant-a", job["job_id"])["state"] == "unknown"
     assert adapter.calls == 1
 
 
