@@ -143,14 +143,15 @@ async def execute_local_agent_project(
     if resume_run_id:
         if run_store is None:
             return {"ok": False, "error": "agent_run_store_not_configured"}
-        state = run_store.read_run(resume_run_id, tenant_id=tenant_id)
+        state = run_store.claim_blocked_run(resume_run_id, tenant_id=tenant_id)
         if state is None:
-            return {"ok": False, "error": "agent_run_not_found"}
-        if state.get("status") != "blocked":
+            current = run_store.read_run(resume_run_id, tenant_id=tenant_id)
+            if current is None:
+                return {"ok": False, "error": "agent_run_not_found"}
             return {
                 "ok": False,
                 "error": "agent_run_not_resumable",
-                "status": state.get("status"),
+                "status": current.get("status"),
             }
         goal = state["goal"]
         wave_results = [
@@ -159,8 +160,6 @@ async def execute_local_agent_project(
         ]
         accumulated_context = state.get("checkpoint_context", "")
         start_wave = state.get("completed_waves", 0) + 1
-        state["status"] = "running"
-        state["error"] = None
     else:
         if not goal.strip():
             return {"ok": False, "error": "goal_must_not_be_empty"}
