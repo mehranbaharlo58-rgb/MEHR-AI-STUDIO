@@ -31,9 +31,33 @@ function validString(value, regex = ID_RE, max = 128) {
 }
 async function readBody(request) {
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > MAX_BODY_BYTES) return { error: "request_too_large", status: 413 };
-  const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.byteLength > MAX_BODY_BYTES) return { error: "request_too_large", status: 413 };
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return { error: "request_too_large", status: 413 };
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return { error: "invalid_json", status: 400 };
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return { error: "request_too_large", status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "invalid_json", status: 400 };
+  }
+  const raw = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    raw.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   try {
     const body = JSON.parse(new TextDecoder().decode(raw));
     if (!body || typeof body !== "object" || Array.isArray(body)) {
