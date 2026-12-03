@@ -100,7 +100,7 @@ class TestD1StagingSchema(unittest.TestCase):
                            'image.generate', 'provider', 'model', 'prepared')"""
             )
 
-        connection.execute("INSERT INTO tenants (tenant_id) VALUES ('tenant-a')")
+        connection.execute("INSERT INTO tenants (tenant_id, label, status) VALUES ('tenant-a', 'Test tenant', 'active')")
         values = (
             "job-1", "tenant-a", "idem-1", "hash-1",
             "image.generate", "provider", "model", "prepared",
@@ -114,7 +114,7 @@ class TestD1StagingSchema(unittest.TestCase):
 
     def test_failed_job_insert_rolls_back_its_preceding_spend_reservation(self) -> None:
         connection = database()
-        connection.execute("INSERT INTO tenants (tenant_id) VALUES ('tenant-a')")
+        connection.execute("INSERT INTO tenants (tenant_id, label, status) VALUES ('tenant-a', 'Test tenant', 'active')")
         connection.execute(
             """INSERT INTO jobs
                (job_id, tenant_id, idempotency_key, request_hash, tool,
@@ -145,7 +145,7 @@ class TestD1StagingSchema(unittest.TestCase):
 
     def test_budget_ledger_uses_actual_cost_after_settlement(self) -> None:
         connection = database()
-        connection.execute("INSERT INTO tenants (tenant_id) VALUES ('tenant-a')")
+        connection.execute("INSERT INTO tenants (tenant_id, label, status) VALUES ('tenant-a', 'Test tenant', 'active')")
         connection.execute(
             """INSERT INTO jobs
                (job_id, tenant_id, idempotency_key, request_hash, tool,
