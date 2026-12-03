@@ -261,6 +261,48 @@ def test_existing_ledger_schema_is_migrated_for_settlement_audit(tmp_path):
     assert {"evidence_reference", "actor_id"}.issubset(columns)
 
 
+
+def test_reconciliation_queue_lists_only_reserved_and_unknown(tmp_path):
+    guard = budget(tmp_path)
+    for job_id in ("reserved", "unknown", "settled", "released"):
+        guard.reserve(
+            tenant_id="tenant-a", job_id=job_id, provider_id="provider-a",
+            model_id="model-a", quote=quote(10, quote_id=f"quote-{job_id}"),
+        )
+    guard.mark_unknown("tenant-a", "unknown")
+    guard.settle(
+        "tenant-a", "settled", 7,
+        evidence_reference="invoice:line-1", actor_id="operator:1",
+    )
+    guard.release_confirmed_pre_provider_failure(
+        "tenant-a", "released",
+        evidence_reference="confirmed-no-request", actor_id="system:test",
+    )
+    items = guard.list_reconciliation()
+    assert {item["job_id"] for item in items} == {"reserved", "unknown"}
+
+
+def test_release_writes_evidence_and_actor_to_ledger(tmp_path):
+    guard = budget(tmp_path)
+    guard.reserve(
+        tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
+        model_id="model-a", quote=quote(10),
+    )
+    guard.release_confirmed_pre_provider_failure(
+        "tenant-a", "job-1",
+        evidence_reference="confirmed-pre-provider-failure:adapter_missing",
+        actor_id="system:image-pipeline",
+    )
+    with guard._connect() as db:
+        event = db.execute(
+            "SELECT evidence_reference,actor_id FROM image_spend_ledger "
+            "WHERE tenant_id=? AND job_id=? AND event_type='release'",
+            ("tenant-a", "job-1"),
+        ).fetchone()
+    assert event["evidence_reference"] == "confirmed-pre-provider-failure:adapter_missing"
+    assert event["actor_id"] == "system:image-pipeline"
+
+
 def test_concurrent_reservations_cannot_exceed_global_daily_limit(tmp_path):
     guard = budget(tmp_path, limits(
         tenant_daily_usd_micros=1000,
