@@ -201,13 +201,20 @@ async def execute_local_agent_project(
     for wave_number in range(start_wave, 4):
         if state is not None:
             persist("running", wave_number)
-        result = await execute_local_agent_wave(
-            goal,
-            registry_store=registry_store,
-            wave_number=wave_number,
-            context=accumulated_context,
-            confirmed=True,
-        )
+        try:
+            result = await execute_local_agent_wave(
+                goal,
+                registry_store=registry_store,
+                wave_number=wave_number,
+                context=accumulated_context,
+                confirmed=True,
+            )
+        except Exception as exc:  # noqa: BLE001 - persist unexpected wave failures for recovery
+            result = {
+                "ok": False,
+                "error": "agent_wave_execution_exception",
+                "exception_type": type(exc).__name__,
+            }
         if not result.get("ok"):
             if state is not None:
                 # The failed wave is retained for diagnosis but is not a
