@@ -47,6 +47,7 @@ def grant(**overrides):
         "session_id": "session_1",
         "room_name": "room_1",
         "participant_identity": "user_1",
+        "microphone_consent": True,
     }
     values.update(overrides)
     return LiveSessionGrant(**values)
@@ -268,3 +269,18 @@ def test_agent_builder_failure_still_cleans_up_session():
     with pytest.raises(RuntimeError, match="agent configuration failed"):
         run(runtime.run(FakeContext()))
     assert session.shutdown_called
+
+
+
+def test_microphone_is_rejected_without_explicit_consent():
+    async def authorize(_ctx):
+        return grant(microphone_consent=False)
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: FakeSession(**kwargs),
+        room_options_factory=fake_room_options,
+    )
+    with pytest.raises(LiveSessionRejected, match="microphone input"):
+        run(runtime.run(FakeContext()))
