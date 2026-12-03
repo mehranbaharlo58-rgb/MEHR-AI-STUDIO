@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from .d1_gateway_client import D1GatewayClient, D1GatewayError
+from .d1_gateway_client import D1GatewayError
 if TYPE_CHECKING:\n    from .hoosha_mcp import MediaJob\n    from .hoosha_spend import TrustedUsdQuote
 
 
@@ -29,8 +29,12 @@ class D1HooshaJobStore:
     manages_usd_spend = True
 
     def __init__(self, client: D1GatewayClient) -> None:
-        if not isinstance(client, D1GatewayClient):
-            raise TypeError("client must be a D1GatewayClient")
+        required = (
+            "tenant_id", "reserve_hoosha_job", "update_hoosha_job_status",
+            "get_hoosha_job", "list_hoosha_reconciliation_candidates",
+        )
+        if any(not hasattr(client, name) for name in required):
+            raise TypeError("client must implement the typed D1 Hoosha gateway methods")
         self._client = client
 
     async def reserve(
