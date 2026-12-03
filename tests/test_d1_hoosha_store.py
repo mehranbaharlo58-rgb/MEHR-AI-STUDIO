@@ -162,6 +162,28 @@ def test_update_persists_submitting_and_unknown_states():
     assert [call[1]["status"] for call in client.calls] == ["submitting", "unknown"]
 
 
+def test_d1_media_job_record_matches_the_runtime_protocol_field_contract():
+    from dataclasses import fields
+
+    from mehr_ai_studio.d1_hoosha_store import D1HooshaMediaJob
+
+    assert [field.name for field in fields(D1HooshaMediaJob)] == [
+        "tenant_id",
+        "user_id",
+        "idempotency_key",
+        "tool_name",
+        "request_sha256",
+        "expected_credits",
+        "approval_id",
+        "quote_id",
+        "status",
+        "provider_generation_id",
+        "credits_charged",
+        "result",
+        "failure_code",
+    ]
+
+
 def test_get_and_reconciliation_restore_tenant_scoped_media_jobs():
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
