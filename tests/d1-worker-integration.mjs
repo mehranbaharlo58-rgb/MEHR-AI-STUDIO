@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 
 const baseUrl = process.env.MEHR_D1_TEST_URL || "http://127.0.0.1:8787";
 const gatewayToken = process.env.GATEWAY_TOKEN;
@@ -14,25 +14,26 @@ const tenantA = "ci-tenant-a";
 const tenantB = "ci-tenant-b";
 const concurrencyTenant = "ci-tenant-concurrency";
 
-function signedHeaders(method, path, tenantId, rawBody) {
+function signedHeaders(method, path, tenantId, rawBody, nonce = randomUUID().replaceAll("-", "")) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const digest = createHash("sha256").update(rawBody).digest("hex");
-  const canonical = [method, path, tenantId, timestamp, digest].join("\n");
+  const canonical = [method, path, tenantId, timestamp, nonce, digest].join("\n");
   const signature = createHmac("sha256", signingSecret).update(canonical).digest("hex");
   return {
     Authorization: `Bearer ${gatewayToken}`,
     "Content-Type": "application/json",
     "X-Mehr-Tenant": tenantId,
     "X-Mehr-Timestamp": timestamp,
+    "X-Mehr-Nonce": nonce,
     "X-Mehr-Signature": signature,
   };
 }
 
-async function tenantRequest(path, tenantId, payload) {
+async function tenantRequest(path, tenantId, payload, nonce) {
   const rawBody = JSON.stringify(payload);
   return fetch(new URL(path, baseUrl), {
     method: "POST",
-    headers: signedHeaders("POST", path, tenantId, rawBody),
+    headers: signedHeaders("POST", path, tenantId, rawBody, nonce),
     body: rawBody,
   });
 }
@@ -78,6 +79,17 @@ test("real local Worker health requires auth and reports migrated v2 schema", as
   assert.deepEqual(await json(response), {
     ok: true, service: "mehr-d1-staging-gateway", schema: 2, v2_ready: true,
   });
+});
+
+
+test("signed tenant nonce is one-time across v2 requests", async () => {
+  const nonce = "a".repeat(32);
+  const path = "/internal/v2/image/jobs/get";
+  const first = await tenantRequest(path, tenantA, { job_id: "missing-job-for-replay-test" }, nonce);
+  assert.equal(first.status, 404);
+  const replay = await tenantRequest(path, tenantA, { job_id: "missing-job-for-replay-test" }, nonce);
+  assert.equal(replay.status, 409);
+  assert.equal((await json(replay)).error, "tenant_request_replay");
 });
 
 test("owner credit grant is audited and idempotent in local D1", async () => {
