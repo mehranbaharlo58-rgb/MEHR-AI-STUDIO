@@ -185,7 +185,7 @@ test("reserves spend and job in one D1 batch", async () => {
 });
 test("fails closed when the atomic spend gate inserts no reservation", async () => {
   const db = {
-    prepare(sql) { return { sql, bind() { return this; } }; },
+    prepare(sql) { return { sql, bind() { return this; }, async run() { return { meta: { changes: 1 } }; } }; },
     async batch() { return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }]; },
   };
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env({ DB: db }));
@@ -194,7 +194,7 @@ test("fails closed when the atomic spend gate inserts no reservation", async () 
 test("rejects over-limit quote before database writes", async () => {
   let batched = false;
   const db = {
-    prepare(sql) { return { sql, bind() { return this; } }; },
+    prepare(sql) { return { sql, bind() { return this; }, async run() { return { meta: { changes: 1 } }; } }; },
     async batch() { batched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", {
@@ -248,7 +248,7 @@ test("settlement replay is idempotent only for identical evidence and amount", a
   const db = {
     prepare(sql) {
       return {
-        bind() { return this; },
+        bind() { return this; }, async run() { return { meta: { changes: 1 } }; },
         async first() { return { state: "settled", actual_usd_micros: 90000, evidence_ref: "invoice-2026-001", settled_by: "owner-1" }; },
       };
     },
@@ -299,7 +299,7 @@ test("unknown job outcomes cannot release reserved spend", async () => {
 test("settled actual cost, not original quote, is used in future budget sums", async () => {
   const statements = [];
   const db = {
-    prepare(sql) { if (!sql.includes("tenant_request_nonces")) statements.push(sql); return { bind() { return this; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) statements.push(sql); return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; } }; },
     async batch() { return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
   };
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env({ DB: db }));
@@ -413,7 +413,7 @@ test("v2 Hoosha idempotency replay returns existing job without another batch", 
 test("v2 Hoosha rejects approval reuse conflicts and malformed request hashes", async () => {
   let touched = false;
   const db = {
-    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; }, async first() { return null; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reserve", {
@@ -522,7 +522,7 @@ test("v2 owner settlement replay rejects conflicting evidence", async () => {
   const db = {
     prepare() {
       return {
-        bind() { return this; },
+        bind() { return this; }, async run() { return { meta: { changes: 1 } }; },
         async first() { return { state: "settled", actual_usd_micros: 100, evidence_reference: "invoice-a", actor_id: "owner-1" }; },
       };
     },
@@ -558,7 +558,7 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
 test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
   let touched = false;
   const db = {
-    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; }, async first() { return null; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
@@ -595,7 +595,7 @@ test("v2 Hoosha status persists provider result and charged credits", async () =
 test("v2 Hoosha rejects oversized provider result before D1 writes", async () => {
   let touched = false;
   const db = {
-    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
