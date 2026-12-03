@@ -5,9 +5,9 @@ import hashlib
 import json
 import os
 import sqlite3
-from typing import Any
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 
 class HooshaSpendError(RuntimeError):
