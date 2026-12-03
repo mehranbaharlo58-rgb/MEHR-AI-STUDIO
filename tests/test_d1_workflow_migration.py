@@ -16,7 +16,7 @@ class D1WorkflowMigrationTests(unittest.TestCase):
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript((MIGRATIONS / "0001_initial.sql").read_text(encoding="utf-8"))
-        self.db.execute("INSERT INTO tenants(tenant_id) VALUES('tenant-a')")
+        self.db.execute("INSERT INTO tenants(tenant_id,label,status) VALUES('tenant-a','Test tenant','active')")
         self.db.execute(
             """
             INSERT INTO jobs(
