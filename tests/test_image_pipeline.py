@@ -264,7 +264,7 @@ def test_unexpected_provider_output_count_never_settles_under_reserved_credits(
     result = manager.execute_job("tenant-a", job["job_id"])
 
     assert result["status"] == "reconcile_required"
-    assert result["error_code"] == "post_request_outcome_unknown"
+    assert result["error_code"] == "provider_output_count_mismatch"
     assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 2}
     assert manager.list_assets("tenant-a") == []
     assert manager.spend_budget.get("tenant-a", job["job_id"])["state"] == "unknown"
