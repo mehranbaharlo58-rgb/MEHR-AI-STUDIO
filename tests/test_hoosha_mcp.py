@@ -84,9 +84,25 @@ class MemoryJobStore:
 
 
 class SharedSpendJobStore(MemoryJobStore):
+    manages_usd_spend = True
+
     async def reserve(self, job, *, usd_quote=None, spend_budget=None):
         assert spend_budget is self
         return await super().reserve(job, usd_quote=usd_quote, spend_budget=spend_budget)
+
+
+
+def test_connector_rejects_split_d1_job_and_spend_store():
+    store = SharedSpendJobStore()
+    with pytest.raises(ValueError, match="shared_job_store_must_also_be_spend_budget"):
+        HooshaMCPConnector(
+            FakeSession(),
+            store,
+            approval_authority=TEST_AUTHORITY,
+            usd_quote_provider=FixedUsdQuoteProvider(),
+            spend_budget=make_budget(),
+        )
+
 
 
 def test_connector_passes_same_store_as_job_and_d1_spend_capability():
