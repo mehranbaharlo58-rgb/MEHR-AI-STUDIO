@@ -60,6 +60,14 @@ test("requires a valid HMAC tenant signature for tenant-scoped endpoints", async
   assert.equal(response.status, 201);
 });
 
+test("fails closed when the nonce store lacks D1 write support", async () => {
+  const db = { prepare() { return { bind() { return this; } }; } };
+  await assert.rejects(
+    gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env({ DB: db })),
+    /nonce_store_unavailable/,
+  );
+});
+
 test("rejects oversized v1 signed request while streaming before D1 access", async () => {
   const raw = JSON.stringify({ padding: "x".repeat(17 * 1024) });
   const timestamp = String(Math.floor(Date.now() / 1000));
