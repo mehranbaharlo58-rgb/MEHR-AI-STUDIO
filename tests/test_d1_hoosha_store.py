@@ -43,7 +43,7 @@ class FakeD1Client:
     tenant_id = "tenant-a"
 
     def __init__(self):
-        self.reservation = {"ok": True, "status": "prepared", "reused": False}
+        self.reservation = {"ok": True, "job_id": "idem-1", "status": "prepared", "reused": False}
         self.job = {
             "idempotency_key": "idem-1",
             "user_id": "user-1",
@@ -114,6 +114,32 @@ def test_reserve_delegates_usd_and_job_atomically_to_d1():
     assert payload["approval_id"] == "approval-1"
 
 
+def test_reserve_rejects_response_for_a_different_job_identity():
+    client = FakeD1Client()
+    client.reservation = {
+        "ok": True,
+        "job_id": "another-job",
+        "status": "prepared",
+        "reused": False,
+    }
+    store = D1HooshaJobStore(client)
+    with pytest.raises(D1HooshaStoreError, match="d1_reservation_response_invalid"):
+        asyncio.run(store.reserve(sample_job(), usd_quote=sample_quote(), spend_budget=store))
+
+
+def test_reused_reservation_requires_a_known_persisted_state():
+    client = FakeD1Client()
+    client.reservation = {
+        "ok": True,
+        "job_id": "idem-1",
+        "status": "blocked",
+        "reused": True,
+    }
+    store = D1HooshaJobStore(client)
+    with pytest.raises(D1HooshaStoreError, match="d1_reservation_response_invalid"):
+        asyncio.run(store.reserve(sample_job(), usd_quote=sample_quote(), spend_budget=store))
+
+
 def test_reserve_rejects_job_from_another_tenant_before_gateway_call():
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
@@ -134,7 +160,7 @@ def test_update_rejects_job_from_another_tenant_before_gateway_call():
 
 def test_duplicate_reservation_is_not_reported_as_new():
     client = FakeD1Client()
-    client.reservation = {"ok": True, "status": "prepared", "reused": True}
+    client.reservation = {"ok": True, "job_id": "idem-1", "status": "prepared", "reused": True}
     store = D1HooshaJobStore(client)
     assert not asyncio.run(store.reserve(sample_job(), usd_quote=sample_quote(), spend_budget=store))
 
