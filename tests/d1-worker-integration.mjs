@@ -20,7 +20,7 @@ function signedHeaders(method, path, tenantId, rawBody) {
   const canonical = [method, path, tenantId, timestamp, digest].join("\n");
   const signature = createHmac("sha256", signingSecret).update(canonical).digest("hex");
   return {
-    Authorization: \`Bearer \${gatewayToken}\`,
+    Authorization: `Bearer ${gatewayToken}`,
     "Content-Type": "application/json",
     "X-Mehr-Tenant": tenantId,
     "X-Mehr-Timestamp": timestamp,
@@ -40,7 +40,7 @@ async function ownerRequest(path, payload) {
   return fetch(new URL(path, baseUrl), {
     method: "POST",
     headers: {
-      Authorization: \`Bearer \${ownerToken}\`,
+      Authorization: `Bearer ${ownerToken}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
@@ -54,10 +54,10 @@ async function waitForWorker() {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
       const response = await fetch(new URL("/internal/health", baseUrl), {
-        headers: { Authorization: \`Bearer \${gatewayToken}\` },
+        headers: { Authorization: `Bearer ${gatewayToken}` },
       });
       if (response.ok) return;
-      lastError = new Error(\`health returned \${response.status}\`);
+      lastError = new Error(`health returned ${response.status}`);
     } catch (error) {
       lastError = error;
     }
@@ -72,7 +72,7 @@ test("real local Worker health requires auth and reports migrated v2 schema", as
   const denied = await fetch(new URL("/internal/health", baseUrl));
   assert.equal(denied.status, 401);
   const response = await fetch(new URL("/internal/health", baseUrl), {
-    headers: { Authorization: \`Bearer \${gatewayToken}\` },
+    headers: { Authorization: `Bearer ${gatewayToken}` },
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await json(response), {
@@ -131,7 +131,7 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   const asset = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
     asset_id: "ci-image-asset-001",
     job_id: imagePayload.job_id,
-    storage_key: \`\${tenantA}/assets/ci-image-asset-001.webp\`,
+    storage_key: `${tenantA}/assets/ci-image-asset-001.webp`,
     mime_type: "image/webp",
     byte_size: 2048,
   });
@@ -203,8 +203,8 @@ test("concurrent reservations respect the tenant daily USD ceiling", async () =>
     "/internal/v2/hoosha/jobs/reserve",
     concurrencyTenant,
     {
-      idempotency_key: \`ci-concurrent-job-\${index}\`,
-      approval_id: \`ci-concurrent-approval-\${index}\`,
+      idempotency_key: `ci-concurrent-job-${index}`,
+      approval_id: `ci-concurrent-approval-${index}`,
       user_id: "ci-user",
       tool_name: "media.generate",
       request_sha256: String(index).padStart(64, "0"),
