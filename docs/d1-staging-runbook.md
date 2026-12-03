@@ -28,8 +28,8 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 15. Run integration tests for reserve rollback, duplicate idempotency, tenant isolation, concurrent ceilings, asset metadata recovery, and unknown-cost retention before connecting either application.
 
 ## Required technical gates before integration
-- Wrangler is not pinned in this repository's current Node project manifest (there is no `package.json` in this branch). Do not run an unpinned `npx wrangler` command. First select and pin a Wrangler version, validate `wrangler.d1-staging.jsonc` against that exact version in CI, then use that same version for owner-run migrations and staging deploy.
-- Run migrations `0001_initial.sql` then `0002_domain_workflows.sql` on an isolated disposable D1 database using the pinned Wrangler version and inspect the resulting schema. Do not apply either migration to `mehr-ai-studio-customers-dev` or any production database.
+- The CI workflow pins Wrangler CLI to exact version `4.170.0` and validates the staging config with `deploy --dry-run`; it also applies both migrations to an ephemeral local D1 database. Owner-run commands must use `npx --yes wrangler@4.170.0` (never unpinned `npx wrangler`) until a reviewed dependency lockfile replaces this explicit pin.
+- CI first runs Wrangler `4.170.0` `deploy --dry-run` against `wrangler.d1-staging.jsonc`, then applies migrations `0001_initial.sql` and `0002_domain_workflows.sql` to a disposable local D1 database with `--local --persist-to .wrangler/d1-ci`. This is not a remote migration. For the real staging database, use the same pinned version and inspect the schema after applying both migrations. Do not apply either migration to `mehr-ai-studio-customers-dev` or any production database.
 - Prove D1 batch rollback on a duplicate job insert.
 - Prove the same tenant/idempotency key returns the original job only when request hashes match.
 - Prove a different tenant cannot access another tenant's job.
