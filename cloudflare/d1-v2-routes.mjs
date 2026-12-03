@@ -63,7 +63,7 @@ async function readBody(request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return { error: "invalid_json", status: 400 };
     }
-    return { body };
+    return { body, raw };
   } catch {
     return { error: "invalid_json", status: 400 };
   }
@@ -601,21 +601,15 @@ export async function handleD1V2(request, env, url) {
   if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
   const tenantId = request.headers.get("X-Mehr-Tenant") || "";
   if (!validString(tenantId)) return response({ ok: false, error: "invalid_tenant" }, 400);
-  const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.byteLength > MAX_BODY_BYTES) return response({ ok: false, error: "request_too_large" }, 413);
-  const signed = await verifyTenantSignature(request, env, tenantId, url.pathname, raw);
+  const parsed = await readBody(request);
+  if (parsed.error) return response({ ok: false, error: parsed.error }, parsed.status);
+  const signed = await verifyTenantSignature(request, env, tenantId, url.pathname, parsed.raw);
   if (!signed) return response({ ok: false, error: "invalid_tenant_signature" }, 401);
   const nonce = request.headers.get("X-Mehr-Nonce") || "";
   if (!await consumeTenantNonce(env.DB, tenantId, nonce)) {
     return response({ ok: false, error: "tenant_request_replay" }, 409);
   }
-  let body;
-  try {
-    body = JSON.parse(new TextDecoder().decode(raw));
-  } catch {
-    return response({ ok: false, error: "invalid_json" }, 400);
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return response({ ok: false, error: "invalid_json" }, 400);
+  const body = parsed.body;
   if (route.domain === "shared" && route.action === "list") return listTenantSpend(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "asset") return recordImageAsset(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "get") return getImageJob(env.DB, tenantId, body);
