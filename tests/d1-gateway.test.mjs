@@ -467,6 +467,19 @@ test("v2 Image Studio refuses to release on an ambiguous or provider-stage failu
   assert.equal(db.statements().length, 0);
 });
 
+test("v2 Hoosha rejects failed status without explicit pre-provider confirmation", async () => {
+  for (const body of [
+    { idempotency_key: hooshaV2Payload.idempotency_key, status: "failed" },
+    { idempotency_key: hooshaV2Payload.idempotency_key, status: "failed", failure_confirmed: true, failure_stage: "provider" },
+    { idempotency_key: hooshaV2Payload.idempotency_key, status: "failed", failure_confirmed: false, failure_stage: "pre_provider" },
+  ]) {
+    const db = v2Db();
+    const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", { body }), env({ DB: db }));
+    assert.equal(response.status, 422);
+    assert.equal(db.statements().length, 0);
+  }
+});
+
 test("v2 Hoosha unknown outcome does not release spend", async () => {
   const db = v2Db({ changes: [1, 0] });
   const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
