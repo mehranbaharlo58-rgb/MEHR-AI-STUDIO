@@ -146,7 +146,11 @@ def test_settlement_records_actual_cost_and_is_idempotent(tmp_path):
     )
     assert settled["state"] == "settled"
     assert settled["actual_usd_micros"] == 72
-    assert guard.settle("tenant-a", "job-1", 72)["actual_usd_micros"] == 72
+    assert guard.settle(
+        "tenant-a", "job-1", 72,
+        evidence_reference="invoice-line:INV-2026-001:row-7",
+        actor_id="owner:mehran",
+    )["actual_usd_micros"] == 72
     with pytest.raises(SpendControlError, match="settlement_idempotency_conflict"):
         guard.settle(
             "tenant-a", "job-1", 71,
