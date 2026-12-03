@@ -1,11 +1,11 @@
 """SQLite regression coverage for the additive D1 v2 workflow migration."""
 
+import pathlib
 import sqlite3
 import unittest
-from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "cloudflare" / "d1-migrations"
 
 
