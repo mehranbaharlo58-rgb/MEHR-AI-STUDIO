@@ -11,6 +11,7 @@ from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
 from .core import assess_text, build_content_brief
 from .image_pipeline import ImagePipelineError
+from .spend_control import SpendControlError
 from .image_runtime import build_image_manager
 from .provider import ProviderError, ProviderNotConfigured, generate_text
 from .store import DEFAULT_TENANT_ID, StudioStore
@@ -352,7 +353,7 @@ def settle_image_spend(
             actor_id="local-owner-stdio",
         )
         return {"ok": True, "reservation": result}
-    except Exception as exc:
+    except (SpendControlError, ValueError) as exc:
         return {"ok": False, "error": str(exc)}
 
 
