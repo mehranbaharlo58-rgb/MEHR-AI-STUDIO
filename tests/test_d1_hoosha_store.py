@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 
+from mehr_ai_studio.d1_gateway_client import D1GatewayClient
 from mehr_ai_studio.d1_hoosha_store import D1HooshaJobStore, D1HooshaStoreError
 
 
@@ -360,3 +363,68 @@ def test_cancelling_async_reservation_does_not_cancel_worker_thread_and_is_recon
         asyncio.run(scenario())
     finally:
         release.set()
+
+def test_real_gateway_client_and_d1_store_share_the_hoosha_http_contract():
+    calls = []
+    persisted = {
+        "idempotency_key": "idem-1",
+        "user_id": "user-1",
+        "tool_name": "generate_image",
+        "request_sha256": "a" * 64,
+        "expected_credits": 12,
+        "approval_id": "approval-1",
+        "quote_id": "quote-1",
+        "status": "prepared",
+        "provider_generation_id": None,
+        "credits_charged": None,
+        "result": None,
+        "failure_code": None,
+    }
+
+    def handler(request):
+        body = json.loads(request.content)
+        calls.append((request.url.path, body, request.headers))
+        assert request.headers["Authorization"] == f"Bearer {'g' * 40}"
+        assert request.headers["X-Mehr-Tenant"] == "tenant-a"
+        assert len(request.headers["X-Mehr-Signature"]) == 64
+        assert len(request.headers["X-Mehr-Nonce"]) == 32
+
+        if request.url.path == "/internal/v2/hoosha/jobs/reserve":
+            assert body["idempotency_key"] == "idem-1"
+            return httpx.Response(201, json={
+                "ok": True, "job_id": "idem-1", "status": "prepared"
+            })
+        if request.url.path == "/internal/v2/hoosha/jobs/status":
+            persisted.update(body)
+            return httpx.Response(200, json={
+                "ok": True, "job_id": body["idempotency_key"], "status": body["status"]
+            })
+        if request.url.path == "/internal/v2/hoosha/jobs/get":
+            return httpx.Response(200, json={"ok": True, "job": persisted})
+        raise AssertionError(f"unexpected gateway route: {request.url.path}")
+
+    client = D1GatewayClient(
+        base_url="https://gateway.example",
+        gateway_token="g" * 40,
+        tenant_signing_secret="s" * 40,
+        tenant_id="tenant-a",
+        transport=httpx.MockTransport(handler),
+    )
+    store = D1HooshaJobStore(client)
+
+    async def scenario():
+        assert await store.reserve(
+            sample_job(), usd_quote=sample_quote(), spend_budget=store
+        )
+        submitting = MediaJob(**{**sample_job().__dict__, "status": "submitting"})
+        await store.update(submitting)
+        restored = await store.get("tenant-a", "idem-1")
+        assert restored is not None
+        assert restored.status == "submitting"
+        assert [path for path, _, _ in calls] == [
+            "/internal/v2/hoosha/jobs/reserve",
+            "/internal/v2/hoosha/jobs/status",
+            "/internal/v2/hoosha/jobs/get",
+        ]
+
+    asyncio.run(scenario())
