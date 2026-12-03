@@ -536,7 +536,7 @@ async function recordImageAsset(db, tenantId, body) {
     "UPDATE image_jobs SET status=CASE WHEN (SELECT COUNT(*) FROM image_assets " +
     "WHERE tenant_id=? AND job_id=?)=? " +
     "AND EXISTS (SELECT 1 FROM workflow_spend_reservations " +
-    "WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved') ";
+    "WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')) ";
   completeSql += " THEN 'succeeded' ELSE 'blocked' END, " +
     "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
     "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')";
