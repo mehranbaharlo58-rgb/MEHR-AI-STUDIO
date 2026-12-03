@@ -325,6 +325,38 @@ async function updateHooshaStatus(db, tenantId, body) {
 
 
 
+
+async function getImageJob(db, tenantId, body) {
+  if (!validString(body.job_id)) return response({ ok: false, error: "invalid_job_id" }, 422);
+  const job = await db.prepare(`
+    SELECT job_id, idempotency_key, status, credits_reserved, error_code, created_at, updated_at
+    FROM image_jobs WHERE tenant_id=? AND job_id=?
+  `).bind(tenantId, body.job_id).first();
+  if (!job) return response({ ok: false, error: "job_not_found" }, 404);
+  const assets = await db.prepare(`
+    SELECT asset_id, storage_key, mime_type, byte_size, created_at
+    FROM image_assets WHERE tenant_id=? AND job_id=? ORDER BY created_at
+  `).bind(tenantId, body.job_id).all();
+  return response({ ok: true, job, assets: assets.results || [] });
+}
+async function getHooshaJob(db, tenantId, body) {
+  if (!validString(body.idempotency_key)) return response({ ok: false, error: "invalid_idempotency_key" }, 422);
+  const job = await db.prepare(`
+    SELECT idempotency_key, tool_name, request_sha256, expected_credits, quote_id,
+      status, provider_generation_id, credits_charged, result_json, failure_code,
+      created_at, updated_at
+    FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=?
+  `).bind(tenantId, body.idempotency_key).first();
+  if (!job) return response({ ok: false, error: "job_not_found" }, 404);
+  let result = null;
+  if (job.result_json !== null) {
+    try { result = JSON.parse(job.result_json); }
+    catch { return response({ ok: false, error: "stored_result_invalid" }, 500); }
+  }
+  const { result_json: _discard, ...safeJob } = job;
+  return response({ ok: true, job: { ...safeJob, result } });
+}
+
 async function recordImageAsset(db, tenantId, body) {
   if (!validString(body.asset_id) || !validString(body.job_id)
     || typeof body.storage_key !== "string" || body.storage_key.length < 1 || body.storage_key.length > 512
@@ -451,9 +483,11 @@ export async function handleD1V2(request, env, url) {
   const routes = new Map([
     ["/internal/v2/image/jobs/reserve", { domain: "image", action: "reserve" }],
     ["/internal/v2/image/jobs/status", { domain: "image", action: "status" }],
+    ["/internal/v2/image/jobs/get", { domain: "image", action: "get" }],
     ["/internal/v2/image/assets/record", { domain: "image", action: "asset" }],
     ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
     ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
+    ["/internal/v2/hoosha/jobs/get", { domain: "hoosha", action: "get" }],
     ["/internal/v2/reconciliation/spend", { domain: "shared", action: "list" }],
     ["/internal/v2/spend/settle", { domain: "shared", action: "owner_settle" }],
   ]);
@@ -491,6 +525,8 @@ export async function handleD1V2(request, env, url) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return response({ ok: false, error: "invalid_json" }, 400);
   if (route.domain === "shared" && route.action === "list") return listTenantSpend(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "asset") return recordImageAsset(env.DB, tenantId, body);
+  if (route.domain === "image" && route.action === "get") return getImageJob(env.DB, tenantId, body);
+  if (route.domain === "hoosha" && route.action === "get") return getHooshaJob(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
   if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
   if (route.domain === "hoosha" && route.action === "reserve") return reserveHoosha(env.DB, tenantId, body, env);
