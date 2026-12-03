@@ -4,11 +4,12 @@ from datetime import UTC, datetime
 from mcp.server.fastmcp import FastMCP
 
 from . import __version__
+from .agent_run_store import AgentRunStore
 from .agent_runtime import (
-    execute_local_agent_project, execute_local_agent_wave,
+    execute_local_agent_project,
+    execute_local_agent_wave,
     resume_local_agent_project,
 )
-from .agent_run_store import AgentRunStore
 from .agent_team import build_project_plan, list_agents
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
