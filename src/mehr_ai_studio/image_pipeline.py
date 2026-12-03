@@ -31,6 +31,7 @@ class ImageGenerationManager:
         credits_per_image: int = 1,
         max_image_bytes: int = 25 * 1024 * 1024,
         asset_storage: AssetStorage | None = None,
+        paid_generation_enabled: bool = False,
     ) -> None:
         if isinstance(credits_per_image, bool) or not isinstance(credits_per_image, int) or credits_per_image < 1:
             raise ValueError("credits_per_image must be a positive integer")
@@ -45,6 +46,7 @@ class ImageGenerationManager:
         self.asset_storage: AssetStorage = asset_storage or LocalAssetStorage(self.asset_directory)
         self.credits_per_image = credits_per_image
         self.max_image_bytes = max_image_bytes
+        self.paid_generation_enabled = paid_generation_enabled is True
         self._initialize()
 
     def _connect(self):
@@ -186,6 +188,8 @@ class ImageGenerationManager:
                     )
                 db.commit()
                 return dict(existing)
+            if not self.paid_generation_enabled:
+                raise ImagePipelineError("paid_image_generation_disabled")
             model = self.registry.get(catalog_model_id)
             if model is None or "image" not in model.output_modalities or model.status not in {"configured", "tested"}:
                 raise ImagePipelineError("image model is not registered and operational")
