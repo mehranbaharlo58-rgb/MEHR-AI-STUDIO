@@ -214,3 +214,12 @@ def test_job_read_rejects_malformed_typed_fields(field, value):
     store = D1HooshaJobStore(client)
     with pytest.raises(D1HooshaStoreError, match="d1_job_record_invalid"):
         asyncio.run(store.get("tenant-a", "idem-1"))
+
+
+
+def test_update_cannot_assume_a_failed_provider_job_was_pre_provider():
+    store = D1HooshaJobStore(FakeD1Client())
+    job = sample_job()
+    failed = MediaJob(**{**job.__dict__, "status": "failed"})
+    with pytest.raises(D1HooshaStoreError, match="unsupported_d1_hoosha_job_transition"):
+        asyncio.run(store.update(failed))
