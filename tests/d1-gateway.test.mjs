@@ -190,12 +190,12 @@ test("unknown job outcomes cannot release reserved spend", async () => {
   assert.ok(statements[1].values.includes(0));
 });
 test("settled actual cost, not original quote, is used in future budget sums", async () => {
-  let statement;
+  const statements = [];
   const db = {
-    prepare(sql) { statement = sql; return { bind() { return this; } }; },
+    prepare(sql) { statements.push(sql); return { bind() { return this; } }; },
     async batch() { return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
   };
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env({ DB: db }));
   assert.equal(response.status, 201);
-  assert.match(statement, /CASE WHEN state = 'settled' THEN COALESCE\(actual_usd_micros, amount_usd_micros\)/);
+  assert.match(statements[0], /CASE WHEN state = 'settled' THEN COALESCE\(actual_usd_micros, amount_usd_micros\)/);
 });
