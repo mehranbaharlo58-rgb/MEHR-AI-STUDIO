@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 
 import httpx
 import pytest
 
 from mehr_ai_studio.d1_gateway_client import D1GatewayClient, D1GatewayError
+from mehr_ai_studio.d1_signing import build_tenant_signature_headers
 
 TOKEN = "gateway-token-that-is-at-least-32-characters"
 SECRET = "tenant-signing-secret-that-is-at-least-32-bytes"
@@ -27,13 +26,13 @@ def test_reserve_posts_typed_payload_and_valid_hmac():
     def handler(request):
         raw = request.content
         body = json.loads(raw)
-        digest = hashlib.sha256(raw).hexdigest()
-        canonical = "\n".join((
-            "POST", "/internal/v1/jobs/reserve", "tenant-a",
-            request.headers["X-Mehr-Timestamp"], digest,
-        )).encode()
-        expected = hmac.new(SECRET.encode(), canonical, hashlib.sha256).hexdigest()
-        assert hmac.compare_digest(request.headers["X-Mehr-Signature"], expected)
+        expected = build_tenant_signature_headers(
+            "POST", "/internal/v1/jobs/reserve", "tenant-a", raw, SECRET,
+            timestamp=int(request.headers["X-Mehr-Timestamp"]),
+        )
+        assert hmac.compare_digest(
+            request.headers["X-Mehr-Signature"], expected["X-Mehr-Signature"]
+        )
         assert request.headers["X-Mehr-Tenant"] == "tenant-a"
         assert request.headers["Authorization"] == f"Bearer {TOKEN}"
         assert body["quote_usd_micros"] == 2500
