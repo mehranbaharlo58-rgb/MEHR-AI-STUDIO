@@ -573,10 +573,12 @@ class HooshaMCPConnector:
         job_store: DurableJobStore,
         *,
         approval_authority: ApprovalAuthority | None = None,
+        paid_operations_enabled: bool = False,
     ) -> None:
         self._session = session
         self._job_store = job_store
         self._approval_authority = approval_authority
+        self._paid_operations_enabled = paid_operations_enabled is True
         self._tools: dict[str, Any] = {}
 
     async def discover_tools(self) -> dict[str, dict[str, Any]]:
@@ -645,6 +647,8 @@ class HooshaMCPConnector:
             request_sha256=digest,
             expected_credits=expected_credits,
         )
+        if not self._paid_operations_enabled:
+            raise ApprovalRequiredError("paid_hoosha_operations_disabled")
 
         job = MediaJob(
             tenant_id=tenant_id,
