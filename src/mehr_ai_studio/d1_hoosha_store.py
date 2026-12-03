@@ -10,7 +10,9 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from .d1_gateway_client import D1GatewayError
-if TYPE_CHECKING:\n    from .hoosha_mcp import MediaJob\n    from .hoosha_spend import TrustedUsdQuote
+if TYPE_CHECKING:
+    from .hoosha_mcp import MediaJob
+    from .hoosha_spend import TrustedUsdQuote
 
 
 class D1HooshaStoreError(RuntimeError):
