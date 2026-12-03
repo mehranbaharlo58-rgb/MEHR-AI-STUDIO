@@ -7,6 +7,7 @@ not fetch prices or treat client-supplied estimates as authoritative.
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -107,7 +108,7 @@ class SQLiteSpendBudget:
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.limits = limits
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS image_spend_reservations (
@@ -157,9 +158,10 @@ class SQLiteSpendBudget:
         if not isinstance(quote, TrustedImageCostQuote):
             raise SpendControlError("trusted_server_cost_quote_required")
         if (
-            not quote.quote_id.strip()
-            or not quote.pricing_version.strip()
-            or not quote.source.strip()
+            not all(isinstance(value, str) and value.strip() for value in (
+                quote.quote_id, quote.provider_id, quote.model_id,
+                quote.pricing_version, quote.source, quote.currency,
+            ))
             or quote.currency != "USD"
             or quote.provider_id != provider_id
             or quote.model_id != model_id
@@ -433,7 +435,7 @@ class SQLiteSpendBudget:
             db.close()
 
     def get(self, tenant_id: str, job_id: str) -> dict[str, Any] | None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT * FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
                 (tenant_id, job_id),
