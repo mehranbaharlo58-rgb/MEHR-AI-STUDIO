@@ -18,7 +18,7 @@ Status: isolated execution boundary; not yet a live Hoosha connection.
 
 - OAuth authorization-code flow, callback handling, and token persistence.
 - A live Hoosha billing feed or provider-issued invoice/usage reconciliation adapter. The current environment price table is owner-maintained and must be checked against Hoosha's current published/contract price before use; it is not a live feed and must not be described as authoritative provider billing.
-- Automated settlement and evidence-bound owner reconciliation tools. Reservations intentionally remain counted until this is implemented and verified.
+- Automated provider invoice ingestion and provider-history matching. The local store now exposes `list_spend_reconciliation()` and `settle_spend(...)`; settlement requires a verified invoice/usage evidence reference and operator identity, and conflicting replays are rejected. This is a local owner operation, not a public HTTP endpoint.
 - `TrustedCostQuote.credits` remains an internal application-credit amount, not USD. Only `TrustedUsdQuote` and `SQLiteHooshaSpendBudget` enforce monetary ceilings.
 - Multi-replica/shared-database storage. The SQLite implementation is for a single instance on a persistent mounted volume; shared transactional storage needs a separate adapter and integration tests.
 - Automatic provider-history reconciliation. The store exposes `prepared`/`submitting`/`unknown` candidates, but matching them against Hoosha generation history still requires the live provider adapter.
@@ -32,10 +32,10 @@ These are blocked on confirming Hoosha's current OAuth metadata, exact remote MC
 2. Connect one dedicated staging tenant using the provider's supported OAuth flow; store tokens server-side, encrypted and tenant-scoped.
 3. Discover remote tools and compare exact schemas against the allowlist. Do not silently adapt schema drift.
 4. Configure `SQLiteDurableJobStore` on a persistent single-instance volume; for multiple replicas, implement and test a shared transactional store with the same unique constraints.
-5. Configure the owner-maintained `HOOSHA_USD_PRICE_TABLE` plus `HOOSHA_PRICE_PROVIDER_ID`, `HOOSHA_PRICE_VERSION`, and `HOOSHA_PRICE_SOURCE` on the server. Verify each model/tool upper bound against the provider's current contract/invoice before use. This is not a live provider price API. Only the server may pass a quote to `ApprovalAuthority.issue`; never expose quote issuance or signing secrets to clients.
+5. Configure the owner-maintained `HOOSHA_USD_PRICE_TABLE` JSON object (keys such as `generate_image:hoosha-v1`, values are positive integer USD micros) plus `HOOSHA_PRICE_PROVIDER_ID`, `HOOSHA_PRICE_VERSION`, and `HOOSHA_PRICE_SOURCE` on the server. Verify each model/tool upper bound against the provider's current contract/invoice before use. This is not a live provider price API. Only the server may pass a quote to `ApprovalAuthority.issue`; never expose quote issuance or signing secrets to clients.
 6. Configure `HOOSHA_MAX_REQUEST_USD_MICROS`, `HOOSHA_TENANT_DAILY_USD_MICROS`, `HOOSHA_TENANT_MONTHLY_USD_MICROS`, `HOOSHA_GLOBAL_DAILY_USD_MICROS`, and `HOOSHA_GLOBAL_MONTHLY_USD_MICROS` in the server secret/config store.
-6. Call only allowlisted tools. Persist the provider generation ID immediately; reconcile `prepared`/`submitting`/`unknown` jobs against generation history and never resubmit automatically.
-7. Test read-only discovery/balance/history first. Keep paid generation disabled until pricing values are owner-verified, invoice settlement/reconciliation exists, OAuth and shared persistence are tested, and staging evidence is complete.
+7. Call only allowlisted tools. Persist the provider generation ID immediately; reconcile `prepared`/`submitting`/`unknown` jobs against generation history and never resubmit automatically.
+8. Test read-only discovery/balance/history first. Keep paid generation disabled until pricing values are owner-verified, invoice settlement/reconciliation exists, OAuth and shared persistence are tested, and staging evidence is complete.
 
 ## Required staging acceptance evidence
 
@@ -54,4 +54,4 @@ These are blocked on confirming Hoosha's current OAuth metadata, exact remote MC
 This branch does not modify the Live Relay, Image Studio, dashboard, Cloudflare Worker, deployment workflows, or production secrets.
 
 
-For the current implementation, set `HOOSHA_APPROVAL_SIGNING_SECRET` only in the server secret store (at least 32 bytes). Keep `SQLiteDurableJobStore` on a persistent volume. These settings alone do not enable paid generation: no live trusted quote provider or Hoosha OAuth session is connected yet.
+For the current implementation, set `HOOSHA_APPROVAL_SIGNING_SECRET` only in the server secret store (at least 32 bytes). Keep `SQLiteDurableJobStore` on a persistent volume. These settings alone do not enable paid generation: the configured quote table is not a live provider price feed, and no Hoosha OAuth session or provider billing-history connector is connected yet.
