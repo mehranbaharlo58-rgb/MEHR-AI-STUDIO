@@ -1,8 +1,8 @@
 """SQLite regression coverage for the additive D1 v2 workflow migration."""
 
+from pathlib import Path
 import sqlite3
 import unittest
-from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
