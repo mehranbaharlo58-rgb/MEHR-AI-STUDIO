@@ -530,6 +530,25 @@ class SQLiteSpendBudget:
         finally:
             db.close()
 
+    def list_reconciliation(self, limit: int = 50) -> list[dict[str, Any]]:
+        """List unsettled spend reservations for owner-local provider reconciliation."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                """
+                SELECT tenant_id,job_id,provider_id,model_id,pricing_version,
+                       reserved_usd_micros,actual_usd_micros,state,utc_day,
+                       utc_month,created_at,updated_at
+                FROM image_spend_reservations
+                WHERE state IN ('reserved','unknown')
+                ORDER BY updated_at ASC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def get(self, tenant_id: str, job_id: str) -> dict[str, Any] | None:
         with closing(self._connect()) as db:
             row = db.execute(
