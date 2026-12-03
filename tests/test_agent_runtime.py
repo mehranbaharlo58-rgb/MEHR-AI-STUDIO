@@ -106,3 +106,83 @@ def test_local_wave_distributes_tasks_across_registered_local_models(monkeypatch
     assert peak >= 2
     assert set(calls) == {model.id for model in models}
     assert all(item["status"] == "completed" for item in result["results"])
+
+
+def test_full_project_runs_waves_in_order_and_hands_context_forward(monkeypatch):
+    from mehr_ai_studio.agent_runtime import execute_local_agent_project
+
+    calls = []
+
+    async def fake_wave(goal, *, registry_store, wave_number, context, confirmed):
+        calls.append((wave_number, context, confirmed))
+        return {
+            "ok": True,
+            "agent_count": {1: 3, 2: 7, 3: 2}[wave_number],
+            "completed": {1: 3, 2: 7, 3: 2}[wave_number],
+            "failed": 0,
+            "results": [{
+                "agent_id": f"A{wave_number}",
+                "status": "completed",
+                "output": {"text": f"wave-{wave_number}-finding"},
+            }],
+        }
+
+    monkeypatch.setattr("mehr_ai_studio.agent_runtime.execute_local_agent_wave", fake_wave)
+    result = asyncio.run(execute_local_agent_project(
+        "Finish the staging MVP",
+        registry_store=EmptyRegistry(),
+        context="baseline context",
+        confirmed=True,
+    ))
+
+    assert result["ok"] is True
+    assert result["status"] == "all_waves_completed"
+    assert result["total_agent_tasks"] == 12
+    assert [item[0] for item in calls] == [1, 2, 3]
+    assert calls[0][1] == "baseline context"
+    assert "wave-1-finding" in calls[1][1]
+    assert "wave-1-finding" in calls[2][1]
+    assert "wave-2-finding" in calls[2][1]
+    assert all(item[2] is True for item in calls)
+
+
+def test_full_project_stops_after_a_blocked_wave(monkeypatch):
+    from mehr_ai_studio.agent_runtime import execute_local_agent_project
+
+    calls = []
+
+    async def fake_wave(goal, *, registry_store, wave_number, context, confirmed):
+        calls.append(wave_number)
+        if wave_number == 2:
+            return {"ok": False, "error": "no_runnable_local_models"}
+        return {
+            "ok": True, "agent_count": 3, "completed": 3, "failed": 0,
+            "results": [],
+        }
+
+    monkeypatch.setattr("mehr_ai_studio.agent_runtime.execute_local_agent_wave", fake_wave)
+    result = asyncio.run(execute_local_agent_project(
+        "Finish the staging MVP",
+        registry_store=EmptyRegistry(),
+        confirmed=True,
+    ))
+
+    assert result["ok"] is False
+    assert result["status"] == "blocked"
+    assert result["completed_waves"] == 1
+    assert result["blocked_wave"] == 2
+    assert calls == [1, 2]
+
+
+def test_full_project_requires_confirmation_and_bounds_context():
+    from mehr_ai_studio.agent_runtime import execute_local_agent_project
+
+    denied = asyncio.run(execute_local_agent_project(
+        "Goal", registry_store=EmptyRegistry(), confirmed=False
+    ))
+    oversized = asyncio.run(execute_local_agent_project(
+        "Goal", registry_store=EmptyRegistry(), context="x" * 8001, confirmed=True
+    ))
+
+    assert denied["error"] == "explicit_local_execution_confirmation_required"
+    assert oversized["error"] == "project_context_exceeds_8000_characters"
