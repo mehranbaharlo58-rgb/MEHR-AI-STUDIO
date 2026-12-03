@@ -7,12 +7,30 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .d1_gateway_client import D1GatewayError
+
 if TYPE_CHECKING:
-    from .hoosha_mcp import MediaJob
     from .hoosha_spend import TrustedUsdQuote
+
+
+@dataclass(frozen=True)
+class D1HooshaMediaJob:
+    tenant_id: str
+    user_id: str
+    idempotency_key: str
+    tool_name: str
+    request_sha256: str
+    expected_credits: int
+    approval_id: str
+    quote_id: str
+    status: str = "prepared"
+    provider_generation_id: str | None = None
+    credits_charged: int | None = None
+    result: Any = None
+    failure_code: str | None = None
 
 
 class D1HooshaStoreError(RuntimeError):
@@ -51,8 +69,7 @@ class D1HooshaJobStore:
         model_id = usd_quote.model_id
         if usd_quote.tool_name != job.tool_name:
             raise D1HooshaStoreError("quote_tool_does_not_match_job")
-        try:
-            result = await asyncio.to_thread(
+        result = await asyncio.to_thread(
                 self._client.reserve_hoosha_job,
                 idempotency_key=job.idempotency_key,
                 approval_id=job.approval_id,
@@ -67,9 +84,6 @@ class D1HooshaJobStore:
                 pricing_version=usd_quote.pricing_version,
                 pricing_source=usd_quote.pricing_source,
             )
-        except D1GatewayError:
-            # The caller must reconcile after an ambiguous network result.
-            raise
         if not isinstance(result, Mapping) or result.get("ok") is not True:
             raise D1HooshaStoreError("d1_reservation_response_invalid")
         if result.get("reused") is True:
@@ -133,7 +147,7 @@ class D1HooshaJobStore:
         if any(key not in data for key in required):
             raise D1HooshaStoreError("d1_job_record_missing_required_fields")
         try:
-            return MediaJob(
+            return D1HooshaMediaJob(
                 tenant_id=tenant_id,
                 user_id=str(data["user_id"]),
                 idempotency_key=str(data["idempotency_key"]),
