@@ -1,16 +1,44 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from mehr_ai_studio.d1_hoosha_store import D1HooshaJobStore, D1HooshaStoreError
-from mehr_ai_studio.hoosha_mcp import MediaJob
-from mehr_ai_studio.hoosha_spend import TrustedUsdQuote
 
 
-@dataclass(frozen=True)\nclass MediaJob:\n    tenant_id: str\n    user_id: str\n    idempotency_key: str\n    tool_name: str\n    request_sha256: str\n    expected_credits: int\n    approval_id: str\n    quote_id: str\n    status: str = "prepared"\n    provider_generation_id: str | None = None\n    credits_charged: int | None = None\n    result: object | None = None\n    failure_code: str | None = None\n\n\n@dataclass(frozen=True)\nclass TrustedUsdQuote:\n    quote_id: str\n    tool_name: str\n    provider_id: str\n    model_id: str\n    pricing_version: str\n    pricing_source: str\n    max_usd_micros: int\n    expires_at: datetime\n\n\nclass FakeD1Client:
+@dataclass(frozen=True)
+class MediaJob:
+    tenant_id: str
+    user_id: str
+    idempotency_key: str
+    tool_name: str
+    request_sha256: str
+    expected_credits: int
+    approval_id: str
+    quote_id: str
+    status: str = "prepared"
+    provider_generation_id: str | None = None
+    credits_charged: int | None = None
+    result: object | None = None
+    failure_code: str | None = None
+
+
+@dataclass(frozen=True)
+class TrustedUsdQuote:
+    quote_id: str
+    tool_name: str
+    provider_id: str
+    model_id: str
+    pricing_version: str
+    pricing_source: str
+    max_usd_micros: int
+    expires_at: datetime
+
+
+class FakeD1Client:
     tenant_id = "tenant-a"
 
     def __init__(self):
@@ -104,8 +132,14 @@ def test_update_persists_submitting_and_unknown_states():
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
     job = sample_job()
-    asyncio.run(store.update(job.__class__(**{**job.__dict__, "status": "submitting"})))
-    asyncio.run(store.update(job.__class__(**{**job.__dict__, "status": "unknown", "failure_code": "provider_response_unknown"})))
+    submitting = MediaJob(**{**job.__dict__, "status": "submitting"})
+    unknown = MediaJob(**{
+        **job.__dict__,
+        "status": "unknown",
+        "failure_code": "provider_response_unknown",
+    })
+    asyncio.run(store.update(submitting))
+    asyncio.run(store.update(unknown))
     assert [call[1]["status"] for call in client.calls] == ["submitting", "unknown"]
 
 
@@ -114,7 +148,8 @@ def test_get_and_reconciliation_restore_tenant_scoped_media_jobs():
     store = D1HooshaJobStore(client)
     job = asyncio.run(store.get("tenant-a", "idem-1"))
     assert job is not None and job.approval_id == "approval-1"
-    assert asyncio.run(store.list_reconciliation_candidates(25))[0].idempotency_key == "idem-1"
+    candidates = asyncio.run(store.list_reconciliation_candidates(25))
+    assert candidates[0].idempotency_key == "idem-1"
     with pytest.raises(D1HooshaStoreError, match="tenant_scope_mismatch"):
         asyncio.run(store.get("tenant-b", "idem-1"))
 
