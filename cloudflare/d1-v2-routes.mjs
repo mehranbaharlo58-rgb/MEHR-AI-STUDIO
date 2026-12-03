@@ -270,8 +270,24 @@ async function updateHooshaStatus(db, tenantId, body) {
     || (body.status === "failed" && (body.failure_confirmed !== true || body.failure_stage !== "pre_provider"))) {
     return response({ ok: false, error: "invalid_hoosha_status_fields" }, 422);
   }
+  let resultJson = null;
+  if (body.result !== undefined) {
+    try {
+      resultJson = JSON.stringify(body.result);
+    } catch {
+      return response({ ok: false, error: "invalid_hoosha_result" }, 422);
+    }
+    if (typeof resultJson !== "string" || resultJson.length > 8192) {
+      return response({ ok: false, error: "hoosha_result_too_large" }, 422);
+    }
+  }
+  if (body.credits_charged !== undefined
+    && (!Number.isSafeInteger(body.credits_charged) || body.credits_charged < 0)) {
+    return response({ ok: false, error: "invalid_credits_charged" }, 422);
+  }
   const update = db.prepare(`
     UPDATE hoosha_media_jobs SET status=?, provider_generation_id=COALESCE(?,provider_generation_id),
+      credits_charged=COALESCE(?,credits_charged), result_json=COALESCE(?,result_json),
       failure_code=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE tenant_id=? AND idempotency_key=? AND (
       (status='prepared' AND ?='submitting') OR
@@ -282,7 +298,8 @@ async function updateHooshaStatus(db, tenantId, body) {
         SELECT 1 FROM workflow_spend_reservations
         WHERE domain='hoosha' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
       ))
-  `).bind(body.status, body.provider_generation_id || null, body.failure_code || null,
+  `).bind(body.status, body.provider_generation_id || null,
+    body.credits_charged ?? null, resultJson, body.failure_code || null,
     tenantId, body.idempotency_key, body.status, body.status, body.status,
     body.status, tenantId, body.idempotency_key);
   const release = db.prepare(`
