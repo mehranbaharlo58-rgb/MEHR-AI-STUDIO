@@ -252,6 +252,30 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   assert.equal(collisionRecoveredBody.job.status, "running");
   assert.equal(collisionRecoveredBody.assets.length, 0);
 
+  const markUncertain = await tenantRequest("/internal/v2/image/jobs/status", tenantA, {
+    job_id: collisionJob.job_id,
+    status: "reconcile_required",
+    error_code: "provider_response_uncertain",
+  });
+  assert.equal(markUncertain.status, 200);
+  const finalizeAfterReconcile = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
+    job_id: collisionJob.job_id,
+    assets: [{
+      asset_id: "ci-image-asset-reconciled",
+      storage_key: tenantA + "/assets/ci-image-asset-reconciled.webp",
+      mime_type: "image/webp",
+      byte_size: 1536,
+    }],
+  });
+  assert.equal(finalizeAfterReconcile.status, 201);
+  const reconciledJob = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
+    job_id: collisionJob.job_id,
+  });
+  const reconciledBody = await json(reconciledJob);
+  assert.equal(reconciledJob.status, 200);
+  assert.equal(reconciledBody.job.status, "succeeded");
+  assert.equal(reconciledBody.assets.length, 1);
+
   const recovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
     job_id: imagePayload.job_id,
   });
