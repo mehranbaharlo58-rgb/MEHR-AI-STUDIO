@@ -178,3 +178,59 @@ class SQLiteHooshaSpendBudget:
         )
         if cursor.rowcount != 1:
             raise HooshaSpendError("hoosha_spend_reservation_not_found")
+
+    def settle_on(
+        self, db: sqlite3.Connection, *, tenant_id: str, job_id: str,
+        actual_usd_micros: int, evidence_reference: str, actor_id: str,
+    ) -> dict[str, Any]:
+        if (
+            isinstance(actual_usd_micros, bool)
+            or not isinstance(actual_usd_micros, int)
+            or actual_usd_micros < 0
+            or not isinstance(evidence_reference, str)
+            or not evidence_reference.strip()
+            or len(evidence_reference.strip()) > 500
+            or not isinstance(actor_id, str)
+            or not actor_id.strip()
+            or len(actor_id.strip()) > 128
+        ):
+            raise HooshaSpendError("verified_cost_evidence_and_actor_required")
+        row = db.execute(
+            "SELECT * FROM hoosha_usd_reservations WHERE tenant_id=? AND job_id=?",
+            (tenant_id, job_id),
+        ).fetchone()
+        if row is None:
+            raise HooshaSpendError("hoosha_spend_reservation_not_found")
+        evidence_reference, actor_id = evidence_reference.strip(), actor_id.strip()
+        if row["state"] == "settled":
+            if (
+                row["amount_usd_micros"] != actual_usd_micros
+                or row["evidence_reference"] != evidence_reference
+                or row["actor_id"] != actor_id
+            ):
+                raise HooshaSpendError("hoosha_spend_settlement_idempotency_conflict")
+            return dict(row)
+        db.execute(
+            """
+            UPDATE hoosha_usd_reservations
+            SET amount_usd_micros=?,state='settled',
+                evidence_reference=?,actor_id=?
+            WHERE tenant_id=? AND job_id=?
+            """,
+            (actual_usd_micros, evidence_reference, actor_id, tenant_id, job_id),
+        )
+        settled = db.execute(
+            "SELECT * FROM hoosha_usd_reservations WHERE tenant_id=? AND job_id=?",
+            (tenant_id, job_id),
+        ).fetchone()
+        return dict(settled)
+
+    def list_pending(self, db: sqlite3.Connection, limit: int = 50) -> list[dict[str, Any]]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        rows = db.execute(
+            "SELECT * FROM hoosha_usd_reservations WHERE state IN ('reserved','unknown') "
+            "ORDER BY created_at ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
