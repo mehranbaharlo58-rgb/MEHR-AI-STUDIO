@@ -121,7 +121,11 @@ def test_unknown_reservation_stays_counted_and_release_requires_known_pre_provid
             tenant_id="tenant-a", job_id="job-2", provider_id="provider-a",
             model_id="model-a", quote=quote(60, quote_id="q-2"),
         )
-    guard.release_confirmed_pre_provider_failure("tenant-a", "job-1")
+    guard.release_confirmed_pre_provider_failure(
+        "tenant-a", "job-1",
+        evidence_reference="provider-status:no-request-created",
+        actor_id="operator:finance-01",
+    )
     assert guard.get("tenant-a", "job-1")["state"] == "released"
     guard.reserve(
         tenant_id="tenant-a", job_id="job-3", provider_id="provider-a",
