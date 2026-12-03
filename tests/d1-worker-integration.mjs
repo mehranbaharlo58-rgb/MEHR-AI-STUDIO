@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash, createHmac } from "node:crypto";
+
+const baseUrl = process.env.MEHR_D1_TEST_URL || "http://127.0.0.1:8787";
+const gatewayToken = process.env.GATEWAY_TOKEN;
+const ownerToken = process.env.OWNER_TOKEN;
+const signingSecret = process.env.TENANT_SIGNING_SECRET;
+assert.ok(gatewayToken && gatewayToken.length >= 32, "test GATEWAY_TOKEN is required");
+assert.ok(ownerToken && ownerToken.length >= 32, "test OWNER_TOKEN is required");
+assert.ok(signingSecret && signingSecret.length >= 32, "test TENANT_SIGNING_SECRET is required");
+
+const tenantA = "ci-tenant-a";
+const tenantB = "ci-tenant-b";
+const concurrencyTenant = "ci-tenant-concurrency";
+
+function signedHeaders(method, path, tenantId, rawBody) {
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const digest = createHash("sha256").update(rawBody).digest("hex");
+  const canonical = [method, path, tenantId, timestamp, digest].join("\n");
+  const signature = createHmac("sha256", signingSecret).update(canonical).digest("hex");
+  return {
+    Authorization: \`Bearer \${gatewayToken}\`,
+    "Content-Type": "application/json",
+    "X-Mehr-Tenant": tenantId,
+    "X-Mehr-Timestamp": timestamp,
+    "X-Mehr-Signature": signature,
+  };
+}
+
+async function tenantRequest(path, tenantId, payload) {
+  const rawBody = JSON.stringify(payload);
+  return fetch(new URL(path, baseUrl), {
+    method: "POST",
+    headers: signedHeaders("POST", path, tenantId, rawBody),
+    body: rawBody,
+  });
+}
+async function ownerRequest(path, payload) {
+  return fetch(new URL(path, baseUrl), {
+    method: "POST",
+    headers: {
+      Authorization: \`Bearer \${ownerToken}\`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+async function json(response) {
+  return response.json();
+}
+async function waitForWorker() {
+  let lastError;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const response = await fetch(new URL("/internal/health", baseUrl), {
+        headers: { Authorization: \`Bearer \${gatewayToken}\` },
+      });
+      if (response.ok) return;
+      lastError = new Error(\`health returned \${response.status}\`);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw lastError || new Error("local Worker did not start");
+}
+
+await waitForWorker();
+
+test("real local Worker health requires auth and reports migrated v2 schema", async () => {
+  const denied = await fetch(new URL("/internal/health", baseUrl));
+  assert.equal(denied.status, 401);
+  const response = await fetch(new URL("/internal/health", baseUrl), {
+    headers: { Authorization: \`Bearer \${gatewayToken}\` },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await json(response), {
+    ok: true, service: "mehr-d1-staging-gateway", schema: 2, v2_ready: true,
+  });
+});
+
+test("owner credit grant is audited and idempotent in local D1", async () => {
+  const payload = {
+    tenant_id: tenantA, event_key: "ci-owner-grant-a", amount: 20, actor_id: "ci-owner",
+  };
+  const first = await ownerRequest("/internal/v2/owner/image/credits/grant", payload);
+  assert.equal(first.status, 201);
+  const replay = await ownerRequest("/internal/v2/owner/image/credits/grant", payload);
+  assert.equal(replay.status, 200);
+  assert.equal((await json(replay)).reused, true);
+});
+
+const imagePayload = {
+  job_id: "ci-image-job-001",
+  idempotency_key: "ci-image-idem-001",
+  request_hash: "ci-image-request-hash-001",
+  catalog_model_id: "ci-image-model",
+  provider_model_id: "ci-provider-image-model",
+  provider_id: "ci-provider",
+  prompt: "local integration test image",
+  credits_to_reserve: 3,
+  quote_id: "ci-image-quote-v1",
+  quote_usd_micros: 125000,
+  pricing_version: "ci-v1",
+  pricing_source: "ci-test-only",
+};
+
+test("Image reserve, replay, tenant isolation, asset completion and recovery work against real local D1", async () => {
+  const reserve = await tenantRequest("/internal/v2/image/jobs/reserve", tenantA, imagePayload);
+  assert.equal(reserve.status, 201);
+  const replay = await tenantRequest("/internal/v2/image/jobs/reserve", tenantA, imagePayload);
+  assert.equal(replay.status, 200);
+  assert.equal((await json(replay)).reused, true);
+
+  const conflict = await tenantRequest("/internal/v2/image/jobs/reserve", tenantA, {
+    ...imagePayload, request_hash: "different-request-hash",
+  });
+  assert.equal(conflict.status, 409);
+
+  const crossTenantRead = await tenantRequest("/internal/v2/image/jobs/get", tenantB, {
+    job_id: imagePayload.job_id,
+  });
+  assert.equal(crossTenantRead.status, 404);
+
+  const running = await tenantRequest("/internal/v2/image/jobs/status", tenantA, {
+    job_id: imagePayload.job_id, status: "running",
+  });
+  assert.equal(running.status, 200);
+
+  const asset = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
+    asset_id: "ci-image-asset-001",
+    job_id: imagePayload.job_id,
+    storage_key: \`\${tenantA}/assets/ci-image-asset-001.webp\`,
+    mime_type: "image/webp",
+    byte_size: 2048,
+  });
+  assert.equal(asset.status, 201);
+  assert.equal((await json(asset)).job_status, "succeeded");
+
+  const recovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
+    job_id: imagePayload.job_id,
+  });
+  const recoveredBody = await json(recovered);
+  assert.equal(recovered.status, 200);
+  assert.equal(recoveredBody.job.status, "succeeded");
+  assert.equal(recoveredBody.assets.length, 1);
+});
+
+const hooshaPayload = {
+  idempotency_key: "ci-hoosha-job-001",
+  approval_id: "ci-hoosha-approval-once",
+  user_id: "ci-user",
+  tool_name: "media.generate",
+  request_sha256: "a".repeat(64),
+  expected_credits: 4,
+  quote_id: "ci-hoosha-quote-v1",
+  quote_usd_micros: 100000,
+  provider_id: "ci-provider",
+  model_id: "ci-media-model",
+  pricing_version: "ci-v1",
+  pricing_source: "ci-test-only",
+};
+
+test("Hoosha approval is consumed once and ambiguous outcome is recoverable", async () => {
+  const first = await tenantRequest("/internal/v2/hoosha/jobs/reserve", tenantA, hooshaPayload);
+  assert.equal(first.status, 201);
+  const replay = await tenantRequest("/internal/v2/hoosha/jobs/reserve", tenantA, hooshaPayload);
+  assert.equal(replay.status, 200);
+  assert.equal((await json(replay)).reused, true);
+
+  const submitting = await tenantRequest("/internal/v2/hoosha/jobs/status", tenantA, {
+    idempotency_key: hooshaPayload.idempotency_key, status: "submitting",
+  });
+  assert.equal(submitting.status, 200);
+  const unknown = await tenantRequest("/internal/v2/hoosha/jobs/status", tenantA, {
+    idempotency_key: hooshaPayload.idempotency_key, status: "unknown",
+  });
+  assert.equal(unknown.status, 200);
+
+  const recovered = await tenantRequest("/internal/v2/hoosha/jobs/get", tenantA, {
+    idempotency_key: hooshaPayload.idempotency_key,
+  });
+  assert.equal(recovered.status, 200);
+  assert.equal((await json(recovered)).job.status, "unknown");
+});
+
+test("Hoosha duplicate approval causes real D1 batch rollback with no orphan spend reservation", async () => {
+  const rejected = await tenantRequest("/internal/v2/hoosha/jobs/reserve", tenantA, {
+    ...hooshaPayload,
+    idempotency_key: "ci-hoosha-duplicate-approval",
+    request_sha256: "b".repeat(64),
+  });
+  assert.equal(rejected.status, 409);
+  const ledger = await tenantRequest("/internal/v2/reconciliation/spend", tenantA, { limit: 100 });
+  const items = (await json(ledger)).items;
+  assert.equal(items.some((item) => item.domain === "hoosha"
+    && item.job_id === "ci-hoosha-duplicate-approval"), false);
+});
+
+test("concurrent reservations respect the tenant daily USD ceiling", async () => {
+  const requests = Array.from({ length: 6 }, (_, index) => tenantRequest(
+    "/internal/v2/hoosha/jobs/reserve",
+    concurrencyTenant,
+    {
+      idempotency_key: \`ci-concurrent-job-\${index}\`,
+      approval_id: \`ci-concurrent-approval-\${index}\`,
+      user_id: "ci-user",
+      tool_name: "media.generate",
+      request_sha256: String(index).padStart(64, "0"),
+      expected_credits: 1,
+      quote_id: "ci-concurrent-quote",
+      quote_usd_micros: 1000000,
+      provider_id: "ci-provider",
+      model_id: "ci-media-model",
+      pricing_version: "ci-v1",
+      pricing_source: "ci-test-only",
+    },
+  ));
+  const responses = await Promise.all(requests);
+  const statuses = responses.map((response) => response.status);
+  assert.equal(statuses.filter((status) => status === 201).length, 5);
+  assert.equal(statuses.filter((status) => status === 429).length, 1);
+});
