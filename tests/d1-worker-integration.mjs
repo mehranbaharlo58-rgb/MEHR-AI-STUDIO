@@ -352,6 +352,10 @@ const hooshaPayload = {
 test("Hoosha approval is consumed once and ambiguous outcome is recoverable", async () => {
   const first = await tenantRequest("/internal/v2/hoosha/jobs/reserve", tenantA, hooshaPayload);
   assert.equal(first.status, 201);
+  const firstBody = await json(first);
+  assert.equal(firstBody.ok, true);
+  assert.equal(firstBody.job_id, hooshaPayload.idempotency_key);
+  assert.equal(firstBody.status, "prepared");
   const replay = await tenantRequest("/internal/v2/hoosha/jobs/reserve", tenantA, hooshaPayload);
   assert.equal(replay.status, 200);
   assert.equal((await json(replay)).reused, true);
