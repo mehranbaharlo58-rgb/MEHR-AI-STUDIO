@@ -23,7 +23,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .hoosha_spend import (
-    EnvironmentHooshaUsdQuoteProvider,
     HooshaSpendError,
     SQLiteHooshaSpendBudget,
     TrustedUsdQuote,
