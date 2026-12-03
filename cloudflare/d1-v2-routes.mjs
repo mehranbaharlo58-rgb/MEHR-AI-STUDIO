@@ -469,70 +469,111 @@ async function getHooshaJob(db, tenantId, body) {
 }
 
 async function recordImageAsset(db, tenantId, body) {
-  const keyParts = typeof body.storage_key === "string" ? body.storage_key.split("/") : [];
-  const safeStorageKey = keyParts.length >= 2 && keyParts[0] === tenantId
-    && keyParts.slice(1).every((part) => part.length > 0 && part !== "." && part !== "..")
-    && !body.storage_key.includes(String.fromCharCode(92))
-    && !body.storage_key.includes(String.fromCharCode(0));
-  if (!validString(body.asset_id) || !validString(body.job_id)
-    || typeof body.storage_key !== "string" || body.storage_key.length < 1 || body.storage_key.length > 512
-    || !safeStorageKey
-    || !["image/png", "image/jpeg", "image/webp"].includes(body.mime_type)
-    || !Number.isSafeInteger(body.byte_size) || body.byte_size <= 0 || body.byte_size > 25 * 1024 * 1024) {
-    return response({ ok: false, error: "invalid_image_asset_fields" }, 422);
+  const assets = Array.isArray(body.assets) ? body.assets : [body];
+  if (assets.length < 1 || assets.length > 8) {
+    return response({ ok: false, error: "invalid_image_asset_count" }, 422);
   }
-  const existing = await db.prepare(`
-    SELECT job_id, storage_key, mime_type, byte_size FROM image_assets
-    WHERE tenant_id=? AND asset_id=?
-  `).bind(tenantId, body.asset_id).first();
-  if (existing) {
-    const same = existing.job_id === body.job_id && existing.storage_key === body.storage_key
-      && existing.mime_type === body.mime_type && Number(existing.byte_size) === body.byte_size;
-    if (!same) return response({ ok: false, error: "asset_id_conflict" }, 409);
-    const job = await db.prepare("SELECT status FROM image_jobs WHERE tenant_id=? AND job_id=?")
-      .bind(tenantId, body.job_id).first();
-    return response({ ok: true, asset_id: body.asset_id, job_status: job?.status || "unknown", reused: true });
+  const seen = new Set();
+  for (const asset of assets) {
+    const keyParts = typeof asset.storage_key === "string" ? asset.storage_key.split("/") : [];
+    const safeStorageKey = keyParts.length >= 2 && keyParts[0] === tenantId
+      && keyParts.slice(1).every((part) => part.length > 0 && part !== "." && part !== "..")
+      && !asset.storage_key.includes(String.fromCharCode(92))
+      && !asset.storage_key.includes(String.fromCharCode(0));
+    if (!validString(asset.asset_id) || seen.has(asset.asset_id)
+      || typeof asset.storage_key !== "string" || asset.storage_key.length < 1 || asset.storage_key.length > 512
+      || !safeStorageKey
+      || !["image/png", "image/jpeg", "image/webp"].includes(asset.mime_type)
+      || !Number.isSafeInteger(asset.byte_size) || asset.byte_size <= 0 || asset.byte_size > 25 * 1024 * 1024) {
+      return response({ ok: false, error: "invalid_image_asset_fields" }, 422);
+    }
+    seen.add(asset.asset_id);
   }
-  const insert = db.prepare(`
-    INSERT INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size)
-    SELECT ?,?,?,?,?,?
-    WHERE EXISTS (SELECT 1 FROM image_jobs
-      WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required'))
-  `).bind(tenantId, body.asset_id, body.job_id, body.storage_key, body.mime_type, body.byte_size,
-    tenantId, body.job_id);
-  const complete = db.prepare(`
-    UPDATE image_jobs SET status=CASE
-      WHEN status IN ('running','reconcile_required')
-        AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? AND job_id=?)
-        AND EXISTS (SELECT 1 FROM workflow_spend_reservations
-          WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown'))
-      THEN 'succeeded' ELSE 'blocked' END,
-      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE tenant_id=? AND job_id=?
-  `).bind(tenantId, body.asset_id, body.job_id, tenantId, body.job_id, tenantId, body.job_id);
-  const markSpendUnknown = db.prepare(`
-    UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
-      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='succeeded')
-  `).bind(tenantId, body.job_id, tenantId, body.job_id);
+  if (!validString(body.job_id)) return response({ ok: false, error: "invalid_image_asset_fields" }, 422);
+
+  const currentJob = await db.prepare(
+    "SELECT status FROM image_jobs WHERE tenant_id=? AND job_id=?"
+  ).bind(tenantId, body.job_id).first();
+  if (!currentJob) return response({ ok: false, error: "image_job_not_found" }, 404);
+
+  const existingRows = await db.prepare(
+    "SELECT asset_id,job_id,storage_key,mime_type,byte_size FROM image_assets WHERE tenant_id=? AND job_id=?"
+  ).bind(tenantId, body.job_id).all();
+  const existing = existingRows.results || [];
+  const matchesRequested = (row, asset) => row
+    && row.job_id === body.job_id
+    && row.storage_key === asset.storage_key
+    && row.mime_type === asset.mime_type
+    && Number(row.byte_size) === asset.byte_size;
+
+  if (currentJob.status === "succeeded") {
+    const sameSet = existing.length === assets.length
+      && assets.every((asset) => existing.some((row) =>
+        row.asset_id === asset.asset_id && matchesRequested(row, asset)));
+    return sameSet
+      ? response({ ok: true, job_status: "succeeded", asset_ids: assets.map((asset) => asset.asset_id), reused: true })
+      : response({ ok: false, error: "asset_set_conflict" }, 409);
+  }
+  if (!["running", "reconcile_required"].includes(currentJob.status)) {
+    return response({ ok: false, error: "image_job_not_recordable" }, 409);
+  }
+
+  const inserts = assets.map((asset) => db.prepare(
+    "INSERT OR IGNORE INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size) " +
+    "SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM image_jobs " +
+    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required'))"
+  ).bind(tenantId, asset.asset_id, body.job_id, asset.storage_key, asset.mime_type,
+    asset.byte_size, tenantId, body.job_id));
+
+  let completeSql =
+    "UPDATE image_jobs SET status='succeeded', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required') " +
+    "AND (SELECT COUNT(*) FROM image_assets WHERE tenant_id=? AND job_id=?)=?";
+  const completeBindings = [tenantId, body.job_id, tenantId, body.job_id, assets.length];
+  for (const asset of assets) {
+    completeSql += " AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? " +
+      "AND job_id=? AND storage_key=? AND mime_type=? AND byte_size=?)";
+    completeBindings.push(tenantId, asset.asset_id, body.job_id,
+      asset.storage_key, asset.mime_type, asset.byte_size);
+  }
+  const complete = db.prepare(completeSql).bind(...completeBindings);
+  const markSpendUnknown = db.prepare(
+    "UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+    "WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved' " +
+    "AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='succeeded')"
+  ).bind(tenantId, body.job_id, tenantId, body.job_id);
   try {
-    const results = await db.batch([insert, complete, markSpendUnknown]);
-    if (results.some((item, index) => index < 2 && (item?.meta?.changes || 0) < 1)) {
+    await db.batch([...inserts, complete, markSpendUnknown]);
+    const completedJob = await db.prepare(
+      "SELECT status FROM image_jobs WHERE tenant_id=? AND job_id=?"
+    ).bind(tenantId, body.job_id).first();
+    if (completedJob?.status !== "succeeded") {
       return response({ ok: false, error: "asset_record_or_job_transition_failed" }, 409);
     }
-    return response({ ok: true, asset_id: body.asset_id, job_status: "succeeded" }, 201);
+    return response({
+      ok: true,
+      job_status: "succeeded",
+      asset_ids: assets.map((asset) => asset.asset_id),
+      reused: false,
+    }, 201);
   } catch {
-    const replay = await db.prepare(`
-      SELECT job_id, storage_key, mime_type, byte_size FROM image_assets
-      WHERE tenant_id=? AND asset_id=?
-    `).bind(tenantId, body.asset_id).first();
-    const same = replay && replay.job_id === body.job_id && replay.storage_key === body.storage_key
-      && replay.mime_type === body.mime_type && Number(replay.byte_size) === body.byte_size;
-    if (same) return response({ ok: true, asset_id: body.asset_id, reused: true });
+    const replayRows = await db.prepare(
+      "SELECT asset_id,job_id,storage_key,mime_type,byte_size FROM image_assets WHERE tenant_id=? AND job_id=?"
+    ).bind(tenantId, body.job_id).all();
+    const rows = replayRows.results || [];
+    const sameSet = rows.length === assets.length
+      && assets.every((asset) => rows.some((row) =>
+        row.asset_id === asset.asset_id && matchesRequested(row, asset)));
+    if (sameSet) {
+      const job = await db.prepare("SELECT status FROM image_jobs WHERE tenant_id=? AND job_id=?")
+        .bind(tenantId, body.job_id).first();
+      if (job?.status === "succeeded") {
+        return response({ ok: true, job_status: "succeeded", asset_ids: assets.map((asset) => asset.asset_id), reused: true });
+      }
+    }
     return response({ ok: false, error: "asset_record_failed" }, 409);
   }
 }
-
 async function listTenantSpend(db, tenantId, body) {
   const limit = Number.isSafeInteger(body.limit) ? Math.min(Math.max(body.limit, 1), 100) : 50;
   const state = body.state || null;
