@@ -611,7 +611,7 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
   assert.match(statements[1].sql, /UPDATE image_jobs SET status=CASE WHEN/);
   assert.match(statements[1].sql, /SELECT COUNT\(\*\) FROM image_assets/);
   assert.match(statements[1].sql, /workflow_spend_reservations/);
-  assert.match(statements[1].sql, /state IN \\('reserved','unknown'\\)/);
+  assert.match(statements[1].sql, /state IN \('reserved','unknown'\)/);
   assert.match(statements[1].sql, /ELSE 'blocked' END/);
   assert.match(statements[2].sql, /state='unknown'/);
 });
