@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Mapping
 
-_ROOM_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\Z")
+_ROOM_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 
 
 @dataclass(frozen=True, slots=True)
