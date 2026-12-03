@@ -62,7 +62,7 @@ async function verifyTenantSignature(request, env, tenantId, pathname, rawBody) 
   const signatureBytes = new Uint8Array(signature.match(/.{2}/g).map((part) => Number.parseInt(part, 16)));
   return crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(canonical));
 }
-function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource, amount, day, month, env, creditAmount = 0, idempotencyKey }) {
+function spendInsert(db, { domain, tenantId, jobId, approvalId, quoteId, providerId, modelId, pricingVersion, pricingSource, amount, day, month, env, creditAmount = 0, idempotencyKey }) {
   const limits = {
     request: positiveLimit(env.V2_MAX_REQUEST_USD_MICROS, 1000000),
     tenantDay: positiveLimit(env.V2_TENANT_DAILY_USD_MICROS, 5000000),
@@ -103,7 +103,7 @@ function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId
     domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource,
     amount, day, month, tenantId, amount, limits.request, tenantId,
     idempotencyKey,
-    ...(domain === "image" ? [tenantId, jobId] : [arguments[0].approvalId]),
+    ...(domain === "image" ? [tenantId, jobId] : [approvalId]),
     creditAmount, tenantId, creditAmount,
     tenantId, day, amount, limits.tenantDay,
     tenantId, month, amount, limits.tenantMonth,
