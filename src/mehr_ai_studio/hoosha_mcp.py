@@ -66,7 +66,10 @@ class DurableJobStore(Protocol):
 
 @dataclass(frozen=True)
 class TrustedCostQuote:
-    """Quote obtained by a trusted server-side provider adapter, never from a client."""
+    """Internal credit quote only; credits are not USD and do not cap provider spend.
+
+    Paid operations require a separate authoritative USD quote and budget guard.
+    """
 
     tool_name: str
     credits: int
