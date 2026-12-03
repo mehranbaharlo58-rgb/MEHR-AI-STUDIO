@@ -135,12 +135,20 @@ def test_settlement_records_actual_cost_and_is_idempotent(tmp_path):
         tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
         model_id="model-a", quote=quote(100),
     )
-    settled = guard.settle("tenant-a", "job-1", 72)
+    settled = guard.settle(
+        "tenant-a", "job-1", 72,
+        evidence_reference="invoice-line:INV-2026-001:row-7",
+        actor_id="owner:mehran",
+    )
     assert settled["state"] == "settled"
     assert settled["actual_usd_micros"] == 72
     assert guard.settle("tenant-a", "job-1", 72)["actual_usd_micros"] == 72
     with pytest.raises(SpendControlError, match="settlement_idempotency_conflict"):
-        guard.settle("tenant-a", "job-1", 71)
+        guard.settle(
+            "tenant-a", "job-1", 71,
+            evidence_reference="invoice-line:INV-2026-001:row-8",
+            actor_id="owner:mehran",
+        )
 
 
 def test_tenant_monthly_limit_blocks_reservation(tmp_path):
@@ -188,12 +196,61 @@ def test_settlement_over_quote_is_recorded_and_blocks_future_spend(tmp_path):
         tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
         model_id="model-a", quote=quote(100),
     )
-    guard.settle("tenant-a", "job-1", 150)
+    guard.settle(
+        "tenant-a", "job-1", 150,
+        evidence_reference="invoice-line:INV-2026-001:row-9",
+        actor_id="owner:mehran",
+    )
     with pytest.raises(SpendControlError, match="global_daily_usd_limit_exceeded"):
         guard.reserve(
             tenant_id="tenant-b", job_id="job-2", provider_id="provider-a",
             model_id="model-a", quote=quote(1, quote_id="q-2"),
         )
+
+
+
+def test_settlement_requires_auditable_evidence_and_actor(tmp_path):
+    guard = budget(tmp_path)
+    guard.reserve(
+        tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
+        model_id="model-a", quote=quote(100),
+    )
+    with pytest.raises(SpendControlError, match="settlement_evidence_and_actor_required"):
+        guard.settle("tenant-a", "job-1", 80, evidence_reference="", actor_id="")
+    settled = guard.settle(
+        "tenant-a", "job-1", 80,
+        evidence_reference="provider-invoice:2026-12:line-42",
+        actor_id="operator:finance-01",
+    )
+    assert settled["state"] == "settled"
+    with guard._connect() as db:
+        event = db.execute(
+            "SELECT evidence_reference,actor_id FROM image_spend_ledger "
+            "WHERE tenant_id=? AND job_id=? AND event_type='settle'",
+            ("tenant-a", "job-1"),
+        ).fetchone()
+    assert event["evidence_reference"] == "provider-invoice:2026-12:line-42"
+    assert event["actor_id"] == "operator:finance-01"
+
+
+def test_existing_ledger_schema_is_migrated_for_settlement_audit(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(path) as db:
+        db.execute("""
+            CREATE TABLE image_spend_ledger(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id TEXT NOT NULL, job_id TEXT NOT NULL,
+                event_type TEXT NOT NULL, amount_usd_micros INTEGER NOT NULL,
+                quote_id TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE(tenant_id,job_id,event_type)
+            )
+        """)
+    guard = SQLiteSpendBudget(path, limits())
+    with guard._connect() as db:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(image_spend_ledger)")}
+    assert {"evidence_reference", "actor_id"}.issubset(columns)
 
 
 def test_concurrent_reservations_cannot_exceed_global_daily_limit(tmp_path):
