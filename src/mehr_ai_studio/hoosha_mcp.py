@@ -22,6 +22,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from .hoosha_spend import (
+    EnvironmentHooshaUsdQuoteProvider,
+    HooshaSpendError,
+    SQLiteHooshaSpendBudget,
+    TrustedUsdQuote,
+)
+
 READ_ONLY_TOOLS = frozenset({
     "list_models", "get_credits", "list_generations", "get_generation",
 })
@@ -55,7 +62,7 @@ class MCPToolSession(Protocol):
 class DurableJobStore(Protocol):
     """Atomic store with unique (tenant_id,idempotency_key) and approval_id constraints."""
 
-    async def reserve(self, job: MediaJob) -> bool:
+    async def reserve(self, job: MediaJob, *, usd_quote: TrustedUsdQuote | None = None, spend_budget: SQLiteHooshaSpendBudget | None = None) -> bool:
         """Atomically consume approval_id and reserve the tenant idempotency key."""
         ...
 
@@ -471,6 +478,7 @@ class ApprovalAuthority:
         tool_name: str,
         arguments: Mapping[str, Any],
         quote: TrustedCostQuote,
+        usd_quote: TrustedUsdQuote,
     ) -> ApprovalReceipt:
         now = datetime.now(UTC)
         if (
@@ -486,6 +494,11 @@ class ApprovalAuthority:
             or quote.expires_at <= now
         ):
             raise ApprovalRequiredError("trusted_current_provider_quote_required")
+        model_id = arguments.get("model")
+        try:
+            usd_quote.validate(tool_name=tool_name, model_id=model_id)
+        except (HooshaSpendError, TypeError) as exc:
+            raise ApprovalRequiredError("trusted_current_usd_quote_required") from exc
         expires_at = min(
             quote.expires_at,
             now + timedelta(seconds=self._max_ttl_seconds),
@@ -499,6 +512,13 @@ class ApprovalAuthority:
             "request_sha256": _canonical_hash(arguments),
             "quoted_credits": quote.credits,
             "quote_id": quote.quote_id,
+            "usd_quote_id": usd_quote.quote_id,
+            "usd_provider_id": usd_quote.provider_id,
+            "usd_model_id": usd_quote.model_id,
+            "usd_pricing_version": usd_quote.pricing_version,
+            "usd_pricing_source": usd_quote.pricing_source,
+            "usd_max_micros": usd_quote.max_usd_micros,
+            "usd_expires_at": usd_quote.expires_at.isoformat(),
             "issued_at": now.isoformat(),
             "expires_at": expires_at.isoformat(),
         }
@@ -562,6 +582,14 @@ class ApprovalAuthority:
             or expires_at - issued_at > timedelta(seconds=self._max_ttl_seconds)
             or not isinstance(claims.get("approval_id"), str)
             or not isinstance(claims.get("quote_id"), str)
+            or not isinstance(claims.get("usd_quote_id"), str)
+            or not isinstance(claims.get("usd_provider_id"), str)
+            or not isinstance(claims.get("usd_model_id"), str)
+            or not isinstance(claims.get("usd_pricing_version"), str)
+            or not isinstance(claims.get("usd_pricing_source"), str)
+            or isinstance(claims.get("usd_max_micros"), bool)
+            or not isinstance(claims.get("usd_max_micros"), int)
+            or claims.get("usd_max_micros", 0) <= 0
         ):
             raise ApprovalRequiredError("current_matching_cost_approval_required")
         return claims
@@ -577,11 +605,15 @@ class HooshaMCPConnector:
         *,
         approval_authority: ApprovalAuthority | None = None,
         paid_operations_enabled: bool = False,
+        usd_quote_provider: Any | None = None,
+        spend_budget: SQLiteHooshaSpendBudget | None = None,
     ) -> None:
         self._session = session
         self._job_store = job_store
         self._approval_authority = approval_authority
         self._paid_operations_enabled = paid_operations_enabled is True
+        self._usd_quote_provider = usd_quote_provider
+        self._spend_budget = spend_budget
         self._tools: dict[str, Any] = {}
 
     async def discover_tools(self) -> dict[str, dict[str, Any]]:
@@ -650,6 +682,24 @@ class HooshaMCPConnector:
             request_sha256=digest,
             expected_credits=expected_credits,
         )
+        if self._usd_quote_provider is None or self._spend_budget is None:
+            raise ApprovalRequiredError("hoosha_usd_spend_control_not_configured")
+        model_id = payload.get("model")
+        try:
+            usd_quote = self._usd_quote_provider.quote(tool_name=tool_name, model_id=model_id)
+            usd_quote.validate(tool_name=tool_name, model_id=model_id)
+        except (HooshaSpendError, TypeError, ValueError) as exc:
+            raise ApprovalRequiredError("trusted_current_usd_quote_unavailable") from exc
+        if (
+            claims.get("usd_quote_id") != usd_quote.quote_id
+            or claims.get("usd_provider_id") != usd_quote.provider_id
+            or claims.get("usd_model_id") != usd_quote.model_id
+            or claims.get("usd_pricing_version") != usd_quote.pricing_version
+            or claims.get("usd_pricing_source") != usd_quote.pricing_source
+            or claims.get("usd_max_micros") != usd_quote.max_usd_micros
+            or claims.get("usd_expires_at") != usd_quote.expires_at.isoformat()
+        ):
+            raise ApprovalRequiredError("usd_quote_does_not_match_signed_approval")
         if not self._paid_operations_enabled:
             raise ApprovalRequiredError("paid_hoosha_operations_disabled")
 
@@ -663,7 +713,9 @@ class HooshaMCPConnector:
             approval_id=claims["approval_id"],
             quote_id=claims["quote_id"],
         )
-        if not await self._job_store.reserve(job):
+        if not await self._job_store.reserve(
+            job, usd_quote=usd_quote, spend_budget=self._spend_budget
+        ):
             existing = await self._job_store.get(tenant_id, idempotency_key)
             if existing is None:
                 raise DuplicateOrAmbiguousJobError("existing_job_requires_reconciliation")
