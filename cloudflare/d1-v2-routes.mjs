@@ -273,7 +273,9 @@ async function updateImageStatus(db, tenantId, body) {
   `).bind(tenantId, body.job_id, body.status);
   try {
     const results = await db.batch([update, releaseSpend, markSpendUnknown]);
-    if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
+    // Image terminal-state triggers also update the credit account and ledger;
+    // D1 may include those trigger side effects in this statement's change count.
+    if ((results[0]?.meta?.changes || 0) < 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
     return response({ ok: true, job_id: body.job_id, status: body.status });
   } catch {
     return response({ ok: false, error: "image_status_update_failed" }, 409);
