@@ -38,7 +38,10 @@ class FakeContext:
 
     async def wait_for_shutdown(self):
         if self._wait is not None:
-            await self._wait
+            if callable(self._wait):
+                await self._wait()
+            else:
+                await self._wait
 
 
 def grant(**overrides):
@@ -96,7 +99,12 @@ def test_voice_session_starts_with_video_disabled_and_cleans_up():
 
 
 def test_camera_requires_explicit_consent_and_bounded_sampler():
-    session = FakeSession(video_sampler=object())
+    sessions = []
+
+    def session_factory(**kwargs):
+        session = FakeSession(**kwargs)
+        sessions.append(session)
+        return session
 
     async def authorize(_ctx):
         return grant(camera_consent=True)
@@ -104,24 +112,24 @@ def test_camera_requires_explicit_consent_and_bounded_sampler():
     runtime_without_sampler = LiveKitAgentRuntime(
         authorize=authorize,
         build_agent=lambda _grant: object(),
-        session_factory=lambda **kwargs: session,
+        session_factory=session_factory,
         room_options_factory=fake_room_options,
     )
     with pytest.raises(LiveSessionRejected, match="bounded video sampler"):
         run(runtime_without_sampler.run(FakeContext()))
-    assert not session.started
+    assert sessions == []
 
     sampler = object()
     runtime = LiveKitAgentRuntime(
         authorize=authorize,
         build_agent=lambda _grant: object(),
-        session_factory=lambda **kwargs: session,
+        session_factory=session_factory,
         room_options_factory=fake_room_options,
         video_sampler_factory=lambda _grant: sampler,
     )
     assert run(runtime.run(FakeContext())) == "disconnected"
-    assert session.video_sampler is sampler
-    assert session.start_kwargs["room_options"].video_input is True
+    assert sessions[0].video_sampler is sampler
+    assert sessions[0].start_kwargs["room_options"].video_input is True
 
 
 def test_rejects_room_mismatch_before_session_creation():
@@ -188,13 +196,11 @@ def test_session_max_duration_triggers_cleanup(monkeypatch):
 
     async def immediate_timeout(awaitable, timeout):
         if timeout == 30:
-            if hasattr(awaitable, "close"):
-                awaitable.close()
-            raise TimeoutError
+            return await original_wait_for(awaitable, timeout=0.01)
         return await original_wait_for(awaitable, timeout)
 
     monkeypatch.setattr(asyncio, "wait_for", immediate_timeout)
-    assert run(runtime.run(FakeContext(wait=never_shutdown()))) == "max_duration_reached"
+    assert run(runtime.run(FakeContext(wait=never_shutdown))) == "max_duration_reached"
     assert session.shutdown_called
 
 
