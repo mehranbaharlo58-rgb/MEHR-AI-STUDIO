@@ -174,6 +174,30 @@ def test_full_project_stops_after_a_blocked_wave(monkeypatch):
     assert calls == [1, 2]
 
 
+def test_full_project_persists_unexpected_wave_exception_as_blocked(monkeypatch, tmp_path):
+    from mehr_ai_studio.agent_run_store import AgentRunStore
+    from mehr_ai_studio.agent_runtime import execute_local_agent_project
+
+    async def broken_wave(*_args, **_kwargs):
+        raise RuntimeError("simulated adapter crash")
+
+    monkeypatch.setattr("mehr_ai_studio.agent_runtime.execute_local_agent_wave", broken_wave)
+    run_store = AgentRunStore(tmp_path / "runs.sqlite3")
+    result = asyncio.run(execute_local_agent_project(
+        "Recover from an unexpected adapter crash",
+        registry_store=EmptyRegistry(),
+        confirmed=True,
+        run_store=run_store,
+    ))
+
+    assert result["ok"] is False
+    assert result["status"] == "blocked"
+    assert result["waves"][0]["error"] == "agent_wave_execution_exception"
+    saved = run_store.read_run(result["run_id"])
+    assert saved["status"] == "blocked"
+    assert saved["error"] == "agent_wave_execution_exception"
+
+
 def test_full_project_requires_confirmation_and_bounds_context():
     from mehr_ai_studio.agent_runtime import execute_local_agent_project
 
