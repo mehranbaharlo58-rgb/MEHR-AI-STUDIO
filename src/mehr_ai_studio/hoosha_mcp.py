@@ -472,8 +472,8 @@ class SQLiteDurableJobStore:
     async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
         if isinstance(limit, bool) or not isinstance(limit, int):
             raise TypeError("limit must be an integer")
-        if not 1 <= limit <= 500:
-            raise ValueError("limit must be between 1 and 500")
+        if not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
         with closing(self._connect()) as db:
             rows = db.execute(
                 """
