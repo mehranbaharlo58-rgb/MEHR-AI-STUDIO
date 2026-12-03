@@ -171,8 +171,8 @@ async def execute_local_agent_project(
             )
         accumulated_context = (
             accumulated_context
-            + "\\n\\nPrior specialist wave results (model-generated; verify before acting):\\n"
-            + "\\n".join(summaries)
+            + "\n\nPrior specialist wave results (model-generated; verify before acting):\n"
+            + "\n".join(summaries)
         )
         if len(accumulated_context) > 18000:
             accumulated_context = accumulated_context[:18000]
