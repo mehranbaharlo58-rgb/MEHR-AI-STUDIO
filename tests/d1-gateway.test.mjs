@@ -458,3 +458,41 @@ test("v2 owner settlement replay rejects conflicting evidence", async () => {
   }, token: ownerToken }), env({ DB: db, OWNER_TOKEN: ownerToken }));
   assert.equal(response.status, 409);
 });
+
+test("v2 Image asset metadata is tenant-prefixed and completes the durable job", async () => {
+  const db = v2Db({ changes: [1, 1] });
+  const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
+    body: {
+      asset_id: "asset-v2-001",
+      job_id: imageV2Payload.job_id,
+      storage_key: tenant + "/assets/asset-v2-001.webp",
+      mime_type: "image/webp",
+      byte_size: 2048,
+    },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.job_status, "succeeded");
+  assert.equal(db.statements().length, 2);
+  assert.match(db.statements()[0].sql, /INSERT INTO image_assets/);
+  assert.match(db.statements()[1].sql, /UPDATE image_jobs SET status='succeeded'/);
+});
+
+test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
+  let touched = false;
+  const db = {
+    prepare() { touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    async batch() { touched = true; return []; },
+  };
+  const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
+    body: {
+      asset_id: "asset-v2-002",
+      job_id: imageV2Payload.job_id,
+      storage_key: "tenant-b/assets/asset-v2-002.webp",
+      mime_type: "image/webp",
+      byte_size: 2048,
+    },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(touched, false);
+});
