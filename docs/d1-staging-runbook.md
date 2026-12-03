@@ -4,7 +4,7 @@
 This is a staging-only gateway foundation. It is not connected to Image Studio or Hoosha production traffic.
 
 ## Current safety boundary
-- Target database: `mehr-ai-studio-staging-isolated` (EU development database).
+- Target database: `mehr-ai-studio-staging-isolated` (`7ce6bc19-ee43-4fb6-980c-c87b9dcb3342`). Cloudflare currently reports `num_tables: 0`; its jurisdiction is not populated in the account API response, so do not assume an EU jurisdiction.
 - No migration has been applied by this repository change.
 - No D1 binding has been added to the existing production Worker.
 - No token, tenant, provider call, or customer data has been provisioned.
@@ -18,7 +18,7 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 5. Create three independent random secrets of at least 32 characters. Store the application-to-Worker bearer token as `GATEWAY_TOKEN`, the tenant-request HMAC key as `TENANT_SIGNING_SECRET`, and the owner settlement token as `OWNER_TOKEN` on the staging Worker. Keep all three server-only; never paste them into ChatGPT, GitHub source, a browser, or a public issue.
 6. Configure staging-only numeric budget variables. The v1 gateway uses `MAX_REQUEST_USD_MICROS`, `TENANT_DAILY_USD_MICROS`, `TENANT_MONTHLY_USD_MICROS`, `GLOBAL_DAILY_USD_MICROS`, and `GLOBAL_MONTHLY_USD_MICROS`. The v2 routes use `V2_MAX_REQUEST_USD_MICROS`, `V2_TENANT_DAILY_USD_MICROS`, `V2_TENANT_MONTHLY_USD_MICROS`, `V2_GLOBAL_DAILY_USD_MICROS`, and `V2_GLOBAL_MONTHLY_USD_MICROS`. Defaults are deliberately low; set explicit staging values and never use unlimited values.
 7. Deploy only the dedicated Worker using the staging Wrangler environment after explicit owner approval.
-8. Verify authenticated `GET /internal/health` returns `schema:2` and `v2_ready:true` only after all six v2 tables and both credit-accounting triggers exist; before v2 migration it reports `schema:1` and `v2_ready:false`. Verify unauthenticated requests return 401.
+8. Verify authenticated `GET /internal/health` returns `schema:2` and `v2_ready:true` only after all six v2 tables and all three triggers exist (the owner credit-grant trigger plus the success-settlement and pre-provider-failure-release triggers); before v2 migration it reports `schema:1` and `v2_ready:false`. Verify unauthenticated requests return 401.
 9. Provision the first tenant using a reviewed owner-only procedure. The gateway intentionally has no public tenant-creation endpoint.
 10. Use the typed v2 endpoints only after schema v2 is present: `/internal/v2/image/jobs/reserve`, `/internal/v2/image/jobs/status`, `/internal/v2/image/assets/record`, `/internal/v2/hoosha/jobs/reserve`, `/internal/v2/hoosha/jobs/status`, and `/internal/v2/reconciliation/spend`. Tenant routes require the application bearer token, tenant header, and HMAC signature.
 11. Image asset bytes must be uploaded to the tenant's configured object store before calling `/internal/v2/image/assets/record`. That route records metadata and finalizes the image job as `succeeded`; do not mark image jobs succeeded through the status route.
@@ -28,8 +28,8 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 15. Run integration tests for reserve rollback, duplicate idempotency, tenant isolation, concurrent ceilings, asset metadata recovery, and unknown-cost retention before connecting either application.
 
 ## Required technical gates before integration
-- Verify Wrangler config with the repository's pinned Wrangler version.
-- Run the SQL migration on an isolated disposable D1 database and inspect the resulting schema.
+- Wrangler is not pinned in this repository's current Node project manifest (there is no `package.json` in this branch). Do not run an unpinned `npx wrangler` command. First select and pin a Wrangler version, validate `wrangler.d1-staging.jsonc` against that exact version in CI, then use that same version for owner-run migrations and staging deploy.
+- Run migrations `0001_initial.sql` then `0002_domain_workflows.sql` on an isolated disposable D1 database using the pinned Wrangler version and inspect the resulting schema. Do not apply either migration to `mehr-ai-studio-customers-dev` or any production database.
 - Prove D1 batch rollback on a duplicate job insert.
 - Prove the same tenant/idempotency key returns the original job only when request hashes match.
 - Prove a different tenant cannot access another tenant's job.
