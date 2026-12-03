@@ -154,6 +154,12 @@ async def execute_local_agent_project(
             return {"ok": False, "error": "agent_run_store_not_configured"}
         state = run_store.claim_blocked_run(resume_run_id, tenant_id=tenant_id)
         if state is None:
+            # Recover only runs whose persisted lease is older than 30 minutes.
+            # A recently running execution is never stolen from its live worker.
+            state = run_store.claim_stale_run(
+                resume_run_id, tenant_id=tenant_id, stale_after_seconds=1800
+            )
+        if state is None:
             current = run_store.read_run(resume_run_id, tenant_id=tenant_id)
             if current is None:
                 return {"ok": False, "error": "agent_run_not_found"}
