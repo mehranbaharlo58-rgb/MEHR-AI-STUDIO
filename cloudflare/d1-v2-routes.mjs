@@ -418,7 +418,7 @@ async function recordImageAsset(db, tenantId, body) {
   `).bind(tenantId, body.job_id, tenantId, body.job_id);
   try {
     const results = await db.batch([insert, complete, markSpendUnknown]);
-    if (results.some((item, index) => index < 2 && (item?.meta?.changes || 0) !== 1)) {
+    if (results.some((item, index) => index < 2 && (item?.meta?.changes || 0) < 1)) {
       return response({ ok: false, error: "asset_record_or_job_transition_failed" }, 409);
     }
     return response({ ok: true, asset_id: body.asset_id, job_status: "succeeded" }, 201);
@@ -467,7 +467,7 @@ async function grantImageCredits(db, body) {
       WHERE EXISTS (SELECT 1 FROM tenants WHERE tenant_id=? AND status='active')
     `).bind(crypto.randomUUID(), body.tenant_id, body.event_key, body.amount,
       body.actor_id, body.tenant_id).run();
-    if ((result?.meta?.changes || 0) !== 1) {
+    if ((result?.meta?.changes || 0) < 1) {
       return response({ ok: false, error: "tenant_not_active_or_not_found" }, 409);
     }
     return response({ ok: true, tenant_id: body.tenant_id, granted: body.amount, event_key: body.event_key }, 201);
