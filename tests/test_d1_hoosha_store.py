@@ -246,6 +246,18 @@ def test_get_and_reconciliation_restore_tenant_scoped_media_jobs():
         asyncio.run(store.get("tenant-b", "idem-1"))
 
 
+
+@pytest.mark.parametrize("limit", [0, 101, True, "25", None])
+def test_reconciliation_rejects_limits_outside_worker_contract_without_gateway_call(limit):
+    client = FakeD1Client()
+    store = D1HooshaJobStore(client)
+
+    with pytest.raises(D1HooshaStoreError, match="invalid_reconciliation_limit"):
+        asyncio.run(store.list_reconciliation_candidates(limit))
+
+    assert client.calls == []
+
+
 def test_job_read_requires_complete_identity_fields():
     client = FakeD1Client()
     del client.job["approval_id"]
