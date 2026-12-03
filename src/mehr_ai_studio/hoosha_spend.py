@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -80,8 +79,8 @@ class EnvironmentHooshaUsdQuoteProvider:
             raise HooshaSpendError("hoosha_usd_pricing_not_configured") from exc
         quote = TrustedUsdQuote(
             quote_id=hashlib.sha256(
-                f"{tool_name}:{model_id}:{version}:{amount}".encode()
-            ).hexdigest()[:32] + secrets.token_hex(4),
+                f"{tool_name}:{model_id}:{provider}:{version}:{source}:{amount}".encode()
+            ).hexdigest()[:40],
             tool_name=tool_name,
             provider_id=provider,
             model_id=model_id,
