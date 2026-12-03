@@ -11,6 +11,7 @@ from typing import Any
 from .ai_stack import AIRegistry
 from .image_provider import ImageProviderError
 from .image_storage import AssetStorage, LocalAssetStorage
+from .spend_control import ImageCostQuoteProvider, SQLiteSpendBudget, SpendControlError
 from .store import validate_tenant_id
 
 
@@ -32,6 +33,8 @@ class ImageGenerationManager:
         max_image_bytes: int = 25 * 1024 * 1024,
         asset_storage: AssetStorage | None = None,
         paid_generation_enabled: bool = False,
+        spend_budget: SQLiteSpendBudget | None = None,
+        cost_quote_provider: ImageCostQuoteProvider | None = None,
     ) -> None:
         if isinstance(credits_per_image, bool) or not isinstance(credits_per_image, int) or credits_per_image < 1:
             raise ValueError("credits_per_image must be a positive integer")
@@ -47,6 +50,10 @@ class ImageGenerationManager:
         self.credits_per_image = credits_per_image
         self.max_image_bytes = max_image_bytes
         self.paid_generation_enabled = paid_generation_enabled is True
+        self.spend_budget = spend_budget
+        self.cost_quote_provider = cost_quote_provider
+        if spend_budget is not None and Path(spend_budget.database_path).resolve() != self.database_path.resolve():
+            raise ValueError("spend budget must use the same SQLite database as image jobs")
         self._initialize()
 
     def _connect(self):
@@ -198,6 +205,18 @@ class ImageGenerationManager:
             adapter = self.adapters.get(catalog_model_id)
             if not callable(getattr(adapter, "generate_image", None)):
                 raise ImagePipelineError("no image adapter is configured for this catalog model")
+            if self.spend_budget is None or self.cost_quote_provider is None:
+                raise ImagePipelineError("image_spend_control_not_configured")
+            try:
+                quote = self.cost_quote_provider.quote_for(
+                    provider_id=model.provider, model_id=model.model_id
+                )
+                self.spend_budget.reserve_on(
+                    db, tenant_id=tenant_id, job_id=job_id,
+                    provider_id=model.provider, model_id=model.model_id, quote=quote,
+                )
+            except SpendControlError as exc:
+                raise ImagePipelineError(f"image_spend_limit_blocked:{exc}") from exc
             account = db.execute(
                 "SELECT available FROM image_credit_accounts WHERE tenant_id=?",
                 (tenant_id,),
@@ -322,6 +341,15 @@ class ImageGenerationManager:
                     "UPDATE image_jobs SET status='succeeded',credits_reserved=0,updated_at=? WHERE tenant_id=? AND job_id=?",
                     (now, tenant_id, job_id),
                 )
+                if self.spend_budget is not None:
+                    reservation = db.execute(
+                        "SELECT 1 FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
+                        (tenant_id, job_id),
+                    ).fetchone()
+                    if reservation:
+                        # Provider response has no authoritative USD usage field.
+                        # Keep the upper-bound reservation counted pending reconciliation.
+                        self.spend_budget.mark_unknown_on(db, tenant_id, job_id)
                 db.commit()
             except Exception:
                 db.rollback()
@@ -366,6 +394,15 @@ class ImageGenerationManager:
                 raise ImagePipelineError("image job not found")
             amount, now = job["credits_reserved"], self._now()
             if not keep_reserved and amount:
+                if self.spend_budget is not None:
+                    reservation = db.execute(
+                        "SELECT 1 FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
+                        (tenant_id, job_id),
+                    ).fetchone()
+                    if reservation:
+                        self.spend_budget.release_confirmed_pre_provider_failure_on(
+                            db, tenant_id, job_id
+                        )
                 db.execute(
                     "UPDATE image_credit_accounts SET available=available+?,reserved=reserved-? WHERE tenant_id=?",
                     (amount, amount, tenant_id),
