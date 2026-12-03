@@ -892,6 +892,26 @@ test("v2 Hoosha reconciliation candidates are tenant scoped and bounded", async 
   assert.deepEqual(query.values, [tenant, "submitting", "unknown", 20]);
 });
 
+test("v2 Hoosha reconciliation rejects invalid limits before D1 query", async () => {
+  for (const limit of [0, 101, true, "25", null]) {
+    let queried = false;
+    const db = {
+      prepare() {
+        return {
+          bind() { return this; },
+          async run() { return { meta: { changes: 1 } }; },
+          async all() { queried = true; return { results: [] }; },
+        };
+      },
+    };
+    const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reconcile", {
+      body: { limit, statuses: ["submitting", "unknown"] },
+    }), env({ DB: db }));
+    assert.equal(response.status, 422, `invalid limit accepted: ${String(limit)}`);
+    assert.equal(queried, false, `D1 query ran for invalid limit: ${String(limit)}`);
+  }
+});
+
 test("v2 Hoosha reconciliation rejects invalid states before D1 query", async () => {
   let queried = false;
   const db = {
