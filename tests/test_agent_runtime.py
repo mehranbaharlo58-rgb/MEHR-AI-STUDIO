@@ -186,3 +186,83 @@ def test_full_project_requires_confirmation_and_bounds_context():
 
     assert denied["error"] == "explicit_local_execution_confirmation_required"
     assert oversized["error"] == "project_context_exceeds_8000_characters"
+
+
+def test_agent_project_persists_checkpoint_and_resumes_from_last_success(monkeypatch, tmp_path):
+    from mehr_ai_studio.agent_run_store import AgentRunStore
+    from mehr_ai_studio.agent_runtime import (
+        execute_local_agent_project,
+        resume_local_agent_project,
+    )
+
+    calls = []
+
+    async def fake_wave(goal, *, registry_store, wave_number, context, confirmed):
+        calls.append((wave_number, context))
+        if wave_number == 2 and calls.count((2, context)) == 1:
+            return {
+                "ok": False, "agent_count": 7, "completed": 5, "failed": 2,
+                "error": "local_model_execution_failed", "results": [],
+            }
+        return {
+            "ok": True,
+            "agent_count": {1: 3, 2: 7, 3: 2}[wave_number],
+            "completed": {1: 3, 2: 7, 3: 2}[wave_number],
+            "failed": 0,
+            "results": [{
+                "agent_id": f"A{wave_number}",
+                "status": "completed",
+                "output": {"text": f"verified-wave-{wave_number}"},
+            }],
+        }
+
+    monkeypatch.setattr("mehr_ai_studio.agent_runtime.execute_local_agent_wave", fake_wave)
+    run_store = AgentRunStore(tmp_path / "runs.sqlite3")
+    first = asyncio.run(execute_local_agent_project(
+        "Complete the staging MVP",
+        registry_store=EmptyRegistry(),
+        context="baseline",
+        confirmed=True,
+        run_store=run_store,
+    ))
+
+    assert first["status"] == "blocked"
+    run_id = first["run_id"]
+    blocked = run_store.read_run(run_id)
+    assert blocked["status"] == "blocked"
+    assert blocked["completed_waves"] == 1
+    assert "verified-wave-1" in blocked["checkpoint_context"]
+
+    resumed = asyncio.run(resume_local_agent_project(
+        run_id,
+        registry_store=EmptyRegistry(),
+        run_store=run_store,
+        confirmed=True,
+    ))
+
+    assert resumed["ok"] is True
+    assert resumed["status"] == "all_waves_completed"
+    assert resumed["completed_waves"] == 3
+    assert resumed["total_agent_tasks"] == 12
+    assert [item[0] for item in calls] == [1, 2, 2, 3]
+    assert "verified-wave-1" in calls[-1][1]
+    completed = run_store.read_run(run_id)
+    assert completed["status"] == "completed"
+    assert completed["completed_waves"] == 3
+
+
+def test_agent_project_resume_rejects_non_blocked_runs(tmp_path):
+    from mehr_ai_studio.agent_run_store import AgentRunStore
+    from mehr_ai_studio.agent_runtime import resume_local_agent_project
+
+    run_store = AgentRunStore(tmp_path / "runs.sqlite3")
+    run = run_store.create_run("Complete the staging MVP")
+    result = asyncio.run(resume_local_agent_project(
+        run["run_id"],
+        registry_store=EmptyRegistry(),
+        run_store=run_store,
+        confirmed=True,
+    ))
+    assert result["ok"] is False
+    assert result["error"] == "agent_run_not_resumable"
+    assert result["status"] == "running"
