@@ -323,7 +323,7 @@ export default {
     }
     const tenantId = request.headers.get("X-Mehr-Tenant") || "";
     if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
-    const signed = await readSignedTenantJson(request, env, tenantId, url.pathname);
+    const signed = await readSignedTenantJson(request, env, env.DB, tenantId, url.pathname);
     if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
     if (signed.error) return reply({ ok: false, error: signed.error }, 401);
     const body = signed.body;
