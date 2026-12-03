@@ -147,6 +147,55 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   assert.equal(recoveredBody.assets.length, 1);
 });
 
+test("confirmed Image pre-provider failure returns credits and releases USD reservation", async () => {
+  const grant = await ownerRequest("/internal/v2/owner/image/credits/grant", {
+    tenant_id: "ci-tenant-image-failure",
+    event_key: "ci-image-failure-grant",
+    amount: 3,
+    actor_id: "ci-owner",
+  });
+  assert.equal(grant.status, 201);
+
+  const payload = {
+    ...imagePayload,
+    job_id: "ci-image-failure-job-001",
+    idempotency_key: "ci-image-failure-idem-001",
+    request_hash: "ci-image-failure-hash-001",
+    credits_to_reserve: 3,
+  };
+  const reserved = await tenantRequest("/internal/v2/image/jobs/reserve", "ci-tenant-image-failure", payload);
+  assert.equal(reserved.status, 201);
+  const running = await tenantRequest("/internal/v2/image/jobs/status", "ci-tenant-image-failure", {
+    job_id: payload.job_id, status: "running",
+  });
+  assert.equal(running.status, 200);
+
+  const failed = await tenantRequest("/internal/v2/image/jobs/status", "ci-tenant-image-failure", {
+    job_id: payload.job_id,
+    status: "failed",
+    error_code: "ci_pre_provider_failure",
+    failure_confirmed: true,
+    failure_stage: "pre_provider",
+  });
+  assert.equal(failed.status, 200);
+  assert.equal((await json(failed)).status, "failed");
+
+  const spend = await tenantRequest("/internal/v2/reconciliation/spend", "ci-tenant-image-failure", {
+    state: "released", limit: 10,
+  });
+  assert.equal(spend.status, 200);
+  assert.equal((await json(spend)).items.some((item) => item.domain === "image"
+    && item.job_id === payload.job_id && item.state === "released"), true);
+
+  const second = await tenantRequest("/internal/v2/image/jobs/reserve", "ci-tenant-image-failure", {
+    ...payload,
+    job_id: "ci-image-failure-job-002",
+    idempotency_key: "ci-image-failure-idem-002",
+    request_hash: "ci-image-failure-hash-002",
+  });
+  assert.equal(second.status, 201, "the failed pre-provider job must restore all three credits");
+});
+
 const hooshaPayload = {
   idempotency_key: "ci-hoosha-job-001",
   approval_id: "ci-hoosha-approval-once",
