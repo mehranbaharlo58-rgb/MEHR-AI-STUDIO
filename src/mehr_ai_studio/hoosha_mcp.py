@@ -24,6 +24,7 @@ from typing import Any, Protocol
 
 from .hoosha_spend import (
     HooshaSpendError,
+    HooshaSpendLimits,
     SQLiteHooshaSpendBudget,
     TrustedUsdQuote,
 )
@@ -442,12 +443,7 @@ class SQLiteDurableJobStore:
 
     def list_spend_reconciliation(self, limit: int = 50) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
-            return SQLiteHooshaSpendBudget(
-                # Limits are not needed to read the pending queue.
-                __import__("mehr_ai_studio.hoosha_spend", fromlist=["HooshaSpendLimits"]).HooshaSpendLimits(
-                    1, 1, 1, 1, 1
-                )
-            ).list_pending(db, limit)
+            return SQLiteHooshaSpendBudget(HooshaSpendLimits(1, 1, 1, 1, 1)).list_pending(db, limit)
 
     def settle_spend(
         self, *, tenant_id: str, job_id: str, actual_usd_micros: int,
@@ -456,11 +452,7 @@ class SQLiteDurableJobStore:
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
-            budget = SQLiteHooshaSpendBudget(
-                __import__("mehr_ai_studio.hoosha_spend", fromlist=["HooshaSpendLimits"]).HooshaSpendLimits(
-                    1, 1, 1, 1, 1
-                )
-            )
+            budget = SQLiteHooshaSpendBudget(HooshaSpendLimits(1, 1, 1, 1, 1))
             budget.ensure_schema(db)
             result = budget.settle_on(
                 db, tenant_id=tenant_id, job_id=job_id,
