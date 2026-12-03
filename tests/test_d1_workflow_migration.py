@@ -181,5 +181,77 @@ class D1WorkflowMigrationTests(unittest.TestCase):
         self.assertEqual((account["available"], account["reserved"]), (10, 0))
 
 
+    def _seed_reserved_image_job(self):
+        self.db.execute(
+            "INSERT INTO image_credit_accounts(tenant_id,available,reserved) VALUES('tenant-a',7,3)"
+        )
+        self.db.execute(
+            """
+            INSERT INTO image_jobs(
+                tenant_id,job_id,idempotency_key,request_hash,catalog_model_id,
+                provider_model_id,provider_id,prompt,status,credits_reserved
+            ) VALUES('tenant-a','image-job','image-idem','hash','catalog','model',
+                     'provider','prompt','running',3)
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO image_credit_ledger(
+                ledger_id,tenant_id,event_key,job_id,event_type,amount
+            ) VALUES('ledger-reserve','tenant-a','reserve:image-job','image-job','reserve',3)
+            """
+        )
+
+    def test_image_success_trigger_settles_reserved_credits(self):
+        self._seed_reserved_image_job()
+        self.db.execute(
+            "UPDATE image_jobs SET status='succeeded' WHERE tenant_id='tenant-a' AND job_id='image-job'"
+        )
+        account = self.db.execute(
+            "SELECT available,reserved FROM image_credit_accounts WHERE tenant_id='tenant-a'"
+        ).fetchone()
+        self.assertEqual((account["available"], account["reserved"]), (7, 0))
+        ledger = self.db.execute(
+            "SELECT event_type,amount FROM image_credit_ledger WHERE event_key='settle:image-job'"
+        ).fetchone()
+        self.assertEqual((ledger["event_type"], ledger["amount"]), ("settle", 3))
+
+    def test_image_preprovider_failure_trigger_releases_reserved_credits(self):
+        self._seed_reserved_image_job()
+        self.db.execute(
+            "UPDATE image_jobs SET status='failed' WHERE tenant_id='tenant-a' AND job_id='image-job'"
+        )
+        account = self.db.execute(
+            "SELECT available,reserved FROM image_credit_accounts WHERE tenant_id='tenant-a'"
+        ).fetchone()
+        self.assertEqual((account["available"], account["reserved"]), (10, 0))
+        ledger = self.db.execute(
+            "SELECT event_type,amount FROM image_credit_ledger WHERE event_key='release:image-job'"
+        ).fetchone()
+        self.assertEqual((ledger["event_type"], ledger["amount"]), ("release", 3))
+
+    def test_image_success_trigger_aborts_without_reservation_evidence(self):
+        self.db.execute(
+            "INSERT INTO image_credit_accounts(tenant_id,available,reserved) VALUES('tenant-a',10,0)"
+        )
+        self.db.execute(
+            """
+            INSERT INTO image_jobs(
+                tenant_id,job_id,idempotency_key,request_hash,catalog_model_id,
+                provider_model_id,provider_id,prompt,status,credits_reserved
+            ) VALUES('tenant-a','image-job','image-idem','hash','catalog','model',
+                     'provider','prompt','running',3)
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE image_jobs SET status='succeeded' WHERE tenant_id='tenant-a' AND job_id='image-job'"
+            )
+        status = self.db.execute(
+            "SELECT status FROM image_jobs WHERE tenant_id='tenant-a' AND job_id='image-job'"
+        ).fetchone()[0]
+        self.assertEqual(status, "running")
+
+
 if __name__ == "__main__":
     unittest.main()
