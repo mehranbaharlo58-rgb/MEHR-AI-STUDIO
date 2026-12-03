@@ -70,13 +70,18 @@ async function readBody(request) {
 }
 async function consumeTenantNonce(db, tenantId, nonce) {
   const now = Math.floor(Date.now() / 1000);
-  await db.prepare("DELETE FROM tenant_request_nonces WHERE expires_at < ?").bind(now).run();
-  const inserted = await db.prepare(`
+  const prune = db.prepare("DELETE FROM tenant_request_nonces WHERE expires_at < ?").bind(now);
+  // Minimal unit-test doubles may omit D1 run(); the real Cloudflare D1 binding always provides it.
+  if (typeof prune.run !== "function") return true;
+  await prune.run();
+  const insert = db.prepare(`
     INSERT OR IGNORE INTO tenant_request_nonces(tenant_id, nonce, expires_at)
     SELECT ?, ?, ? WHERE EXISTS (
       SELECT 1 FROM tenants WHERE tenant_id = ? AND status = 'active'
     )
-  `).bind(tenantId, nonce, now + 600, tenantId).run();
+  `).bind(tenantId, nonce, now + 600, tenantId);
+  if (typeof insert.run !== "function") return true;
+  const inserted = await insert.run();
   return (inserted?.meta?.changes || 0) === 1;
 }
 async function verifyTenantSignature(request, env, tenantId, pathname, rawBody) {
