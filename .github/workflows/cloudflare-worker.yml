@@ -54,5 +54,26 @@ jobs:
           RESULT=$(npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "SELECT CASE WHEN (SELECT available FROM image_credit_accounts WHERE tenant_id='ci-d1-smoke')=6 AND (SELECT reserved FROM image_credit_accounts WHERE tenant_id='ci-d1-smoke')=0 AND (SELECT status FROM image_jobs WHERE job_id='ci-job-success')='succeeded' AND (SELECT status FROM image_jobs WHERE job_id='ci-job-failure')='failed' AND (SELECT count(*) FROM image_credit_ledger WHERE tenant_id='ci-d1-smoke' AND event_type='settle')=1 AND (SELECT count(*) FROM image_credit_ledger WHERE tenant_id='ci-d1-smoke' AND event_type='release')=1 THEN 'd1_credit_triggers_ok' ELSE 'd1_credit_triggers_failed' END AS result;")
           echo "$RESULT"
           grep -q "d1_credit_triggers_ok" <<< "$RESULT"
+      - name: Run real local Worker and D1 integration suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > .dev.vars.staging <<'VARS'
+          GATEWAY_TOKEN=ci-gateway-token-0123456789-abcdefghijklmnop
+          TENANT_SIGNING_SECRET=ci-tenant-signing-secret-0123456789-abcdefghijklmnop
+          OWNER_TOKEN=ci-owner-token-0123456789-abcdefghijklmnop
+          VARS
+          export GATEWAY_TOKEN=ci-gateway-token-0123456789-abcdefghijklmnop
+          export TENANT_SIGNING_SECRET=ci-tenant-signing-secret-0123456789-abcdefghijklmnop
+          export OWNER_TOKEN=ci-owner-token-0123456789-abcdefghijklmnop
+          cleanup() {
+            if [[ -f /tmp/mehr-d1-worker.pid ]]; then kill "$(cat /tmp/mehr-d1-worker.pid)" 2>/dev/null || true; fi
+            rm -f .dev.vars.staging
+          }
+          trap cleanup EXIT
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "INSERT INTO tenants(tenant_id,status) VALUES ('ci-tenant-a','active'),('ci-tenant-b','active'),('ci-tenant-concurrency','active');"
+          npx --yes wrangler@4.170.0 dev --local --config wrangler.d1-staging.jsonc --env staging --ip 127.0.0.1 --port 8787 --persist-to .wrangler/d1-ci > /tmp/mehr-d1-worker.log 2>&1 &
+          echo $! > /tmp/mehr-d1-worker.pid
+          node tests/d1-worker-integration.mjs || { cat /tmp/mehr-d1-worker.log; exit 1; }
       - run: node --check cloudflare/d1-gateway.mjs
       - run: node --test tests/cloudflare-worker.test.mjs tests/d1-gateway.test.mjs tests/ui-script.test.mjs
