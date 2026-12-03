@@ -568,3 +568,54 @@ def test_successful_provider_response_keeps_usd_reservation_unknown(tmp_path):
         assert pending[0]["state"] == "unknown"
     asyncio.run(run())
 
+
+
+def test_paid_connector_atomically_reserves_usd_and_keeps_success_unknown(tmp_path):
+    session = FakeSession()
+    store = SQLiteDurableJobStore(tmp_path / "connector-paid.sqlite")
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+    )
+    payload = {"prompt": "integration", "model": "hoosha-v1"}
+    async def run():
+        await connector.discover_tools()
+        result = await connector.generate(
+            tenant_id="t1", user_id="u1", tool_name="generate_image",
+            arguments=payload, idempotency_key="integrated", expected_credits=5,
+            approval=approval(payload),
+        )
+        assert result.status == "submitted"
+        assert len(session.calls) == 1
+        pending = store.list_spend_reconciliation()
+        assert len(pending) == 1
+        assert pending[0]["state"] == "unknown"
+        assert pending[0]["amount_usd_micros"] == 25000
+    asyncio.run(run())
+
+
+def test_budget_rejection_happens_before_provider_submission(tmp_path):
+    session = FakeSession()
+    store = SQLiteDurableJobStore(tmp_path / "budget-block.sqlite")
+    tiny_budget = SQLiteHooshaSpendBudget(HooshaSpendLimits(
+        max_request_usd_micros=100, tenant_daily_usd_micros=100,
+        tenant_monthly_usd_micros=100, global_daily_usd_micros=100,
+        global_monthly_usd_micros=100,
+    ))
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=tiny_budget,
+    )
+    payload = {"prompt": "budget must block", "model": "hoosha-v1"}
+    async def run():
+        await connector.discover_tools()
+        with pytest.raises(HooshaSpendError, match="per_request"):
+            await connector.generate(
+                tenant_id="t1", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="over-budget", expected_credits=5,
+                approval=approval(payload),
+            )
+        assert session.calls == []
+        assert await store.get("t1", "over-budget") is None
+    asyncio.run(run())
+
