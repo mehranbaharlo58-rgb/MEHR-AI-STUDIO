@@ -223,7 +223,7 @@ async function reserveHoosha(db, tenantId, body, env) {
   }
 }
 async function updateImageStatus(db, tenantId, body) {
-  const allowed = ["running", "succeeded", "failed", "reconcile_required"];
+  const allowed = ["running", "failed", "reconcile_required"];
   if (!validString(body.job_id) || !allowed.includes(body.status)
     || (body.status === "failed" && (body.failure_confirmed !== true || body.failure_stage !== "pre_provider"))) {
     return response({ ok: false, error: "invalid_image_status_fields" }, 422);
@@ -232,8 +232,8 @@ async function updateImageStatus(db, tenantId, body) {
     UPDATE image_jobs SET status=?, error_code=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE tenant_id=? AND job_id=? AND (
       (status='queued' AND ?='running') OR
-      (status='running' AND ? IN ('succeeded','failed','reconcile_required')) OR
-      (status='reconcile_required' AND ? IN ('succeeded','failed'))
+      (status='running' AND ? IN ('failed','reconcile_required')) OR
+      (status='reconcile_required' AND ?='failed')
     )
       AND (? != 'failed' OR (
         EXISTS (SELECT 1 FROM image_credit_accounts a JOIN image_jobs j ON j.tenant_id=a.tenant_id
@@ -276,7 +276,7 @@ async function updateImageStatus(db, tenantId, body) {
   const markSpendUnknown = db.prepare(`
     UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
-      AND ? IN ('succeeded','reconcile_required')
+      AND ?='reconcile_required'
   `).bind(tenantId, body.job_id, body.status);
   try {
     const results = await db.batch([update, releaseSpend, releaseCredits, ledger, markSpendUnknown]);
