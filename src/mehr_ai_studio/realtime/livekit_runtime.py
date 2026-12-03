@@ -27,6 +27,7 @@ class LiveSessionGrant:
     session_id: str
     room_name: str
     participant_identity: str
+    microphone_consent: bool = False
     camera_consent: bool = False
     max_duration_seconds: int = 600
 
@@ -40,6 +41,8 @@ class LiveSessionGrant:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not _IDENTIFIER_RE.fullmatch(value):
                 raise ValueError(f"{field_name} must be a safe 1-128 character identifier")
+        if not isinstance(self.microphone_consent, bool):
+            raise TypeError("microphone_consent must be a boolean")
         if not isinstance(self.camera_consent, bool):
             raise TypeError("camera_consent must be a boolean")
         if (
@@ -122,7 +125,7 @@ class LiveKitAgentRuntime:
                 "Install MEHR AI Studio with the 'realtime' extra to run LiveKit Agents"
             ) from exc
         return room_io.RoomOptions(
-            audio_input=True,
+            audio_input=grant.microphone_consent,
             audio_output=True,
             video_input=grant.camera_consent,
             participant_identity=grant.participant_identity,
@@ -146,6 +149,8 @@ class LiveKitAgentRuntime:
         if not isinstance(grant, LiveSessionGrant):
             raise LiveSessionRejected("authorizer returned an invalid session grant")
         self._validate_room_participant(ctx, grant)
+        if not grant.microphone_consent:
+            raise LiveSessionRejected("microphone input requires explicit consent")
         if grant.camera_consent and self._video_sampler_factory is None:
             raise LiveSessionRejected(
                 "camera consent requires an explicit bounded video sampler"
