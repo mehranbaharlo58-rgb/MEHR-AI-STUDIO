@@ -314,6 +314,8 @@ class D1GatewayClient:
         idempotency_key: str,
         status: str,
         provider_generation_id: str | None = None,
+        credits_charged: int | None = None,
+        result: Any = None,
         failure_code: str | None = None,
         failure_confirmed: bool = False,
         failure_stage: str | None = None,
@@ -325,6 +327,18 @@ class D1GatewayClient:
         if provider_generation_id is not None:
             self._require_id("provider_generation_id", provider_generation_id)
             payload["provider_generation_id"] = provider_generation_id
+        if credits_charged is not None:
+            if isinstance(credits_charged, bool) or not isinstance(credits_charged, int) or credits_charged < 0:
+                raise ValueError("credits_charged must be a non-negative integer")
+            payload["credits_charged"] = credits_charged
+        if result is not None:
+            try:
+                encoded_result = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("result must be JSON-serializable") from exc
+            if len(encoded_result) > 8192:
+                raise ValueError("result exceeds 8192 characters")
+            payload["result"] = result
         if failure_code is not None:
             self._require_id("failure_code", failure_code)
             payload["failure_code"] = failure_code
