@@ -712,3 +712,50 @@ def test_provider_is_not_called_when_durable_submitting_transition_fails(tmp_pat
         assert pending[0]["state"] == "reserved"
 
     asyncio.run(run())
+
+def test_accepted_provider_result_remains_reconcilable_when_submitted_write_fails(tmp_path):
+    class RejectSubmittedTransitionStore(SQLiteDurableJobStore):
+        async def update(self, job):
+            if job.status == "submitted":
+                raise RuntimeError("simulated submitted persistence failure")
+            await super().update(job)
+
+    session = FakeSession(response={"id": "provider-accepted-123", "credits_charged": 5})
+    store = RejectSubmittedTransitionStore(tmp_path / "submitted-transition-failure.sqlite")
+    connector = HooshaMCPConnector(
+        session,
+        store,
+        approval_authority=TEST_AUTHORITY,
+        paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(),
+        spend_budget=make_budget(),
+    )
+    payload = {"prompt": "provider accepted but local write failed", "model": "hoosha-v1"}
+
+    async def run():
+        await connector.discover_tools()
+        with pytest.raises(RuntimeError, match="simulated submitted persistence failure"):
+            await connector.generate(
+                tenant_id="t1",
+                user_id="u1",
+                tool_name="generate_image",
+                arguments=payload,
+                idempotency_key="submitted-write-failure",
+                expected_credits=5,
+                approval=approval(payload),
+            )
+
+        saved = await store.get("t1", "submitted-write-failure")
+        assert saved is not None
+        assert saved.status == "submitting"
+        assert saved.provider_generation_id is None
+        assert len(session.calls) == 1
+        candidates = await store.list_reconciliation_candidates()
+        assert [candidate.idempotency_key for candidate in candidates] == [
+            "submitted-write-failure"
+        ]
+        pending = store.list_spend_reconciliation()
+        assert len(pending) == 1
+        assert pending[0]["state"] == "reserved"
+
+    asyncio.run(run())
