@@ -265,8 +265,13 @@ async function updateImageStatus(db, tenantId, body) {
       AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
   `).bind(crypto.randomUUID(), tenantId, `release:${body.job_id}`, body.job_id,
     tenantId, body.job_id, tenantId, tenantId, `reserve:${body.job_id}`, tenantId, `release:${body.job_id}`);
+  const markSpendUnknown = db.prepare(`
+    UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
+      AND ? IN ('succeeded','reconcile_required')
+  `).bind(tenantId, body.job_id, body.status);
   try {
-    const results = await db.batch([update, releaseSpend, releaseCredits, ledger]);
+    const results = await db.batch([update, releaseSpend, releaseCredits, ledger, markSpendUnknown]);
     if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
     return response({ ok: true, job_id: body.job_id, status: body.status });
   } catch {
@@ -296,13 +301,83 @@ async function updateHooshaStatus(db, tenantId, body) {
       AND EXISTS (SELECT 1 FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=? AND status='failed')
   `).bind(tenantId, body.idempotency_key, body.status, body.failure_confirmed ? 1 : 0,
     tenantId, body.idempotency_key);
+  const markUnknown = db.prepare(`
+    UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain='hoosha' AND tenant_id=? AND job_id=? AND state='reserved'
+      AND ? IN ('unknown','submitted')
+  `).bind(tenantId, body.idempotency_key, body.status);
   try {
-    const results = await db.batch([update, release]);
+    const results = await db.batch([update, release, markUnknown]);
     if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
     return response({ ok: true, job_id: body.idempotency_key, status: body.status });
   } catch {
     return response({ ok: false, error: "hoosha_status_update_failed" }, 409);
   }
+}
+
+
+async function listTenantSpend(db, tenantId, body) {
+  const limit = Number.isSafeInteger(body.limit) ? Math.min(Math.max(body.limit, 1), 100) : 50;
+  const state = body.state || null;
+  if (state !== null && !["reserved", "unknown", "settled", "released"].includes(state)) {
+    return response({ ok: false, error: "invalid_reconciliation_filter" }, 422);
+  }
+  const query = db.prepare(`
+    SELECT domain, job_id, quote_id, provider_id, model_id, pricing_version,
+      pricing_source, reserved_usd_micros, actual_usd_micros, state,
+      evidence_reference, actor_id, created_at, updated_at
+    FROM workflow_spend_reservations
+    WHERE tenant_id=? AND (? IS NULL OR state=?)
+    ORDER BY created_at DESC LIMIT ?
+  `).bind(tenantId, state, state, limit);
+  const result = await query.all();
+  return response({ ok: true, items: result.results || [], limit });
+}
+async function settleV2Spend(db, body) {
+  if (!["image", "hoosha"].includes(body.domain) || !validString(body.tenant_id)
+    || !validString(body.job_id) || !Number.isSafeInteger(body.actual_usd_micros)
+    || body.actual_usd_micros < 0 || typeof body.evidence_reference !== "string"
+    || body.evidence_reference.length < 1 || body.evidence_reference.length > 512
+    || !validString(body.actor_id)) {
+    return response({ ok: false, error: "invalid_settlement_fields" }, 422);
+  }
+  const existing = await db.prepare(`
+    SELECT state, actual_usd_micros, evidence_reference, actor_id
+    FROM workflow_spend_reservations
+    WHERE domain=? AND tenant_id=? AND job_id=?
+  `).bind(body.domain, body.tenant_id, body.job_id).first();
+  if (!existing) return response({ ok: false, error: "reservation_not_found" }, 404);
+  if (existing.state === "settled") {
+    const same = Number(existing.actual_usd_micros) === body.actual_usd_micros
+      && existing.evidence_reference === body.evidence_reference
+      && existing.actor_id === body.actor_id;
+    return same
+      ? response({ ok: true, state: "settled", reused: true })
+      : response({ ok: false, error: "settlement_conflict" }, 409);
+  }
+  if (!["reserved", "unknown"].includes(existing.state)) {
+    return response({ ok: false, error: "reservation_not_settleable" }, 409);
+  }
+  const result = await db.prepare(`
+    UPDATE workflow_spend_reservations
+    SET state='settled', actual_usd_micros=?, evidence_reference=?, actor_id=?,
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain=? AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
+  `).bind(body.actual_usd_micros, body.evidence_reference, body.actor_id,
+    body.domain, body.tenant_id, body.job_id).run();
+  if ((result?.meta?.changes || 0) !== 1) {
+    const replay = await db.prepare(`
+      SELECT state, actual_usd_micros, evidence_reference, actor_id
+      FROM workflow_spend_reservations WHERE domain=? AND tenant_id=? AND job_id=?
+    `).bind(body.domain, body.tenant_id, body.job_id).first();
+    const same = replay?.state === "settled"
+      && Number(replay.actual_usd_micros) === body.actual_usd_micros
+      && replay.evidence_reference === body.evidence_reference
+      && replay.actor_id === body.actor_id;
+    return same ? response({ ok: true, state: "settled", reused: true })
+      : response({ ok: false, error: "settlement_conflict" }, 409);
+  }
+  return response({ ok: true, state: "settled" });
 }
 
 export async function handleD1V2(request, env, url) {
@@ -311,10 +386,22 @@ export async function handleD1V2(request, env, url) {
     ["/internal/v2/image/jobs/status", { domain: "image", action: "status" }],
     ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
     ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
+    ["/internal/v2/reconciliation/spend", { domain: "shared", action: "list" }],
+    ["/internal/v2/spend/settle", { domain: "shared", action: "owner_settle" }],
   ]);
   const route = routes.get(url.pathname);
   if (!route) return null;
   if (request.method !== "POST") return response({ ok: false, error: "method_not_allowed" }, 405);
+  if (route.action === "owner_settle") {
+    const ownerToken = typeof env.OWNER_TOKEN === "string" ? env.OWNER_TOKEN : "";
+    if (ownerToken.length < 32 || (request.headers.get("Authorization") || "") !== `Bearer ${ownerToken}`) {
+      return response({ ok: false, error: "owner_unauthorized" }, 401);
+    }
+    if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
+    const parsed = await readBody(request);
+    if (parsed.error) return response({ ok: false, error: parsed.error }, parsed.status);
+    return settleV2Spend(env.DB, parsed.body);
+  }
   const gatewayToken = typeof env.GATEWAY_TOKEN === "string" ? env.GATEWAY_TOKEN : "";
   const supplied = request.headers.get("Authorization") || "";
   if (gatewayToken.length < 32 || supplied !== `Bearer ${gatewayToken}`) {
@@ -334,6 +421,7 @@ export async function handleD1V2(request, env, url) {
     return response({ ok: false, error: "invalid_json" }, 400);
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return response({ ok: false, error: "invalid_json" }, 400);
+  if (route.domain === "shared" && route.action === "list") return listTenantSpend(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
   if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
   if (route.domain === "hoosha" && route.action === "reserve") return reserveHoosha(env.DB, tenantId, body, env);
