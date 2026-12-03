@@ -1,0 +1,337 @@
+const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const NAME_RE = /^[a-zA-Z0-9@][a-zA-Z0-9._:/@+-]{0,127}$/;
+const MAX_BODY_BYTES = 16 * 1024;
+const HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
+
+function response(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: HEADERS });
+}
+function positiveLimit(value, fallback) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+}
+function validString(value, regex = ID_RE, max = 128) {
+  return typeof value === "string" && value.length > 0 && value.length <= max && regex.test(value);
+}
+async function readBody(request) {
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (declared > MAX_BODY_BYTES) return { error: "request_too_large", status: 413 };
+  const raw = new Uint8Array(await request.arrayBuffer());
+  if (raw.byteLength > MAX_BODY_BYTES) return { error: "request_too_large", status: 413 };
+  try {
+    const body = JSON.parse(new TextDecoder().decode(raw));
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return { error: "invalid_json", status: 400 };
+    }
+    return { body };
+  } catch {
+    return { error: "invalid_json", status: 400 };
+  }
+}
+async function verifyTenantSignature(request, env, tenantId, pathname, rawBody) {
+  const timestamp = request.headers.get("X-Mehr-Timestamp") || "";
+  const signature = request.headers.get("X-Mehr-Signature") || "";
+  const secret = typeof env.TENANT_SIGNING_SECRET === "string" ? env.TENANT_SIGNING_SECRET : "";
+  if (secret.length < 32 || !/^[1-9][0-9]{0,11}$/.test(timestamp)
+    || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const signedAt = Number(timestamp);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(Math.floor(Date.now() / 1000) - signedAt) > 300) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody));
+  const digestHex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\n");
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
+  );
+  const signatureBytes = new Uint8Array(signature.match(/.{2}/g).map((part) => Number.parseInt(part, 16)));
+  return crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(canonical));
+}
+function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource, amount, day, month, env, creditAmount = 0 }) {
+  const limits = {
+    request: positiveLimit(env.V2_MAX_REQUEST_USD_MICROS, 1000000),
+    tenantDay: positiveLimit(env.V2_TENANT_DAILY_USD_MICROS, 5000000),
+    tenantMonth: positiveLimit(env.V2_TENANT_MONTHLY_USD_MICROS, 50000000),
+    globalDay: positiveLimit(env.V2_GLOBAL_DAILY_USD_MICROS, 20000000),
+    globalMonth: positiveLimit(env.V2_GLOBAL_MONTHLY_USD_MICROS, 200000000),
+  };
+  return db.prepare(`
+    INSERT INTO workflow_spend_reservations
+      (domain, tenant_id, job_id, quote_id, provider_id, model_id, pricing_version,
+       pricing_source, reserved_usd_micros, state, utc_day, utc_month)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved', ?, ?
+    WHERE EXISTS (SELECT 1 FROM tenants WHERE tenant_id = ? AND status = 'active')
+      AND ? <= ?
+      AND NOT EXISTS (
+        SELECT 1 FROM ${domain === "image" ? "image_jobs" : "hoosha_media_jobs"}
+        WHERE tenant_id = ? AND idempotency_key = ?
+      )
+      AND (
+        ? = 0 OR EXISTS (
+          SELECT 1 FROM image_credit_accounts
+          WHERE tenant_id = ? AND available >= ?
+        )
+      )
+      AND COALESCE((SELECT SUM(CASE WHEN state='settled' THEN COALESCE(actual_usd_micros,reserved_usd_micros) ELSE reserved_usd_micros END)
+        FROM workflow_spend_reservations WHERE tenant_id=? AND utc_day=? AND state IN ('reserved','unknown','settled')),0) + ? <= ?
+      AND COALESCE((SELECT SUM(CASE WHEN state='settled' THEN COALESCE(actual_usd_micros,reserved_usd_micros) ELSE reserved_usd_micros END)
+        FROM workflow_spend_reservations WHERE tenant_id=? AND utc_month=? AND state IN ('reserved','unknown','settled')),0) + ? <= ?
+      AND COALESCE((SELECT SUM(CASE WHEN state='settled' THEN COALESCE(actual_usd_micros,reserved_usd_micros) ELSE reserved_usd_micros END)
+        FROM workflow_spend_reservations WHERE utc_day=? AND state IN ('reserved','unknown','settled')),0) + ? <= ?
+      AND COALESCE((SELECT SUM(CASE WHEN state='settled' THEN COALESCE(actual_usd_micros,reserved_usd_micros) ELSE reserved_usd_micros END)
+        FROM workflow_spend_reservations WHERE utc_month=? AND state IN ('reserved','unknown','settled')),0) + ? <= ?
+  `).bind(
+    domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource,
+    amount, day, month, tenantId, amount, limits.request, tenantId,
+    domain === "image" ? arguments[1].idempotencyKey : arguments[1].idempotencyKey,
+    creditAmount, tenantId, creditAmount,
+    tenantId, day, amount, limits.tenantDay,
+    tenantId, month, amount, limits.tenantMonth,
+    day, amount, limits.globalDay,
+    month, amount, limits.globalMonth,
+  );
+}
+function spendValues(body) {
+  if (!Number.isSafeInteger(body.quote_usd_micros) || body.quote_usd_micros <= 0
+    || !validString(body.quote_id) || !validString(body.pricing_version, NAME_RE)
+    || typeof body.pricing_source !== "string" || body.pricing_source.length < 1 || body.pricing_source.length > 256
+    || !validString(body.provider_id, NAME_RE) || !validString(body.model_id, NAME_RE)) return false;
+  return true;
+}
+async function findExisting(db, table, tenantId, idempotencyKey, requestHash) {
+  const row = await db.prepare(
+    `SELECT job_id, request_hash, status FROM ${table} WHERE tenant_id = ? AND idempotency_key = ?`,
+  ).bind(tenantId, idempotencyKey).first();
+  if (!row) return null;
+  if (row.request_hash !== requestHash) return response({ ok: false, error: "idempotency_conflict" }, 409);
+  return response({ ok: true, job_id: row.job_id, status: row.status, reused: true });
+}
+async function reserveImage(db, tenantId, body, env) {
+  const fields = ["job_id", "idempotency_key", "request_hash", "catalog_model_id",
+    "provider_model_id", "provider_id", "quote_id", "pricing_version"];
+  if (fields.some((key) => !validString(body[key], key.includes("model") || key === "provider_id" ? NAME_RE : ID_RE))
+    || typeof body.prompt !== "string" || body.prompt.length < 1 || body.prompt.length > 8000
+    || !Number.isSafeInteger(body.credits_to_reserve) || body.credits_to_reserve <= 0
+    || !spendValues({ ...body, model_id: body.provider_model_id })) {
+    return response({ ok: false, error: "invalid_image_reservation_fields" }, 422);
+  }
+  const existing = await findExisting(db, "image_jobs", tenantId, body.idempotency_key, body.request_hash);
+  if (existing) return existing;
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const month = now.toISOString().slice(0, 7);
+  const spend = spendInsert(db, {
+    domain: "image", tenantId, jobId: body.job_id, idempotencyKey: body.idempotency_key,
+    quoteId: body.quote_id, providerId: body.provider_id, modelId: body.provider_model_id,
+    pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
+    amount: body.quote_usd_micros, day, month, env, creditAmount: body.credits_to_reserve,
+  });
+  const insertJob = db.prepare(`
+    INSERT INTO image_jobs
+      (tenant_id,job_id,idempotency_key,request_hash,catalog_model_id,provider_model_id,
+       provider_id,prompt,status,credits_reserved)
+    SELECT ?,?,?,?,?,?, ?,?,'queued',?
+    WHERE EXISTS (SELECT 1 FROM workflow_spend_reservations
+      WHERE domain='image' AND tenant_id=? AND job_id=?)
+      AND EXISTS (SELECT 1 FROM image_credit_accounts
+      WHERE tenant_id=? AND available>=?)
+  `).bind(
+    tenantId, body.job_id, body.idempotency_key, body.request_hash, body.catalog_model_id,
+    body.provider_model_id, body.provider_id, body.prompt, body.credits_to_reserve,
+    tenantId, body.job_id, tenantId, body.credits_to_reserve,
+  );
+  const reserveCredits = db.prepare(`
+    UPDATE image_credit_accounts
+    SET available=available-?, reserved=reserved+?,
+        updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND available>=?
+      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=?)
+      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger
+        WHERE tenant_id=? AND event_key=?)
+  `).bind(body.credits_to_reserve, body.credits_to_reserve, tenantId, body.credits_to_reserve,
+    tenantId, body.job_id, tenantId, `reserve:${body.job_id}`);
+  const ledger = db.prepare(`
+    INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
+    SELECT ?,?,?,?,'reserve',?
+    WHERE EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=?)
+      AND EXISTS (SELECT 1 FROM workflow_spend_reservations WHERE domain='image' AND tenant_id=? AND job_id=?)
+      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=? AND reserved>=?)
+      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
+  `).bind(crypto.randomUUID(), tenantId, `reserve:${body.job_id}`, body.job_id,
+    body.credits_to_reserve, tenantId, body.job_id, tenantId, body.job_id,
+    tenantId, body.credits_to_reserve, tenantId, `reserve:${body.job_id}`);
+  try {
+    const results = await db.batch([spend, insertJob, reserveCredits, ledger]);
+    if ((results[0]?.meta?.changes || 0) !== 1) {
+      const reused = await findExisting(db, "image_jobs", tenantId, body.idempotency_key, body.request_hash);
+      return reused || response({ ok: false, error: "tenant_credit_or_spend_limit_gate" }, 429);
+    }
+    if (results.slice(1).some((item) => (item?.meta?.changes || 0) !== 1)) {
+      return response({ ok: false, error: "image_reservation_incomplete" }, 409);
+    }
+    return response({ ok: true, job_id: body.job_id, status: "queued" }, 201);
+  } catch {
+    const reused = await findExisting(db, "image_jobs", tenantId, body.idempotency_key, body.request_hash);
+    return reused || response({ ok: false, error: "image_reservation_transaction_failed" }, 409);
+  }
+}
+async function reserveHoosha(db, tenantId, body, env) {
+  const fields = ["idempotency_key", "approval_id", "user_id", "tool_name", "request_sha256",
+    "quote_id", "provider_id", "model_id", "pricing_version"];
+  if (fields.some((key) => !validString(body[key], key === "tool_name" || key === "provider_id" || key === "model_id" ? NAME_RE : ID_RE))
+    || !Number.isSafeInteger(body.expected_credits) || body.expected_credits <= 0
+    || !spendValues(body)) return response({ ok: false, error: "invalid_hoosha_reservation_fields" }, 422);
+  const existing = await findExisting(db, "hoosha_media_jobs", tenantId, body.idempotency_key, body.request_sha256);
+  if (existing) return existing;
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const month = now.toISOString().slice(0, 7);
+  const spend = spendInsert(db, {
+    domain: "hoosha", tenantId, jobId: body.idempotency_key, idempotencyKey: body.idempotency_key,
+    quoteId: body.quote_id, providerId: body.provider_id, modelId: body.model_id,
+    pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
+    amount: body.quote_usd_micros, day, month, env,
+  });
+  const insertJob = db.prepare(`
+    INSERT INTO hoosha_media_jobs
+      (tenant_id,idempotency_key,approval_id,user_id,tool_name,request_sha256,
+       expected_credits,quote_id,status)
+    SELECT ?,?,?,?,?,?,?,?,'prepared'
+    WHERE EXISTS (SELECT 1 FROM workflow_spend_reservations
+      WHERE domain='hoosha' AND tenant_id=? AND job_id=?)
+  `).bind(
+    tenantId, body.idempotency_key, body.approval_id, body.user_id, body.tool_name,
+    body.request_sha256, body.expected_credits, body.quote_id, tenantId, body.idempotency_key,
+  );
+  try {
+    const results = await db.batch([spend, insertJob]);
+    if ((results[0]?.meta?.changes || 0) !== 1) {
+      const reused = await findExisting(db, "hoosha_media_jobs", tenantId, body.idempotency_key, body.request_sha256);
+      return reused || response({ ok: false, error: "tenant_or_spend_limit_gate" }, 429);
+    }
+    if ((results[1]?.meta?.changes || 0) !== 1) {
+      return response({ ok: false, error: "hoosha_job_not_created" }, 409);
+    }
+    return response({ ok: true, job_id: body.idempotency_key, status: "prepared" }, 201);
+  } catch {
+    const reused = await findExisting(db, "hoosha_media_jobs", tenantId, body.idempotency_key, body.request_sha256);
+    return reused || response({ ok: false, error: "approval_consumed_or_reservation_failed" }, 409);
+  }
+}
+async function updateImageStatus(db, tenantId, body) {
+  const allowed = ["running", "succeeded", "failed", "reconcile_required"];
+  if (!validString(body.job_id) || !allowed.includes(body.status)
+    || (body.status === "failed" && (body.failure_confirmed !== true || body.failure_stage !== "pre_provider"))) {
+    return response({ ok: false, error: "invalid_image_status_fields" }, 422);
+  }
+  const update = db.prepare(`
+    UPDATE image_jobs SET status=?, error_code=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND job_id=? AND (
+      (status='queued' AND ?='running') OR
+      (status='running' AND ? IN ('succeeded','failed','reconcile_required')) OR
+      (status='reconcile_required' AND ? IN ('succeeded','failed'))
+    )
+  `).bind(body.status, body.error_code || null, tenantId, body.job_id,
+    body.status, body.status, body.status);
+  const releaseSpend = db.prepare(`
+    UPDATE workflow_spend_reservations SET state='released', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
+      AND ?='failed' AND ?=1
+      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='failed')
+  `).bind(tenantId, body.job_id, body.status, body.failure_confirmed ? 1 : 0, tenantId, body.job_id);
+  const releaseCredits = db.prepare(`
+    UPDATE image_credit_accounts SET available=available+(
+      SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?
+    ), reserved=reserved-(
+      SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?
+    ), updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND ?='failed' AND ?=1
+      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='failed')
+      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
+  `).bind(tenantId, body.job_id, tenantId, body.job_id, tenantId,
+    body.status, body.failure_confirmed ? 1 : 0, tenantId, body.job_id,
+    tenantId, `release:${body.job_id}`);
+  const ledger = db.prepare(`
+    INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
+    SELECT ?,?,?,?,'release',credits_reserved FROM image_jobs
+    WHERE tenant_id=? AND job_id=? AND status='failed'
+      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=?)
+      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
+  `).bind(crypto.randomUUID(), tenantId, `release:${body.job_id}`, body.job_id,
+    tenantId, body.job_id, tenantId, tenantId, `release:${body.job_id}`);
+  try {
+    const results = await db.batch([update, releaseSpend, releaseCredits, ledger]);
+    if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
+    return response({ ok: true, job_id: body.job_id, status: body.status });
+  } catch {
+    return response({ ok: false, error: "image_status_update_failed" }, 409);
+  }
+}
+async function updateHooshaStatus(db, tenantId, body) {
+  const allowed = ["submitting", "unknown", "submitted", "failed"];
+  if (!validString(body.idempotency_key) || !allowed.includes(body.status)
+    || (body.status === "failed" && (body.failure_confirmed !== true || body.failure_stage !== "pre_provider"))) {
+    return response({ ok: false, error: "invalid_hoosha_status_fields" }, 422);
+  }
+  const update = db.prepare(`
+    UPDATE hoosha_media_jobs SET status=?, provider_generation_id=COALESCE(?,provider_generation_id),
+      failure_code=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND idempotency_key=? AND (
+      (status='prepared' AND ?='submitting') OR
+      (status='submitting' AND ? IN ('unknown','submitted','failed')) OR
+      (status='unknown' AND ? IN ('submitted','failed'))
+    )
+  `).bind(body.status, body.provider_generation_id || null, body.failure_code || null,
+    tenantId, body.idempotency_key, body.status, body.status, body.status);
+  const release = db.prepare(`
+    UPDATE workflow_spend_reservations SET state='released', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE domain='hoosha' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
+      AND ?='failed' AND ?=1
+      AND EXISTS (SELECT 1 FROM hoosha_media_jobs WHERE tenant_id=? AND idempotency_key=? AND status='failed')
+  `).bind(tenantId, body.idempotency_key, body.status, body.failure_confirmed ? 1 : 0,
+    tenantId, body.idempotency_key);
+  try {
+    const results = await db.batch([update, release]);
+    if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
+    return response({ ok: true, job_id: body.idempotency_key, status: body.status });
+  } catch {
+    return response({ ok: false, error: "hoosha_status_update_failed" }, 409);
+  }
+}
+
+export async function handleD1V2(request, env, url) {
+  const routes = new Map([
+    ["/internal/v2/image/jobs/reserve", { domain: "image", action: "reserve" }],
+    ["/internal/v2/image/jobs/status", { domain: "image", action: "status" }],
+    ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
+    ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
+  ]);
+  const route = routes.get(url.pathname);
+  if (!route) return null;
+  if (request.method !== "POST") return response({ ok: false, error: "method_not_allowed" }, 405);
+  const gatewayToken = typeof env.GATEWAY_TOKEN === "string" ? env.GATEWAY_TOKEN : "";
+  const supplied = request.headers.get("Authorization") || "";
+  if (gatewayToken.length < 32 || supplied !== `Bearer ${gatewayToken}`) {
+    return response({ ok: false, error: "unauthorized" }, 401);
+  }
+  if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
+  const tenantId = request.headers.get("X-Mehr-Tenant") || "";
+  if (!validString(tenantId)) return response({ ok: false, error: "invalid_tenant" }, 400);
+  const raw = new Uint8Array(await request.arrayBuffer());
+  if (raw.byteLength > MAX_BODY_BYTES) return response({ ok: false, error: "request_too_large" }, 413);
+  const signed = await verifyTenantSignature(request, env, tenantId, url.pathname, raw);
+  if (!signed) return response({ ok: false, error: "invalid_tenant_signature" }, 401);
+  let body;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    return response({ ok: false, error: "invalid_json" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return response({ ok: false, error: "invalid_json" }, 400);
+  if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
+  if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
+  if (route.domain === "hoosha" && route.action === "reserve") return reserveHoosha(env.DB, tenantId, body, env);
+  return updateHooshaStatus(env.DB, tenantId, body);
+}
