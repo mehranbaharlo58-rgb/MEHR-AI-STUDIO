@@ -518,18 +518,27 @@ async function recordImageAsset(db, tenantId, body) {
     return response({ ok: false, error: "image_job_not_recordable" }, 409);
   }
 
+  // Plain INSERT makes an asset-ID collision abort the whole D1 batch.
+  // The CASE sentinel makes a stale/non-recordable job fail the NOT NULL check
+  // instead of silently inserting zero rows and committing earlier statements.
   const inserts = assets.map((asset) => db.prepare(
-    "INSERT OR IGNORE INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size) " +
-    "SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM image_jobs " +
-    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required'))"
-  ).bind(tenantId, asset.asset_id, body.job_id, asset.storage_key, asset.mime_type,
-    asset.byte_size, tenantId, body.job_id));
+    "INSERT INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size) " +
+    "SELECT ?, CASE WHEN EXISTS (SELECT 1 FROM image_jobs " +
+    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')) " +
+    "THEN ? ELSE NULL END, ?,?,?,?"
+  ).bind(tenantId, tenantId, body.job_id, asset.asset_id, body.job_id,
+    asset.storage_key, asset.mime_type, asset.byte_size));
 
+  // A zero-row guarded UPDATE would not roll back preceding INSERTs. Use the
+  // schema's invalid-status CHECK sentinel so an incomplete asset set aborts
+  // the complete batch and leaves no partial metadata behind.
   let completeSql =
-    "UPDATE image_jobs SET status='succeeded', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
-    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required') " +
-    "AND (SELECT COUNT(*) FROM image_assets WHERE tenant_id=? AND job_id=?)=?";
-  const completeBindings = [tenantId, body.job_id, tenantId, body.job_id, assets.length];
+    "UPDATE image_jobs SET status=CASE WHEN (SELECT COUNT(*) FROM image_assets " +
+    "WHERE tenant_id=? AND job_id=?)=? ";
+  completeSql += " THEN 'succeeded' ELSE 'blocked' END, " +
+    "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') " +
+    "WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')";
+  const completeBindings = [tenantId, body.job_id, assets.length, tenantId, body.job_id];
   for (const asset of assets) {
     completeSql += " AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? " +
       "AND job_id=? AND storage_key=? AND mime_type=? AND byte_size=?)";
