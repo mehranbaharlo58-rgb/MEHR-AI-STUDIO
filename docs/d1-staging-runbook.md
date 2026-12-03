@@ -1,5 +1,7 @@
 # D1 staging gateway — owner runbook
 
+**راهنمای فارسی مراحل مالک:** [OWNER-STAGING-CHECKLIST-FA.md](./OWNER-STAGING-CHECKLIST-FA.md) — مراحل D1، Secretها، سقف هزینه، Worker آزمایشی، R2 و شواهد پذیرش.
+
 ## Purpose
 This is a staging-only gateway foundation. It is not connected to Image Studio or Hoosha production traffic.
 
