@@ -153,6 +153,53 @@ class AgentRunStore:
             )
             return run
 
+    def claim_stale_run(
+        self,
+        run_id: str,
+        tenant_id: str = _DEFAULT_TENANT_ID,
+        stale_after_seconds: int = 1800,
+    ) -> dict[str, Any] | None:
+        """Atomically reclaim a run left running beyond the stale lease window."""
+        tenant = self._tenant(tenant_id)
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ValueError("run_id is required")
+        if (
+            isinstance(stale_after_seconds, bool)
+            or not isinstance(stale_after_seconds, int)
+            or not 60 <= stale_after_seconds <= 86400
+        ):
+            raise ValueError("stale_after_seconds must be between 60 and 86400")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT payload FROM agent_runs
+                   WHERE tenant_id=? AND run_id=? AND status='running'""",
+                (tenant, run_id.strip()),
+            ).fetchone()
+            if row is None:
+                return None
+            run = json.loads(row["payload"])
+            try:
+                updated = datetime.fromisoformat(run["updated_at"])
+                age_seconds = (datetime.now(UTC) - updated).total_seconds()
+            except (KeyError, TypeError, ValueError):
+                return None
+            if age_seconds < stale_after_seconds:
+                return None
+            now = datetime.now(UTC).isoformat()
+            run["status"] = "running"
+            run["error"] = "recovered_stale_execution"
+            run["updated_at"] = now
+            serialized = json.dumps(run, ensure_ascii=False, sort_keys=True)
+            cursor = db.execute(
+                """UPDATE agent_runs SET status='running',updated_at=?,payload=?
+                   WHERE tenant_id=? AND run_id=? AND status='running' AND updated_at=?""",
+                (now, serialized, tenant, run_id.strip(), row["payload"] and json.loads(row["payload"])["updated_at"]),
+            )
+            if cursor.rowcount != 1:
+                return None
+            return run
+
     def read_run(
         self,
         run_id: str,
