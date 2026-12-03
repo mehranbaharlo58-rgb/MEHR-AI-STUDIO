@@ -360,3 +360,15 @@ class D1GatewayClient:
         if state is not None:
             payload["state"] = state
         return self._post_tenant("/internal/v2/reconciliation/spend", payload)
+
+
+    def get_image_job(self, *, job_id: str) -> dict[str, Any]:
+        self._require_id("job_id", job_id)
+        return self._post_tenant("/internal/v2/image/jobs/get", {"job_id": job_id})
+
+    def get_hoosha_job(self, *, idempotency_key: str) -> dict[str, Any]:
+        self._require_id("idempotency_key", idempotency_key)
+        return self._post_tenant(
+            "/internal/v2/hoosha/jobs/get",
+            {"idempotency_key": idempotency_key},
+        )
