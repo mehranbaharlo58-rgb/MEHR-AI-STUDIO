@@ -231,7 +231,8 @@ export default {
           'image_assets','hoosha_media_jobs','workflow_spend_reservations'
         )) OR (type='trigger' AND name IN (
           'trg_image_job_success_settles_credits',
-          'trg_image_job_preprovider_failure_releases_credits'
+          'trg_image_job_preprovider_failure_releases_credits',
+          'trg_image_credit_grant_applies_account'
         ))
       `).first();
       const v2Ready = Number(schemaCheck?.object_count || 0) === 9;
