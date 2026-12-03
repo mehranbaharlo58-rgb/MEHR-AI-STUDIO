@@ -62,14 +62,26 @@ async function readLimitedBody(request) {
   }
   return raw;
 }
-async function readSignedTenantJson(request, env, tenantId, pathname) {
+async function consumeTenantNonce(db, tenantId, nonce) {
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("DELETE FROM tenant_request_nonces WHERE expires_at < ?").bind(now).run();
+  const inserted = await db.prepare(`
+    INSERT OR IGNORE INTO tenant_request_nonces(tenant_id, nonce, expires_at)
+    SELECT ?, ?, ? WHERE EXISTS (
+      SELECT 1 FROM tenants WHERE tenant_id = ? AND status = 'active'
+    )
+  `).bind(tenantId, nonce, now + 600, tenantId).run();
+  return (inserted?.meta?.changes || 0) === 1;
+}
+async function readSignedTenantJson(request, env, db, tenantId, pathname) {
   const raw = await readLimitedBody(request);
   if (raw === null) return { error: "request_too_large" };
   const timestamp = request.headers.get("X-Mehr-Timestamp") || "";
   const signature = request.headers.get("X-Mehr-Signature") || "";
+  const nonce = request.headers.get("X-Mehr-Nonce") || "";
   const secret = typeof env.TENANT_SIGNING_SECRET === "string" ? env.TENANT_SIGNING_SECRET : "";
   if (secret.length < 32 || !/^[1-9][0-9]{0,11}$/.test(timestamp)
-    || !/^[a-f0-9]{64}$/.test(signature)) return { error: "invalid_tenant_signature" };
+    || !/^[a-f0-9]{32,64}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(signature)) return { error: "invalid_tenant_signature" };
   const now = Math.floor(Date.now() / 1000);
   const signedAt = Number(timestamp);
   if (!Number.isSafeInteger(signedAt) || Math.abs(now - signedAt) > 300) {
@@ -77,13 +89,15 @@ async function readSignedTenantJson(request, env, tenantId, pathname) {
   }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
   const digestHex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\n");
+  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, nonce, digestHex].join("\n");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
   );
   const signatureBytes = new Uint8Array(signature.match(/.{2}/g).map((part) => Number.parseInt(part, 16)));
   const valid = await crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(canonical));
   if (!valid) return { error: "invalid_tenant_signature" };
+  const nonceResult = await consumeTenantNonce(db, tenantId, nonce);
+  if (!nonceResult) return { error: "tenant_request_replay" };
   if (raw.byteLength === 0) return { body: {} };
   try { return { body: JSON.parse(new TextDecoder().decode(raw)) }; }
   catch { return { error: "invalid_json" }; }
@@ -287,7 +301,7 @@ export default {
     if (url.pathname === "/internal/v1/jobs/status" && request.method === "POST") {
       const tenantId = request.headers.get("X-Mehr-Tenant") || "";
       if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
-      const signed = await readSignedTenantJson(request, env, tenantId, url.pathname);
+      const signed = await readSignedTenantJson(request, env, env.DB, tenantId, url.pathname);
       if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
       if (signed.error) return reply({ ok: false, error: signed.error }, 401);
       const body = signed.body;
