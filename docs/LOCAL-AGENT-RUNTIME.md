@@ -41,7 +41,8 @@ The model must already be downloaded and the local inference server must be runn
 
 1. Call list_project_agents to inspect the ten specialist scopes.
 2. Call plan_project_agent_tasks to inspect the ten task assignments.
-3. For one wave, call execute_project_agent_wave with a goal, a wave number from 1 to 3, optional context, and confirm_local_execution=true.\n4. To run the complete sequence automatically, call run_project_agent_team with a goal, optional context, and confirm_local_execution=true. It runs waves 1–3 in order, passes bounded model-generated summaries to later waves, and stops if a wave fails.
+3. For one wave, call execute_project_agent_wave with a goal, a wave number from 1 to 3, optional context, and confirm_local_execution=true.
+4. To run the complete sequence automatically, call run_project_agent_team with a goal, optional context, and confirm_local_execution=true. It runs waves 1–3 in order, passes bounded model-generated summaries to later waves, and stops if a wave fails.
 
 The execution tool filters to operational local_runtime models with local/free availability. It builds adapters with empty hosted-provider defaults, so it cannot use the hosted API key or hosted fallback endpoint. It runs at most three workstreams concurrently, rotates first-choice local models across specialist tasks, and applies request timeouts and per-task failure isolation.
 
