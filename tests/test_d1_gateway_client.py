@@ -271,3 +271,57 @@ def test_v2_hoosha_reconciliation_client_rejects_invalid_statuses():
     api = client(lambda request: httpx.Response(200, json={"ok": True}))
     with pytest.raises(ValueError, match="unique tuple"):
         api.list_hoosha_reconciliation_candidates(statuses=("submitted",))
+
+
+def test_v2_client_records_multiple_image_outputs_in_one_tenant_signed_request():
+    paths = []
+
+    def handler(request):
+        paths.append(request.url.path)
+        body = json.loads(request.content)
+        assert request.headers["X-Mehr-Signature"]
+        assert body["job_id"] == "image-job-2"
+        assert len(body["assets"]) == 2
+        assert body["assets"][0]["asset_id"] == "asset-1"
+        assert body["assets"][1]["asset_id"] == "asset-2"
+        return httpx.Response(201, json={"ok": True, "job_status": "succeeded"})
+
+    api = client(handler)
+    result = api.record_image_assets(
+        job_id="image-job-2",
+        assets=[
+            {
+                "asset_id": "asset-1",
+                "storage_key": "tenant-a/assets/asset-1.webp",
+                "mime_type": "image/webp",
+                "byte_size": 1024,
+            },
+            {
+                "asset_id": "asset-2",
+                "storage_key": "tenant-a/assets/asset-2.png",
+                "mime_type": "image/png",
+                "byte_size": 2048,
+            },
+        ],
+    )
+    assert result["job_status"] == "succeeded"
+    assert paths == ["/internal/v2/image/assets/record"]
+
+
+def test_v2_client_rejects_invalid_image_asset_batches_before_network():
+    api = client(lambda request: pytest.fail("invalid asset batch must not call gateway"))
+    asset = {
+        "asset_id": "asset-1",
+        "storage_key": "tenant-a/assets/asset-1.webp",
+        "mime_type": "image/webp",
+        "byte_size": 1024,
+    }
+    with pytest.raises(ValueError, match="unique"):
+        api.record_image_assets(job_id="job-1", assets=[asset, asset])
+    with pytest.raises(ValueError, match="1 and 8"):
+        api.record_image_assets(job_id="job-1", assets=[])
+    with pytest.raises(ValueError, match="tenant-prefixed"):
+        api.record_image_assets(
+            job_id="job-1",
+            assets=[{**asset, "storage_key": "tenant-b/assets/asset-1.webp"}],
+        )
