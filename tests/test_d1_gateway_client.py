@@ -176,3 +176,32 @@ def test_v2_client_rejects_unsafe_asset_keys_and_unconfirmed_failure():
             model_id="model-a", pricing_version="v1",
             pricing_source="verified",
         )
+
+
+def test_v2_hoosha_status_persists_provider_result_and_charged_credits():
+    def handler(request):
+        assert request.url.path == "/internal/v2/hoosha/jobs/status"
+        body = json.loads(request.content)
+        assert body["credits_charged"] == 4
+        assert body["result"] == {"output_asset_id": "result-1"}
+        assert request.headers["X-Mehr-Signature"]
+        return httpx.Response(200, json={"ok": True, "status": "submitted"})
+    result = client(handler).update_hoosha_job_status(
+        idempotency_key="hoosha-job-1", status="submitted",
+        provider_generation_id="generation-1", credits_charged=4,
+        result={"output_asset_id": "result-1"},
+    )
+    assert result["status"] == "submitted"
+
+
+def test_v2_hoosha_status_rejects_invalid_credit_amount_and_large_result():
+    api = client(lambda request: httpx.Response(200, json={"ok": True}))
+    with pytest.raises(ValueError, match="non-negative integer"):
+        api.update_hoosha_job_status(
+            idempotency_key="job-1", status="submitted", credits_charged=True,
+        )
+    with pytest.raises(ValueError, match="8192"):
+        api.update_hoosha_job_status(
+            idempotency_key="job-1", status="submitted",
+            result={"text": "x" * 9000},
+        )
