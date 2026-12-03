@@ -1,6 +1,6 @@
 # ADR 0004 — D1 v2 domain transaction contract
 
-Status: proposed implementation contract; staging-only. No database migration or deployment has been run.
+Status: implemented on the D1 staging branch; staging-only. The Worker routes and Python client are implemented and covered by automated tests, but no Cloudflare D1 migration, binding, or deployment has been run.
 
 ## Context verified in the application branches
 
@@ -55,17 +55,26 @@ The Worker does not validate or mint approval receipts. The trusted application 
 - Settlement requires actual USD micros, evidence reference, and actor identity. Identical replay is idempotent; conflicting replay is rejected.
 - Provide tenant-scoped read/reconciliation endpoints before either app is connected.
 
-## Typed Worker API to implement next
+## Typed Worker API implemented on the staging branch
 
 - `POST /internal/v2/image/jobs/reserve`
 - `POST /internal/v2/image/jobs/status`
 - `POST /internal/v2/image/assets/record`
 - `POST /internal/v2/hoosha/jobs/reserve`
 - `POST /internal/v2/hoosha/jobs/status`
-- `GET /internal/v2/reconciliation/spend` (tenant-scoped application auth; owner-wide access must use a separate owner route)
-- `POST /internal/v2/spend/settle` (owner-only; preserve evidence and replay rules)
+- `POST /internal/v2/reconciliation/spend` (tenant-scoped signed query; returns at most 100 records)
+- `POST /internal/v2/spend/settle` (owner-only bearer token; actual cost, evidence, actor, and idempotent replay)
+
+Image Studio success is finalized only by `/internal/v2/image/assets/record`, which records tenant-prefixed object metadata and moves the job to `succeeded` in one D1 batch. The ordinary image status route cannot mark a job succeeded without asset metadata. The Python `D1GatewayClient` now exposes typed methods for Image Studio reserve/status/assets, Hoosha reserve/status, and tenant spend reconciliation.
 
 No generic SQL endpoint, arbitrary table name, caller-controlled SQL, or client-side secret is permitted. Every tenant-scoped route requires the existing HMAC contract and a server-only gateway token. Owner settlement remains separately authenticated.
+
+## Automated validation completed on the branch
+
+- Worker route tests cover typed reserve batches, idempotency replay, approval uniqueness contract, tenant-scoped reconciliation, owner-only settlement, evidence conflict, confirmed pre-provider releases, unknown-cost retention, and tenant-prefixed image asset metadata.
+- Python client tests cover signed v2 requests, typed payloads, validation, and no retry behavior.
+- SQLite migration tests cover additive v1→v2 schema creation, legacy-row preservation, tenant-scoped foreign keys, unique approval IDs, spend-domain isolation, and rollback behavior.
+- These are local SQLite and mocked D1 API tests, not live Cloudflare D1 acceptance tests.
 
 ## Acceptance tests required before integration
 
