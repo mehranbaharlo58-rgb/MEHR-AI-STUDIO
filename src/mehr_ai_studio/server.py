@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 from mcp.server.fastmcp import FastMCP
 
 from . import __version__
-from .agent_team import build_project_plan, list_agents
 from .agent_runtime import execute_local_agent_wave
+from .agent_team import build_project_plan, list_agents
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
 from .catalog import seed_ai_catalog as seed_catalog_records
