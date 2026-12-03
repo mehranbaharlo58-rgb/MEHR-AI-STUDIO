@@ -755,3 +755,66 @@ test("v2 Image reservation replay reuses identical requests and rejects changed 
   assert.equal((await conflict.json()).error, "idempotency_conflict");
   assert.equal(conflictDb.statements().length, 0);
 });
+
+
+test("v2 Image asset listing is bounded and tenant scoped", async () => {
+  let query;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async all() {
+          query = { sql: this.sql, values: this.values };
+          return { results: [{ asset_id: "asset-1", storage_key: tenant + "/assets/a.webp" }] };
+        },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/image/assets/list", {
+    body: { limit: 25 },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.items.length, 1);
+  assert.match(query.sql, /WHERE tenant_id=\?/);
+  assert.deepEqual(query.values, [tenant, 25]);
+});
+
+test("v2 Image asset read and credit balance remain tenant scoped", async () => {
+  const seen = [];
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          seen.push({ sql: this.sql, values: this.values });
+          if (this.sql.includes("image_credit_accounts")) return { available: 8, reserved: 2 };
+          return { asset_id: "asset-1", storage_key: tenant + "/assets/a.webp" };
+        },
+      };
+    },
+  };
+  const asset = await gateway.fetch(req("/internal/v2/image/assets/get", {
+    body: { asset_id: "asset-1" },
+  }), env({ DB: db }));
+  assert.equal(asset.status, 200);
+  assert.equal((await asset.json()).asset.storage_key, tenant + "/assets/a.webp");
+  const balance = await gateway.fetch(req("/internal/v2/image/credits/balance", {
+    body: {},
+  }), env({ DB: db }));
+  assert.deepEqual((await balance.json()).balance, { available: 8, reserved: 2 });
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((item) => item.values[0] === tenant));
+});
+
+test("v2 Image asset listing rejects invalid limits before query", async () => {
+  let queried = false;
+  const db = { prepare() { queried = true; throw new Error("must not query"); } };
+  const response = await gateway.fetch(req("/internal/v2/image/assets/list", {
+    body: { limit: 101 },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(queried, false);
+});
