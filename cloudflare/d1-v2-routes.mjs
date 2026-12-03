@@ -7,7 +7,6 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
 };
 
-
 function bearerMatches(request, token) {
   const expected = typeof token === "string" ? token : "";
   const supplied = request.headers.get("Authorization") || "";
@@ -213,12 +212,15 @@ async function reserveHoosha(db, tenantId, body, env) {
     INSERT INTO hoosha_media_jobs
       (tenant_id,idempotency_key,approval_id,user_id,tool_name,request_sha256,
        expected_credits,quote_id,status)
-    SELECT ?,?,?,?,?,?,?,?,'prepared'
-    WHERE EXISTS (SELECT 1 FROM workflow_spend_reservations
-      WHERE domain='hoosha' AND tenant_id=? AND job_id=?)
+    SELECT ?,?,?,?,?,?,?,?,
+      CASE WHEN EXISTS (SELECT 1 FROM workflow_spend_reservations
+        WHERE domain='hoosha' AND tenant_id=? AND job_id=?)
+        AND NOT EXISTS (SELECT 1 FROM hoosha_media_jobs WHERE approval_id=?)
+        THEN 'prepared' ELSE 'blocked' END
   `).bind(
     tenantId, body.idempotency_key, body.approval_id, body.user_id, body.tool_name,
-    body.request_sha256, body.expected_credits, body.quote_id, tenantId, body.idempotency_key,
+    body.request_sha256, body.expected_credits, body.quote_id,
+    tenantId, body.idempotency_key, body.approval_id,
   );
   try {
     const results = await db.batch([spend, insertJob]);
@@ -335,9 +337,6 @@ async function updateHooshaStatus(db, tenantId, body) {
     return response({ ok: false, error: "hoosha_status_update_failed" }, 409);
   }
 }
-
-
-
 
 async function getImageJob(db, tenantId, body) {
   if (!validString(body.job_id)) return response({ ok: false, error: "invalid_job_id" }, 422);
