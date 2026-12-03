@@ -137,10 +137,19 @@ class SQLiteSpendBudget:
                     amount_usd_micros INTEGER NOT NULL CHECK(amount_usd_micros >= 0),
                     quote_id TEXT NOT NULL,
                     created_at TEXT NOT NULL,
+                    evidence_reference TEXT,
+                    actor_id TEXT,
                     UNIQUE(tenant_id, job_id, event_type)
                 );
                 """
             )
+            ledger_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(image_spend_ledger)")
+            }
+            if "evidence_reference" not in ledger_columns:
+                db.execute("ALTER TABLE image_spend_ledger ADD COLUMN evidence_reference TEXT")
+            if "actor_id" not in ledger_columns:
+                db.execute("ALTER TABLE image_spend_ledger ADD COLUMN actor_id TEXT")
 
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=15, isolation_level=None)
@@ -314,7 +323,13 @@ class SQLiteSpendBudget:
         self._transition_on(db, tenant_id, job_id, "released")
 
     def settle(
-        self, tenant_id: str, job_id: str, actual_cost_usd_micros: int
+        self,
+        tenant_id: str,
+        job_id: str,
+        actual_cost_usd_micros: int,
+        *,
+        evidence_reference: str,
+        actor_id: str,
     ) -> dict[str, Any]:
         if (
             isinstance(actual_cost_usd_micros, bool)
@@ -322,6 +337,17 @@ class SQLiteSpendBudget:
             or actual_cost_usd_micros < 0
         ):
             raise SpendControlError("actual_cost_must_be_non_negative_usd_micros")
+        if (
+            not isinstance(evidence_reference, str)
+            or not evidence_reference.strip()
+            or len(evidence_reference.strip()) > 500
+            or not isinstance(actor_id, str)
+            or not actor_id.strip()
+            or len(actor_id.strip()) > 128
+        ):
+            raise SpendControlError("settlement_evidence_and_actor_required")
+        evidence_reference = evidence_reference.strip()
+        actor_id = actor_id.strip()
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
@@ -350,10 +376,14 @@ class SQLiteSpendBudget:
             db.execute(
                 """
                 INSERT INTO image_spend_ledger(
-                    tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at
-                ) VALUES(?,?, 'settle', ?, ?, ?)
+                    tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at,
+                    evidence_reference,actor_id
+                ) VALUES(?,?, 'settle', ?, ?, ?, ?, ?)
                 """,
-                (tenant_id, job_id, actual_cost_usd_micros, row["quote_id"], now),
+                (
+                    tenant_id, job_id, actual_cost_usd_micros, row["quote_id"],
+                    now, evidence_reference, actor_id,
+                ),
             )
             db.commit()
             return dict(db.execute(
