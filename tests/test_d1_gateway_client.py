@@ -222,3 +222,30 @@ def test_v2_job_reads_use_tenant_signed_post_routes():
         "/internal/v2/image/jobs/get",
         "/internal/v2/hoosha/jobs/get",
     ]
+
+
+def test_v2_image_asset_and_credit_reads_use_signed_tenant_routes():
+    paths = []
+    def handler(request):
+        paths.append(request.url.path)
+        assert request.headers["X-Mehr-Signature"]
+        if request.url.path.endswith("/assets/list"):
+            return httpx.Response(200, json={"ok": True, "items": []})
+        if request.url.path.endswith("/assets/get"):
+            return httpx.Response(200, json={"ok": True, "asset": {"asset_id": "asset-1"}})
+        return httpx.Response(200, json={"ok": True, "balance": {"available": 8, "reserved": 2}})
+    api = client(handler)
+    assert api.list_image_assets(limit=25)["items"] == []
+    assert api.get_image_asset(asset_id="asset-1")["asset"]["asset_id"] == "asset-1"
+    assert api.get_image_credit_balance()["balance"]["available"] == 8
+    assert paths == [
+        "/internal/v2/image/assets/list",
+        "/internal/v2/image/assets/get",
+        "/internal/v2/image/credits/balance",
+    ]
+
+
+def test_v2_image_asset_list_rejects_unbounded_limit():
+    api = client(lambda request: httpx.Response(200, json={"ok": True}))
+    with pytest.raises(ValueError, match="between 1 and 100"):
+        api.list_image_assets(limit=101)
