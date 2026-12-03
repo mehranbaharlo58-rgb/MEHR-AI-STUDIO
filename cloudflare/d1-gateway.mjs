@@ -4,7 +4,8 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 };
 const MAX_BODY_BYTES = 16 * 1024;
-const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;\nconst NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$/;
+const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$/;
 
 function reply(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
