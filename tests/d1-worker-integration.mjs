@@ -92,6 +92,26 @@ test("signed tenant nonce is one-time across v2 requests", async () => {
   assert.equal((await json(replay)).error, "tenant_request_replay");
 });
 
+
+test("signed tenant nonce is one-time across v1 reserve requests", async () => {
+  const nonce = "b".repeat(32);
+  const path = "/internal/v1/jobs/reserve";
+  const payload = {
+    job_id: "ci-v1-replay-job",
+    idempotency_key: "ci-v1-replay-idem",
+    request_hash: "ci-v1-replay-hash",
+    tool: "image.generate",
+    provider: "ci-provider",
+    model: "ci-model",
+    quote_usd_micros: 1000,
+  };
+  const first = await tenantRequest(path, tenantA, payload, nonce);
+  assert.equal(first.status, 201);
+  const replay = await tenantRequest(path, tenantA, payload, nonce);
+  assert.equal(replay.status, 409);
+  assert.equal((await json(replay)).error, "tenant_request_replay");
+});
+
 test("owner credit grant is audited and idempotent in local D1", async () => {
   const payload = {
     tenant_id: tenantA, event_key: "ci-owner-grant-a", amount: 20, actor_id: "ci-owner",
