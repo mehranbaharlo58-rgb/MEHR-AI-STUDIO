@@ -127,7 +127,7 @@ async function reserveImage(db, tenantId, body, env) {
     "provider_model_id", "provider_id", "quote_id", "pricing_version"];
   if (fields.some((key) => !validString(body[key], key.includes("model") || key === "provider_id" ? NAME_RE : ID_RE))
     || typeof body.prompt !== "string" || body.prompt.length < 1 || body.prompt.length > 8000
-    || !Number.isSafeInteger(body.credits_to_reserve) || body.credits_to_reserve <= 0
+    || !Number.isSafeInteger(body.credits_to_reserve) || body.credits_to_reserve <= 0 || body.credits_to_reserve > 1000000000
     || !spendValues({ ...body, model_id: body.provider_model_id })) {
     return response({ ok: false, error: "invalid_image_reservation_fields" }, 422);
   }
@@ -196,7 +196,7 @@ async function reserveHoosha(db, tenantId, body, env) {
     "quote_id", "provider_id", "model_id", "pricing_version"];
   if (fields.some((key) => !validString(body[key], key === "tool_name" || key === "provider_id" || key === "model_id" ? NAME_RE : ID_RE))
     || !/^[a-f0-9]{64}$/.test(body.request_sha256 || "")
-    || !Number.isSafeInteger(body.expected_credits) || body.expected_credits <= 0
+    || !Number.isSafeInteger(body.expected_credits) || body.expected_credits <= 0 || body.expected_credits > 1000000000
     || !spendValues(body)) return response({ ok: false, error: "invalid_hoosha_reservation_fields" }, 422);
   const existing = await findExisting(db, "hoosha_media_jobs", tenantId, body.idempotency_key, body.request_sha256);
   if (existing) return existing;
@@ -371,10 +371,14 @@ async function getHooshaJob(db, tenantId, body) {
 }
 
 async function recordImageAsset(db, tenantId, body) {
+  const keyParts = typeof body.storage_key === "string" ? body.storage_key.split("/") : [];
+  const safeStorageKey = keyParts.length >= 2 && keyParts[0] === tenantId
+    && keyParts.slice(1).every((part) => part.length > 0 && part !== "." && part !== "..")
+    && !body.storage_key.includes(String.fromCharCode(92))
+    && !body.storage_key.includes(String.fromCharCode(0));
   if (!validString(body.asset_id) || !validString(body.job_id)
     || typeof body.storage_key !== "string" || body.storage_key.length < 1 || body.storage_key.length > 512
-    || !body.storage_key.startsWith(`${tenantId}/`) || body.storage_key.includes("..")
-    || body.storage_key.includes("\\\\") || body.storage_key.startsWith("/")
+    || !safeStorageKey
     || !["image/png", "image/jpeg", "image/webp"].includes(body.mime_type)
     || !Number.isSafeInteger(body.byte_size) || body.byte_size <= 0 || body.byte_size > 25 * 1024 * 1024) {
     return response({ ok: false, error: "invalid_image_asset_fields" }, 422);
@@ -448,7 +452,7 @@ async function listTenantSpend(db, tenantId, body) {
 
 async function grantImageCredits(db, body) {
   if (!validString(body.tenant_id) || !validString(body.event_key)
-    || !Number.isSafeInteger(body.amount) || body.amount <= 0
+    || !Number.isSafeInteger(body.amount) || body.amount <= 0 || body.amount > 1000000000
     || !validString(body.actor_id)) {
     return response({ ok: false, error: "invalid_credit_grant_fields" }, 422);
   }
@@ -482,7 +486,7 @@ async function settleV2Spend(db, body) {
   if (!["image", "hoosha"].includes(body.domain) || !validString(body.tenant_id)
     || !validString(body.job_id) || !Number.isSafeInteger(body.actual_usd_micros)
     || body.actual_usd_micros < 0 || typeof body.evidence_reference !== "string"
-    || body.evidence_reference.length < 1 || body.evidence_reference.length > 512
+    || body.evidence_reference.trim().length < 1 || body.evidence_reference.length > 512
     || !validString(body.actor_id)) {
     return response({ ok: false, error: "invalid_settlement_fields" }, 422);
   }
