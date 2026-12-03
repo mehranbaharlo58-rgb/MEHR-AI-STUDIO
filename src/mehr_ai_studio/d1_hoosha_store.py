@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -139,7 +140,12 @@ class D1HooshaJobStore:
         if job.failure_code is not None:
             kwargs["failure_code"] = job.failure_code
         result = await asyncio.to_thread(self._client.update_hoosha_job_status, **kwargs)
-        if not isinstance(result, Mapping) or result.get("ok") is not True:
+        if (
+            not isinstance(result, Mapping)
+            or result.get("ok") is not True
+            or result.get("job_id") != job.idempotency_key
+            or result.get("status") != job.status
+        ):
             raise D1HooshaStoreError("d1_status_update_response_invalid")
 
     async def get(self, tenant_id: str, idempotency_key: str) -> MediaJob | None:
@@ -154,7 +160,10 @@ class D1HooshaJobStore:
                 return None
             raise
         job_data = result.get("job") if isinstance(result, Mapping) else None
-        if not isinstance(job_data, Mapping):
+        if (
+            not isinstance(job_data, Mapping)
+            or job_data.get("idempotency_key") != idempotency_key
+        ):
             raise D1HooshaStoreError("d1_job_read_response_invalid")
         return self._to_job(tenant_id, job_data)
 
@@ -180,6 +189,8 @@ class D1HooshaJobStore:
             "approval_id", "quote_id", "status",
         )
         if any(not isinstance(data[key], str) or not data[key].strip() for key in string_fields):
+            raise D1HooshaStoreError("d1_job_record_invalid")
+        if not re.fullmatch(r"[a-f0-9]{64}", data["request_sha256"]):
             raise D1HooshaStoreError("d1_job_record_invalid")
         credits = data["expected_credits"]
         charged = data.get("credits_charged")
