@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-
 _DEFAULT_TENANT_ID = "default"
 _ALLOWED_STATUSES = {"running", "blocked", "completed"}
 
