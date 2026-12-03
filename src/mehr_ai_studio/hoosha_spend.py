@@ -128,9 +128,16 @@ class SQLiteHooshaSpendBudget:
                 utc_day TEXT NOT NULL,
                 utc_month TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                evidence_reference TEXT,
+                actor_id TEXT,
                 PRIMARY KEY (tenant_id, job_id)
             )
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(hoosha_usd_reservations)")}
+        if "evidence_reference" not in columns:
+            db.execute("ALTER TABLE hoosha_usd_reservations ADD COLUMN evidence_reference TEXT")
+        if "actor_id" not in columns:
+            db.execute("ALTER TABLE hoosha_usd_reservations ADD COLUMN actor_id TEXT")
 
     def reserve_on(
         self, db: sqlite3.Connection, *, tenant_id: str, job_id: str,
