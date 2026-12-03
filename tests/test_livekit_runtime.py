@@ -218,3 +218,53 @@ def test_runtime_rejects_zero_concurrency():
             build_agent=lambda _grant: object(),
             max_concurrent_sessions=0,
         )
+
+
+
+def test_registers_livekit_rtc_session_entrypoint():
+    registered = {}
+
+    class FakeServer:
+        def rtc_session(self, *, agent_name):
+            registered["agent_name"] = agent_name
+
+            def decorator(function):
+                registered["entrypoint"] = function
+                return function
+
+            return decorator
+
+    async def authorize(_ctx):
+        return grant()
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: FakeSession(**kwargs),
+        room_options_factory=fake_room_options,
+    )
+    from mehr_ai_studio.realtime.livekit_runtime import register_livekit_agent
+
+    entrypoint = register_livekit_agent(FakeServer(), runtime)
+    assert registered["agent_name"] == "mehr-ai-studio"
+    assert registered["entrypoint"] is entrypoint
+
+
+def test_agent_builder_failure_still_cleans_up_session():
+    session = FakeSession(video_sampler=None)
+
+    async def authorize(_ctx):
+        return grant()
+
+    def fail_build(_grant):
+        raise RuntimeError("agent configuration failed")
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=fail_build,
+        session_factory=lambda **kwargs: session,
+        room_options_factory=fake_room_options,
+    )
+    with pytest.raises(RuntimeError, match="agent configuration failed"):
+        run(runtime.run(FakeContext()))
+    assert session.shutdown_called
