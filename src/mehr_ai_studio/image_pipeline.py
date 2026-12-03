@@ -393,16 +393,18 @@ class ImageGenerationManager:
             if job is None:
                 raise ImagePipelineError("image job not found")
             amount, now = job["credits_reserved"], self._now()
+            if self.spend_budget is not None:
+                reservation = db.execute(
+                    "SELECT 1 FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
+                    (tenant_id, job_id),
+                ).fetchone()
+                if reservation and keep_reserved:
+                    self.spend_budget.mark_unknown_on(db, tenant_id, job_id)
+                elif reservation and amount:
+                    self.spend_budget.release_confirmed_pre_provider_failure_on(
+                        db, tenant_id, job_id
+                    )
             if not keep_reserved and amount:
-                if self.spend_budget is not None:
-                    reservation = db.execute(
-                        "SELECT 1 FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
-                        (tenant_id, job_id),
-                    ).fetchone()
-                    if reservation:
-                        self.spend_budget.release_confirmed_pre_provider_failure_on(
-                            db, tenant_id, job_id
-                        )
                 db.execute(
                     "UPDATE image_credit_accounts SET available=available+?,reserved=reserved-? WHERE tenant_id=?",
                     (amount, amount, tenant_id),
