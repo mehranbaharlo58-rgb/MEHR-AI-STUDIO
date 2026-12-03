@@ -124,7 +124,7 @@ def test_read_only_call_works_and_paid_call_is_not_exposed_as_read():
 
 def test_paid_generation_requires_exact_current_approval_and_persists_job():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
     payload = {"prompt": "A test image", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -144,6 +144,24 @@ def test_paid_generation_requires_exact_current_approval_and_persists_job():
         assert job.credits_charged == 5
         assert len(session.calls) == 1
         assert await store.get("t1", "job-1") == job
+    asyncio.run(run())
+
+
+
+def test_paid_hoosha_operation_is_disabled_even_with_valid_approval():
+    session, store = FakeSession(), MemoryJobStore()
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
+    payload = {"prompt": "must stay blocked", "model": "hoosha-v1"}
+    async def run():
+        await connector.discover_tools()
+        with pytest.raises(ApprovalRequiredError, match="paid_hoosha_operations_disabled"):
+            await connector.generate(
+                tenant_id="t1", user_id="u1", tool_name="generate_image",
+                arguments=payload, idempotency_key="disabled-paid-job", expected_credits=5,
+                approval=approval(payload),
+            )
+        assert session.calls == []
+        assert await store.get("t1", "disabled-paid-job") is None
     asyncio.run(run())
 
 
@@ -171,7 +189,7 @@ def test_paid_generation_rejects_changed_payload_or_cost():
 
 def test_duplicate_idempotency_key_never_submits_twice():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
     payload = {"prompt": "once", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -192,7 +210,7 @@ def test_duplicate_idempotency_key_never_submits_twice():
 
 def test_transport_error_marks_job_unknown_and_prevents_retry():
     session, store = FakeSession(error=TimeoutError("simulated disconnect")), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
     payload = {"prompt": "possibly accepted", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -300,7 +318,7 @@ def test_signed_receipt_rejects_tampering_and_cross_tenant_replay():
 def test_one_signed_receipt_cannot_be_consumed_twice():
     session, store = FakeSession(), MemoryJobStore()
     connector = HooshaMCPConnector(
-        session, store, approval_authority=TEST_AUTHORITY
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True
     )
     payload = {"prompt": "one use", "model": "hoosha-v1"}
     receipt = approval(payload)
