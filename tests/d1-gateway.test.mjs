@@ -1,12 +1,12 @@
 import test from "node:test";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import gateway from "../cloudflare/d1-gateway.mjs";
 
 const TOKEN = "staging-gateway-token-that-is-at-least-32-bytes";
 const SIGNING_SECRET = "tenant-signing-secret-that-is-at-least-32-bytes";
 const tenant = "tenant-a";
-function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant, timestamp = String(Math.floor(Date.now() / 1000)), signed = true } = {}) {
+function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant, timestamp = String(Math.floor(Date.now() / 1000)), nonce = randomUUID().replaceAll("-", ""), signed = true } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (tenantId) headers["X-Mehr-Tenant"] = tenantId;
@@ -14,8 +14,9 @@ function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant, ti
   const raw = body === undefined ? "" : JSON.stringify(body);
   if (signed && tenantId) {
     const bodyHash = createHash("sha256").update(raw).digest("hex");
-    const canonical = [method.toUpperCase(), path, tenantId, timestamp, bodyHash].join("\n");
+    const canonical = [method.toUpperCase(), path, tenantId, timestamp, nonce, bodyHash].join("\n");
     headers["X-Mehr-Timestamp"] = timestamp;
+    headers["X-Mehr-Nonce"] = nonce;
     headers["X-Mehr-Signature"] = createHmac("sha256", SIGNING_SECRET).update(canonical).digest("hex");
   }
   return new Request("https://d1-gateway.test" + path, {
@@ -33,6 +34,7 @@ function env(overrides = {}) {
           values: [],
           bind(...values) { this.values = values; return this; },
           async first() { return null; },
+          async run() { return { meta: { changes: 1 } }; },
         };
       },
       async batch(statements) {
@@ -114,6 +116,15 @@ test("rejects oversized v2 owner request while streaming before D1 access", asyn
   assert.equal((await response.json()).error, "request_too_large");
   assert.equal(touched, false);
 });
+
+test("rejects malformed or missing one-time nonce before touching business routes", async () => {
+  const response = await gateway.fetch(req("/internal/v1/jobs/reserve", {
+    body: payload, nonce: "not-a-valid-nonce",
+  }), env());
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "invalid_tenant_signature");
+});
+
 test("rejects a missing tenant signature", async () => {
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload, signed: false }), env());
   assert.equal(response.status, 401);
@@ -335,6 +346,7 @@ function v2Db({ changes = [1, 1, 1, 1], existing = null } = {}) {
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() { return existing; },
+        async run() { return { meta: { changes: 1 } }; },
       };
     },
     async batch(items) {
