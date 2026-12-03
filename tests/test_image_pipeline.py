@@ -295,6 +295,7 @@ def test_stale_running_jobs_require_reconciliation_without_releasing_credits(tmp
     assert manager.get_job("tenant-a", stale["job_id"])["error_code"] == (
         "worker_interrupted_outcome_unknown"
     )
+    assert manager.spend_budget.get("tenant-a", stale["job_id"])["state"] == "unknown"
     assert manager.get_job("tenant-a", recent["job_id"])["status"] == "running"
     assert manager.credit_balance("tenant-a") == {"available": 0, "reserved": 4}
     assert adapter.calls == 0
