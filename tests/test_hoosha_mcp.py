@@ -671,3 +671,44 @@ def test_budget_rejection_happens_before_provider_submission(tmp_path):
         assert await store.get("t1", "over-budget") is None
     asyncio.run(run())
 
+def test_provider_is_not_called_when_durable_submitting_transition_fails(tmp_path):
+    class RejectSubmittingTransitionStore(SQLiteDurableJobStore):
+        async def update(self, job):
+            if job.status == "submitting":
+                raise RuntimeError("simulated durable transition failure")
+            await super().update(job)
+
+    session = FakeSession()
+    store = RejectSubmittingTransitionStore(tmp_path / "transition-failure.sqlite")
+    connector = HooshaMCPConnector(
+        session,
+        store,
+        approval_authority=TEST_AUTHORITY,
+        paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(),
+        spend_budget=make_budget(),
+    )
+    payload = {"prompt": "must not submit before durable state", "model": "hoosha-v1"}
+
+    async def run():
+        await connector.discover_tools()
+        with pytest.raises(RuntimeError, match="simulated durable transition failure"):
+            await connector.generate(
+                tenant_id="t1",
+                user_id="u1",
+                tool_name="generate_image",
+                arguments=payload,
+                idempotency_key="transition-failure",
+                expected_credits=5,
+                approval=approval(payload),
+            )
+
+        saved = await store.get("t1", "transition-failure")
+        assert saved is not None
+        assert saved.status == "prepared"
+        assert session.calls == []
+        pending = store.list_spend_reconciliation()
+        assert len(pending) == 1
+        assert pending[0]["state"] == "reserved"
+
+    asyncio.run(run())
