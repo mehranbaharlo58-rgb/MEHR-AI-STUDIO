@@ -162,7 +162,7 @@ test("owner settlement records actual cost and evidence", async () => {
         sql,
         bind(...values) { this.values = values; return this; },
         async first() { return { state: "unknown", actual_usd_micros: null, evidence_ref: null, settled_by: null }; },
-        async run() { update = { sql: this.sql, values: this.values }; return { meta: { changes: 1 } }; },
+        async run() { update = { sql: this.sql, values: this.values }; return { meta: { changes: 2 } }; },
       };
     },
   };
@@ -466,7 +466,7 @@ test("v2 owner settlement replay rejects conflicting evidence", async () => {
 });
 
 test("v2 Image asset metadata is tenant-prefixed and completes the durable job", async () => {
-  const db = v2Db({ changes: [1, 1] });
+  const db = v2Db({ changes: [1, 2, 1] });
   const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
     body: {
       asset_id: "asset-v2-001",
