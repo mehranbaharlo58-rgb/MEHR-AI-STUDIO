@@ -6,6 +6,7 @@ from mcp.server.fastmcp import FastMCP
 from . import __version__
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
+from .agent_team import build_project_plan, list_agents
 from .catalog import seed_ai_catalog as seed_catalog_records
 from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
@@ -18,6 +19,28 @@ from .workflow import run_content_workflow as execute_content_workflow
 app = FastMCP("MEHR AI STUDIO")
 store = StudioStore(settings.database_path)
 ai_registry = AIRegistryStore(settings.database_path)
+
+
+@app.tool()
+def list_project_agents() -> dict:
+    """List the ten MEHR specialist workstreams; this does not spawn persistent agents."""
+    agents = list_agents()
+    return {
+        "agents": agents,
+        "count": len(agents),
+        "execution_mode": "workstream_registry",
+        "persistent_agents_created": False,
+    }
+
+
+@app.tool()
+def plan_project_agent_tasks(goal: str, context: str = "") -> dict:
+    """Create ten scoped agent work assignments without invoking providers or spending credits."""
+    try:
+        return build_project_plan(goal, context)
+    except ValueError as exc:
+        return {"ok": False, "error": "invalid_plan_request", "message": str(exc)}
+
 
 
 @app.tool()
