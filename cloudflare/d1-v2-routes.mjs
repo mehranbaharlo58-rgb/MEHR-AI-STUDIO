@@ -49,7 +49,7 @@ async function verifyTenantSignature(request, env, tenantId, pathname, rawBody) 
   const signatureBytes = new Uint8Array(signature.match(/.{2}/g).map((part) => Number.parseInt(part, 16)));
   return crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(canonical));
 }
-function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource, amount, day, month, env, creditAmount = 0 }) {
+function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource, amount, day, month, env, creditAmount = 0, idempotencyKey }) {
   const limits = {
     request: positiveLimit(env.V2_MAX_REQUEST_USD_MICROS, 1000000),
     tenantDay: positiveLimit(env.V2_TENANT_DAILY_USD_MICROS, 5000000),
@@ -85,7 +85,7 @@ function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId
   `).bind(
     domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource,
     amount, day, month, tenantId, amount, limits.request, tenantId,
-    domain === "image" ? arguments[1].idempotencyKey : arguments[1].idempotencyKey,
+    idempotencyKey,
     creditAmount, tenantId, creditAmount,
     tenantId, day, amount, limits.tenantDay,
     tenantId, month, amount, limits.tenantMonth,
@@ -101,9 +101,10 @@ function spendValues(body) {
   return true;
 }
 async function findExisting(db, table, tenantId, idempotencyKey, requestHash) {
-  const row = await db.prepare(
-    `SELECT job_id, request_hash, status FROM ${table} WHERE tenant_id = ? AND idempotency_key = ?`,
-  ).bind(tenantId, idempotencyKey).first();
+  const sql = table === "hoosha_media_jobs"
+    ? "SELECT idempotency_key AS job_id, request_sha256 AS request_hash, status FROM hoosha_media_jobs WHERE tenant_id = ? AND idempotency_key = ?"
+    : "SELECT job_id, request_hash, status FROM image_jobs WHERE tenant_id = ? AND idempotency_key = ?";
+  const row = await db.prepare(sql).bind(tenantId, idempotencyKey).first();
   if (!row) return null;
   if (row.request_hash !== requestHash) return response({ ok: false, error: "idempotency_conflict" }, 409);
   return response({ ok: true, job_id: row.job_id, status: row.status, reused: true });
@@ -126,7 +127,7 @@ async function reserveImage(db, tenantId, body, env) {
     domain: "image", tenantId, jobId: body.job_id, idempotencyKey: body.idempotency_key,
     quoteId: body.quote_id, providerId: body.provider_id, modelId: body.provider_model_id,
     pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
-    amount: body.quote_usd_micros, day, month, env, creditAmount: body.credits_to_reserve,
+    amount: body.quote_usd_micros, day, month, env, creditAmount: body.credits_to_reserve, idempotencyKey: body.idempotency_key,
   });
   const insertJob = db.prepare(`
     INSERT INTO image_jobs
@@ -181,6 +182,7 @@ async function reserveHoosha(db, tenantId, body, env) {
   const fields = ["idempotency_key", "approval_id", "user_id", "tool_name", "request_sha256",
     "quote_id", "provider_id", "model_id", "pricing_version"];
   if (fields.some((key) => !validString(body[key], key === "tool_name" || key === "provider_id" || key === "model_id" ? NAME_RE : ID_RE))
+    || !/^[a-f0-9]{64}$/.test(body.request_sha256 || "")
     || !Number.isSafeInteger(body.expected_credits) || body.expected_credits <= 0
     || !spendValues(body)) return response({ ok: false, error: "invalid_hoosha_reservation_fields" }, 422);
   const existing = await findExisting(db, "hoosha_media_jobs", tenantId, body.idempotency_key, body.request_sha256);
@@ -192,7 +194,7 @@ async function reserveHoosha(db, tenantId, body, env) {
     domain: "hoosha", tenantId, jobId: body.idempotency_key, idempotencyKey: body.idempotency_key,
     quoteId: body.quote_id, providerId: body.provider_id, modelId: body.model_id,
     pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
-    amount: body.quote_usd_micros, day, month, env,
+    amount: body.quote_usd_micros, day, month, env, idempotencyKey: body.idempotency_key,
   });
   const insertJob = db.prepare(`
     INSERT INTO hoosha_media_jobs
@@ -249,18 +251,20 @@ async function updateImageStatus(db, tenantId, body) {
     ), updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE tenant_id=? AND ?='failed' AND ?=1
       AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='failed')
+      AND reserved >= (SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?)
       AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
   `).bind(tenantId, body.job_id, tenantId, body.job_id, tenantId,
     body.status, body.failure_confirmed ? 1 : 0, tenantId, body.job_id,
-    tenantId, `release:${body.job_id}`);
+    tenantId, body.job_id, tenantId, `release:${body.job_id}`);
   const ledger = db.prepare(`
     INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
     SELECT ?,?,?,?,'release',credits_reserved FROM image_jobs
     WHERE tenant_id=? AND job_id=? AND status='failed'
-      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=?)
+      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=? AND reserved>=credits_reserved)
+      AND EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
       AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
   `).bind(crypto.randomUUID(), tenantId, `release:${body.job_id}`, body.job_id,
-    tenantId, body.job_id, tenantId, tenantId, `release:${body.job_id}`);
+    tenantId, body.job_id, tenantId, tenantId, `reserve:${body.job_id}`, tenantId, `release:${body.job_id}`);
   try {
     const results = await db.batch([update, releaseSpend, releaseCredits, ledger]);
     if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
