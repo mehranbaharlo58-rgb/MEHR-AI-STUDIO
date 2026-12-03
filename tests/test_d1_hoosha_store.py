@@ -451,3 +451,32 @@ def test_real_gateway_client_and_d1_store_share_the_hoosha_http_contract():
         ]
 
     asyncio.run(scenario())
+
+
+
+def test_connector_factory_shares_one_d1_store_and_keeps_paid_calls_disabled_by_default():
+    from mehr_ai_studio.d1_hoosha_store import create_hoosha_d1_connector
+
+    class CapturingConnector:
+        def __init__(self, session, job_store, **kwargs):
+            self.session = session
+            self.job_store = job_store
+            self.kwargs = kwargs
+
+    session = object()
+    approval_authority = object()
+    quote_provider = object()
+    connector = create_hoosha_d1_connector(
+        session,
+        FakeD1Client(),
+        approval_authority=approval_authority,
+        usd_quote_provider=quote_provider,
+        connector_factory=CapturingConnector,
+    )
+
+    assert connector.session is session
+    assert isinstance(connector.job_store, D1HooshaJobStore)
+    assert connector.kwargs["spend_budget"] is connector.job_store
+    assert connector.kwargs["approval_authority"] is approval_authority
+    assert connector.kwargs["usd_quote_provider"] is quote_provider
+    assert connector.kwargs["paid_operations_enabled"] is False
