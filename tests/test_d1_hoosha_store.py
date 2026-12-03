@@ -247,6 +247,17 @@ def test_get_and_reconciliation_restore_tenant_scoped_media_jobs():
 
 
 
+def test_reconciliation_requires_explicit_success_response():
+    client = FakeD1Client()
+    client.list_hoosha_reconciliation_candidates = lambda **kwargs: {
+        "ok": False,
+        "items": [client.job],
+    }
+    store = D1HooshaJobStore(client)
+
+    with pytest.raises(D1HooshaStoreError, match="d1_reconciliation_response_invalid"):
+        asyncio.run(store.list_reconciliation_candidates())
+
 @pytest.mark.parametrize("limit", [0, 101, True, "25", None])
 def test_reconciliation_rejects_limits_outside_worker_contract_without_gateway_call(limit):
     client = FakeD1Client()
