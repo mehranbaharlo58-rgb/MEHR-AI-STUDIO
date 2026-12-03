@@ -10,7 +10,7 @@ from mehr_ai_studio.hoosha_mcp import MediaJob
 from mehr_ai_studio.hoosha_spend import TrustedUsdQuote
 
 
-class FakeD1Client:
+@dataclass(frozen=True)\nclass MediaJob:\n    tenant_id: str\n    user_id: str\n    idempotency_key: str\n    tool_name: str\n    request_sha256: str\n    expected_credits: int\n    approval_id: str\n    quote_id: str\n    status: str = "prepared"\n    provider_generation_id: str | None = None\n    credits_charged: int | None = None\n    result: object | None = None\n    failure_code: str | None = None\n\n\n@dataclass(frozen=True)\nclass TrustedUsdQuote:\n    quote_id: str\n    tool_name: str\n    provider_id: str\n    model_id: str\n    pricing_version: str\n    pricing_source: str\n    max_usd_micros: int\n    expires_at: datetime\n\n\nclass FakeD1Client:
     tenant_id = "tenant-a"
 
     def __init__(self):
