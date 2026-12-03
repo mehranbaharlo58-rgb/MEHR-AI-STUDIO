@@ -68,17 +68,29 @@ async function readBody(request) {
     return { error: "invalid_json", status: 400 };
   }
 }
+async function consumeTenantNonce(db, tenantId, nonce) {
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("DELETE FROM tenant_request_nonces WHERE expires_at < ?").bind(now).run();
+  const inserted = await db.prepare(`
+    INSERT OR IGNORE INTO tenant_request_nonces(tenant_id, nonce, expires_at)
+    SELECT ?, ?, ? WHERE EXISTS (
+      SELECT 1 FROM tenants WHERE tenant_id = ? AND status = 'active'
+    )
+  `).bind(tenantId, nonce, now + 600, tenantId).run();
+  return (inserted?.meta?.changes || 0) === 1;
+}
 async function verifyTenantSignature(request, env, tenantId, pathname, rawBody) {
   const timestamp = request.headers.get("X-Mehr-Timestamp") || "";
   const signature = request.headers.get("X-Mehr-Signature") || "";
+  const nonce = request.headers.get("X-Mehr-Nonce") || "";
   const secret = typeof env.TENANT_SIGNING_SECRET === "string" ? env.TENANT_SIGNING_SECRET : "";
   if (secret.length < 32 || !/^[1-9][0-9]{0,11}$/.test(timestamp)
-    || !/^[a-f0-9]{64}$/.test(signature)) return false;
+    || !/^[a-f0-9]{32,64}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(signature)) return false;
   const signedAt = Number(timestamp);
   if (!Number.isSafeInteger(signedAt) || Math.abs(Math.floor(Date.now() / 1000) - signedAt) > 300) return false;
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody));
   const digestHex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, digestHex].join("\n");
+  const canonical = [request.method.toUpperCase(), pathname, tenantId, timestamp, nonce, digestHex].join("\n");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
   );
@@ -593,6 +605,10 @@ export async function handleD1V2(request, env, url) {
   if (raw.byteLength > MAX_BODY_BYTES) return response({ ok: false, error: "request_too_large" }, 413);
   const signed = await verifyTenantSignature(request, env, tenantId, url.pathname, raw);
   if (!signed) return response({ ok: false, error: "invalid_tenant_signature" }, 401);
+  const nonce = request.headers.get("X-Mehr-Nonce") || "";
+  if (!await consumeTenantNonce(env.DB, tenantId, nonce)) {
+    return response({ ok: false, error: "tenant_request_replay" }, 409);
+  }
   let body;
   try {
     body = JSON.parse(new TextDecoder().decode(raw));
