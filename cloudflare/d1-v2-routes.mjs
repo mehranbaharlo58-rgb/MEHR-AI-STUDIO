@@ -445,6 +445,39 @@ async function listTenantSpend(db, tenantId, body) {
   const result = await query.all();
   return response({ ok: true, items: result.results || [], limit });
 }
+
+async function grantImageCredits(db, body) {
+  if (!validString(body.tenant_id) || !validString(body.event_key)
+    || !Number.isSafeInteger(body.amount) || body.amount <= 0
+    || !validString(body.actor_id)) {
+    return response({ ok: false, error: "invalid_credit_grant_fields" }, 422);
+  }
+  try {
+    const result = await db.prepare(`
+      INSERT INTO image_credit_ledger(
+        ledger_id,tenant_id,event_key,job_id,event_type,amount,actor_id
+      )
+      SELECT ?,?,?,NULL,'grant',?,?
+      WHERE EXISTS (SELECT 1 FROM tenants WHERE tenant_id=? AND status='active')
+    `).bind(crypto.randomUUID(), body.tenant_id, body.event_key, body.amount,
+      body.actor_id, body.tenant_id).run();
+    if ((result?.meta?.changes || 0) !== 1) {
+      return response({ ok: false, error: "tenant_not_active_or_not_found" }, 409);
+    }
+    return response({ ok: true, tenant_id: body.tenant_id, granted: body.amount, event_key: body.event_key }, 201);
+  } catch {
+    const existing = await db.prepare(`
+      SELECT event_type,amount,actor_id FROM image_credit_ledger
+      WHERE tenant_id=? AND event_key=?
+    `).bind(body.tenant_id, body.event_key).first();
+    if (existing?.event_type === "grant" && Number(existing.amount) === body.amount
+      && existing.actor_id === body.actor_id) {
+      return response({ ok: true, tenant_id: body.tenant_id, granted: body.amount, event_key: body.event_key, reused: true });
+    }
+    return response({ ok: false, error: "credit_grant_conflict" }, 409);
+  }
+}
+
 async function settleV2Spend(db, body) {
   if (!["image", "hoosha"].includes(body.domain) || !validString(body.tenant_id)
     || !validString(body.job_id) || !Number.isSafeInteger(body.actual_usd_micros)
@@ -503,17 +536,19 @@ export async function handleD1V2(request, env, url) {
     ["/internal/v2/hoosha/jobs/get", { domain: "hoosha", action: "get" }],
     ["/internal/v2/reconciliation/spend", { domain: "shared", action: "list" }],
     ["/internal/v2/spend/settle", { domain: "shared", action: "owner_settle" }],
+    ["/internal/v2/owner/image/credits/grant", { domain: "shared", action: "owner_credit_grant" }],
   ]);
   const route = routes.get(url.pathname);
   if (!route) return null;
   if (request.method !== "POST") return response({ ok: false, error: "method_not_allowed" }, 405);
-  if (route.action === "owner_settle") {
+  if (route.action === "owner_settle" || route.action === "owner_credit_grant") {
     if (!bearerMatches(request, env.OWNER_TOKEN)) {
       return response({ ok: false, error: "owner_unauthorized" }, 401);
     }
     if (!env.DB) return response({ ok: false, error: "d1_binding_missing" }, 503);
     const parsed = await readBody(request);
     if (parsed.error) return response({ ok: false, error: parsed.error }, parsed.status);
+    if (route.action === "owner_credit_grant") return grantImageCredits(env.DB, parsed.body);
     return settleV2Spend(env.DB, parsed.body);
   }
   if (!bearerMatches(request, env.GATEWAY_TOKEN)) {
