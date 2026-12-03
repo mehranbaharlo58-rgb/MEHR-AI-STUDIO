@@ -359,7 +359,7 @@ test("v2 Image Studio failure releases credit and spend only with pre-provider c
     },
   }), env({ DB: db }));
   assert.equal(response.status, 200);
-  assert.equal(db.statements().length, 4);
+  assert.equal(db.statements().length, 5);
   assert.match(db.statements()[1].sql, /state='released'/);
   assert.match(db.statements()[2].sql, /reserved=reserved-/);
   assert.match(db.statements()[3].sql, /event_type,amount/);
@@ -380,6 +380,81 @@ test("v2 Hoosha unknown outcome does not release spend", async () => {
     body: { idempotency_key: hooshaV2Payload.idempotency_key, status: "unknown" },
   }), env({ DB: db }));
   assert.equal(response.status, 200);
-  assert.equal(db.statements().length, 2);
+  assert.equal(db.statements().length, 3);
   assert.doesNotMatch(db.statements()[1].sql, /state='released'/);
+  assert.match(db.statements()[2].sql, /state='unknown'/);
+});
+
+test("v2 tenant reconciliation is signed and tenant-scoped", async () => {
+  let query;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async all() { query = { sql: this.sql, values: this.values }; return { results: [{ domain: "image", job_id: "job-a", state: "unknown" }] }; },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/reconciliation/spend", {
+    body: { state: "unknown", limit: 20 },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.items.length, 1);
+  assert.match(query.sql, /WHERE tenant_id=\?/);
+  assert.deepEqual(query.values, [tenant, "unknown", "unknown", 20]);
+});
+
+test("v2 tenant reconciliation rejects unsupported state filters", async () => {
+  const db = v2Db();
+  const response = await gateway.fetch(req("/internal/v2/reconciliation/spend", {
+    body: { state: "all-tenants" },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+});
+
+test("v2 owner settlement requires owner token and records evidence", async () => {
+  const ownerToken = "v2-owner-token-with-at-least-thirty-two-bytes";
+  let update;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() { return { state: "unknown", actual_usd_micros: null, evidence_reference: null, actor_id: null }; },
+        async run() { update = { sql: this.sql, values: this.values }; return { meta: { changes: 1 } }; },
+      };
+    },
+  };
+  const payload = {
+    domain: "image", tenant_id: tenant, job_id: "image-job-v2",
+    actual_usd_micros: 110000, evidence_reference: "provider-invoice-2026-12",
+    actor_id: "owner-1",
+  };
+  const denied = await gateway.fetch(ownerReq(payload, TOKEN), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  assert.equal(denied.status, 401);
+  const accepted = await gateway.fetch(ownerReq(payload, ownerToken), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  const body = await accepted.json();
+  assert.equal(accepted.status, 200);
+  assert.equal(body.state, "settled");
+  assert.match(update.sql, /actual_usd_micros=\?/);
+  assert.deepEqual(update.values, [110000, "provider-invoice-2026-12", "owner-1", "image", tenant, "image-job-v2"]);
+});
+
+test("v2 owner settlement replay rejects conflicting evidence", async () => {
+  const ownerToken = "v2-owner-token-with-at-least-thirty-two-bytes";
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { return { state: "settled", actual_usd_micros: 100, evidence_reference: "invoice-a", actor_id: "owner-1" }; },
+      };
+    },
+  };
+  const response = await gateway.fetch(ownerReq({
+    domain: "hoosha", tenant_id: tenant, job_id: "hoosha-job-v2",
+    actual_usd_micros: 100, evidence_reference: "invoice-b", actor_id: "owner-1",
+  }, ownerToken), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  assert.equal(response.status, 409);
 });
