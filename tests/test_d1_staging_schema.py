@@ -2,11 +2,14 @@ import pathlib
 import sqlite3
 import unittest
 
-MIGRATION = (
+MIGRATION_DIR = (
     pathlib.Path(__file__).resolve().parents[1]
     / "cloudflare"
     / "d1-migrations"
-    / "0001_initial.sql"
+)
+MIGRATION = MIGRATION_DIR / "0001_initial.sql"
+LEGACY_STAGING_SETUP = (
+    pathlib.Path(__file__).resolve().parent / "d1-legacy-staging-setup.sql"
 )
 
 
@@ -18,6 +21,52 @@ def database() -> sqlite3.Connection:
 
 
 class TestD1StagingSchema(unittest.TestCase):
+    def test_all_migrations_preserve_the_existing_staging_tenant_schema(self) -> None:
+        connection = sqlite3.connect(":memory:")
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.executescript(LEGACY_STAGING_SETUP.read_text(encoding="utf-8"))
+        connection.execute(
+            "INSERT INTO tenants (tenant_id, label, status) VALUES (?, ?, ?)",
+            ("legacy-tenant", "Legacy staging tenant", "active"),
+        )
+        connection.execute(
+            """INSERT INTO customer_credentials
+               (credential_id, tenant_id, token_hash, role, status)
+               VALUES (?, ?, ?, ?, ?)""",
+            ("legacy-credential", "legacy-tenant", "a" * 64, "customer", "active"),
+        )
+
+        for migration in sorted(MIGRATION_DIR.glob("*.sql")):
+            connection.executescript(migration.read_text(encoding="utf-8"))
+
+        tenant = connection.execute(
+            "SELECT tenant_id, label, status, daily_request_quota FROM tenants WHERE tenant_id=?",
+            ("legacy-tenant",),
+        ).fetchone()
+        self.assertEqual(tenant, ("legacy-tenant", "Legacy staging tenant", "active", 100))
+        self.assertEqual(
+            connection.execute("SELECT COUNT(*) FROM customer_credentials").fetchone()[0],
+            1,
+        )
+        columns = {
+            row[1]: row
+            for row in connection.execute("PRAGMA table_info(tenants)")
+        }
+        self.assertEqual(columns["label"][3], 1)
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        self.assertTrue({
+            "jobs", "spend_reservations", "image_credit_accounts",
+            "image_credit_ledger", "image_jobs", "image_assets",
+            "hoosha_media_jobs", "workflow_spend_reservations",
+            "tenant_request_nonces",
+        } <= tables)
+        self.assertEqual(connection.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_initial_migration_creates_expected_tables_and_indexes(self) -> None:
         connection = database()
         tables = {
