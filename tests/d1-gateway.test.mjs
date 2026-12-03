@@ -57,6 +57,63 @@ test("requires a valid HMAC tenant signature for tenant-scoped endpoints", async
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env());
   assert.equal(response.status, 201);
 });
+
+test("rejects oversized v1 signed request while streaming before D1 access", async () => {
+  const raw = JSON.stringify({ padding: "x".repeat(17 * 1024) });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const digest = createHash("sha256").update(raw).digest("hex");
+  const canonical = ["POST", "/internal/v1/jobs/reserve", tenant, timestamp, digest].join("\\n");
+  const signature = createHmac("sha256", SIGNING_SECRET).update(canonical).digest("hex");
+  let touched = false;
+  const db = { prepare() { touched = true; throw new Error("D1 must not be touched"); } };
+  const request = new Request("https://d1-gateway.test/internal/v1/jobs/reserve", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      "X-Mehr-Tenant": tenant,
+      "X-Mehr-Timestamp": timestamp,
+      "X-Mehr-Signature": signature,
+      "Content-Type": "application/json",
+    },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(raw));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  const response = await gateway.fetch(request, env({ DB: db }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "request_too_large");
+  assert.equal(touched, false);
+});
+
+test("rejects oversized v2 owner request while streaming before D1 access", async () => {
+  let touched = false;
+  const db = { prepare() { touched = true; throw new Error("D1 must not be touched"); } };
+  const request = new Request("https://d1-gateway.test/internal/v2/owner/image/credits/grant", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer v2-owner-token-with-at-least-thirty-two-bytes",
+      "Content-Type": "application/json",
+    },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ padding: "x".repeat(17 * 1024) })));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  const response = await gateway.fetch(request, env({
+    DB: db,
+    OWNER_TOKEN: "v2-owner-token-with-at-least-thirty-two-bytes",
+  }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "request_too_large");
+  assert.equal(touched, false);
+});
 test("rejects a missing tenant signature", async () => {
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload, signed: false }), env());
   assert.equal(response.status, 401);
