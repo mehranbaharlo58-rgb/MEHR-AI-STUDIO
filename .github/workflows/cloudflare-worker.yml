@@ -19,6 +19,7 @@ on:
       - "tests/cloudflare-worker.test.mjs"
       - "tests/d1-gateway.test.mjs"
       - "tests/d1-local-smoke.sql"
+      - "tests/d1-legacy-staging-setup.sql"
       - "tests/d1-worker-integration.mjs"
       - "wrangler.jsonc"
       - "wrangler.d1-staging.jsonc"
