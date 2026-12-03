@@ -1,21 +1,31 @@
 import test from "node:test";
+import { createHash, createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import gateway from "../cloudflare/d1-gateway.mjs";
 
 const TOKEN = "staging-gateway-token-that-is-at-least-32-bytes";
+const SIGNING_SECRET = "tenant-signing-secret-that-is-at-least-32-bytes";
 const tenant = "tenant-a";
-function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant } = {}) {
+function req(path, { method = "POST", token = TOKEN, body, tenantId = tenant, timestamp = String(Math.floor(Date.now() / 1000)), signed = true } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (tenantId) headers["X-Mehr-Tenant"] = tenantId;
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  const raw = body === undefined ? "" : JSON.stringify(body);
+  if (signed && tenantId) {
+    const bodyHash = createHash("sha256").update(raw).digest("hex");
+    const canonical = [method.toUpperCase(), path, tenantId, timestamp, bodyHash].join("\\n");
+    headers["X-Mehr-Timestamp"] = timestamp;
+    headers["X-Mehr-Signature"] = createHmac("sha256", SIGNING_SECRET).update(canonical).digest("hex");
+  }
   return new Request("https://d1-gateway.test" + path, {
-    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    method, headers, body: body === undefined ? undefined : raw,
   });
 }
 function env(overrides = {}) {
   return {
     GATEWAY_TOKEN: TOKEN,
+    TENANT_SIGNING_SECRET: SIGNING_SECRET,
     DB: {
       prepare(sql) {
         return {
@@ -43,6 +53,35 @@ const payload = {
   quote_usd_micros: 125000,
 };
 
+test("requires a valid HMAC tenant signature for tenant-scoped endpoints", async () => {
+  const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env());
+  assert.equal(response.status, 201);
+});
+test("rejects a missing tenant signature", async () => {
+  const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload, signed: false }), env());
+  assert.equal(response.status, 401);
+});
+test("rejects a stale tenant signature", async () => {
+  const stale = String(Math.floor(Date.now() / 1000) - 301);
+  const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload, timestamp: stale }), env());
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "stale_tenant_signature");
+});
+test("rejects body tampering after signing", async () => {
+  const signed = req("/internal/v1/jobs/reserve", { body: payload });
+  const changed = new Request(signed.url, { method: "POST", headers: signed.headers, body: JSON.stringify({ ...payload, quote_usd_micros: 1 }) });
+  const response = await gateway.fetch(changed, env());
+  assert.equal(response.status, 401);
+});
+test("rejects tenant and path changes after signing", async () => {
+  const signed = req("/internal/v1/jobs/reserve", { body: payload });
+  const tenantHeaders = new Headers(signed.headers);
+  tenantHeaders.set("X-Mehr-Tenant", "tenant-b");
+  const wrongTenant = new Request(signed.url, { method: "POST", headers: tenantHeaders, body: JSON.stringify(payload) });
+  assert.equal((await gateway.fetch(wrongTenant, env())).status, 401);
+  const wrongPath = new Request("https://d1-gateway.test/internal/v1/jobs/status", { method: "POST", headers: signed.headers, body: JSON.stringify(payload) });
+  assert.equal((await gateway.fetch(wrongPath, env())).status, 401);
+});
 test("rejects unauthenticated gateway calls", async () => {
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { token: "" }), env());
   assert.equal(response.status, 401);
