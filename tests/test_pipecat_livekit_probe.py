@@ -1,6 +1,14 @@
 """Fail-closed configuration tests for the isolated Pipecat probe."""
 
+import sys
+from pathlib import Path
+
 import pytest
+
+# The experiment is intentionally outside the installed core package.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from experiments.pipecat_livekit_probe.config import ProbeConfig
 
