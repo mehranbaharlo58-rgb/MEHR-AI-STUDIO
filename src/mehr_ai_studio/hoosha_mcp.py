@@ -518,6 +518,7 @@ class ApprovalAuthority:
             raise ApprovalRequiredError("trusted_current_usd_quote_required") from exc
         expires_at = min(
             quote.expires_at,
+            usd_quote.expires_at,
             now + timedelta(seconds=self._max_ttl_seconds),
         )
         claims = {
