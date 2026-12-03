@@ -454,6 +454,14 @@ class ImageGenerationManager:
                     "WHERE tenant_id=? AND job_id=? AND status='running'",
                     [(now, tenant_id, job_id) for job_id in job_ids],
                 )
+                if self.spend_budget is not None:
+                    for job_id in job_ids:
+                        reservation = db.execute(
+                            "SELECT 1 FROM image_spend_reservations WHERE tenant_id=? AND job_id=?",
+                            (tenant_id, job_id),
+                        ).fetchone()
+                        if reservation:
+                            self.spend_budget.mark_unknown_on(db, tenant_id, job_id)
             db.commit()
             return {"count": len(job_ids), "job_ids": job_ids}
         except Exception:
