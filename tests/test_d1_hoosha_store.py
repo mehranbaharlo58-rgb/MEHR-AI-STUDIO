@@ -59,6 +59,7 @@ class FakeD1Client:
             "failure_code": None,
         }
         self.calls = []
+        self.update_response = None
 
     def reserve_hoosha_job(self, **kwargs):
         self.calls.append(("reserve", kwargs))
@@ -67,7 +68,11 @@ class FakeD1Client:
     def update_hoosha_job_status(self, **kwargs):
         self.calls.append(("update", kwargs))
         self.job.update(kwargs)
-        return {"ok": True}
+        return self.update_response or {
+            "ok": True,
+            "job_id": kwargs["idempotency_key"],
+            "status": kwargs["status"],
+        }
 
     def get_hoosha_job(self, **kwargs):
         self.calls.append(("get", kwargs))
@@ -173,6 +178,23 @@ def test_reserve_fails_closed_without_quote_or_d1_budget_marker():
         asyncio.run(store.reserve(sample_job(), usd_quote=sample_quote(), spend_budget=object()))
 
 
+def test_update_rejects_response_for_a_different_job_or_state():
+    client = FakeD1Client()
+    client.update_response = {"ok": True, "job_id": "other-job", "status": "submitting"}
+    store = D1HooshaJobStore(client)
+    job = MediaJob(**{**sample_job().__dict__, "status": "submitting"})
+    with pytest.raises(D1HooshaStoreError, match="d1_status_update_response_invalid"):
+        asyncio.run(store.update(job))
+
+
+def test_get_rejects_response_for_a_different_job_identity():
+    client = FakeD1Client()
+    client.job["idempotency_key"] = "other-job"
+    store = D1HooshaJobStore(client)
+    with pytest.raises(D1HooshaStoreError, match="d1_job_read_response_invalid"):
+        asyncio.run(store.get("tenant-a", "idem-1"))
+
+
 def test_update_persists_submitting_and_unknown_states():
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
@@ -275,6 +297,7 @@ def test_update_persists_bounded_structured_content_only():
         ("credits_charged", -1),
         ("status", "complete"),
         ("approval_id", ""),
+        ("request_sha256", "not-a-sha256-digest"),
     ],
 )
 def test_job_read_rejects_malformed_typed_fields(field, value):
