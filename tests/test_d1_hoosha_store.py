@@ -165,7 +165,8 @@ def test_job_read_requires_complete_identity_fields():
 
 def test_update_omits_non_json_sdk_result_instead_of_failing_after_provider_acceptance():
     class SDKResult:
-        content = [object()]
+        def __init__(self):
+            self.content = [object()]
 
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
@@ -185,7 +186,8 @@ def test_update_omits_non_json_sdk_result_instead_of_failing_after_provider_acce
 
 def test_update_persists_bounded_structured_content_only():
     class SDKResult:
-        structuredContent = {"generation_id": "generation-123", "state": "done"}
+        def __init__(self):
+            self.structuredContent = {"generation_id": "generation-123", "state": "done"}
 
     client = FakeD1Client()
     store = D1HooshaJobStore(client)
