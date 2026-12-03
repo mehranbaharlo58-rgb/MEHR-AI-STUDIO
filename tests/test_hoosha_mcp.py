@@ -16,6 +16,7 @@ from mehr_ai_studio.hoosha_mcp import (
     TrustedCostQuote,
 )
 from mehr_ai_studio.hoosha_spend import (
+    HooshaSpendError,
     HooshaSpendLimits,
     SQLiteHooshaSpendBudget,
     TrustedUsdQuote,
@@ -466,3 +467,54 @@ def test_sqlite_job_store_serializes_concurrent_idempotency_reservations(tmp_pat
         assert sorted(results) == [False, True]
 
     asyncio.run(run())
+
+
+def test_sqlite_job_and_usd_budget_reservation_are_atomic(tmp_path):
+    store = SQLiteDurableJobStore(tmp_path / "atomic-hoosha.sqlite")
+    budget = SQLiteHooshaSpendBudget(HooshaSpendLimits(
+        max_request_usd_micros=100, tenant_daily_usd_micros=100,
+        tenant_monthly_usd_micros=200, global_daily_usd_micros=300,
+        global_monthly_usd_micros=400,
+    ))
+    quote = TrustedUsdQuote(
+        quote_id="atomic-quote", tool_name="generate_image", provider_id="hoosha",
+        model_id="hoosha-v1", pricing_version="v1", pricing_source="test-invoice",
+        max_usd_micros=80, expires_at=datetime.now(UTC) + timedelta(minutes=5),
+    )
+    too_expensive = TrustedUsdQuote(
+        **{**quote.__dict__, "quote_id": "over-limit", "max_usd_micros": 120}
+    )
+    async def run():
+        assert await store.reserve(durable_job(key="accepted"), usd_quote=quote, spend_budget=budget)
+        with pytest.raises(HooshaSpendError, match="per_request"):
+            await store.reserve(durable_job(key="rejected", approval_id="approval-2"),
+                                usd_quote=too_expensive, spend_budget=budget)
+        assert await store.get("t1", "rejected") is None
+        with store._connect() as db:
+            rows = db.execute("SELECT job_id,amount_usd_micros FROM hoosha_usd_reservations").fetchall()
+        assert [(row["job_id"], row["amount_usd_micros"]) for row in rows] == [("accepted", 80)]
+    asyncio.run(run())
+
+
+def test_usd_budget_enforces_tenant_and_global_monthly_ceilings(tmp_path):
+    store = SQLiteDurableJobStore(tmp_path / "monthly-hoosha.sqlite")
+    budget = SQLiteHooshaSpendBudget(HooshaSpendLimits(
+        max_request_usd_micros=100, tenant_daily_usd_micros=200,
+        tenant_monthly_usd_micros=100, global_daily_usd_micros=200,
+        global_monthly_usd_micros=150,
+    ))
+    quote = TrustedUsdQuote(
+        quote_id="monthly-quote", tool_name="generate_image", provider_id="hoosha",
+        model_id="hoosha-v1", pricing_version="v1", pricing_source="test-invoice",
+        max_usd_micros=80, expires_at=datetime.now(UTC) + timedelta(minutes=5),
+    )
+    async def run():
+        assert await store.reserve(durable_job(key="one"), usd_quote=quote, spend_budget=budget)
+        with pytest.raises(HooshaSpendError, match="tenant_monthly"):
+            await store.reserve(durable_job(key="two", approval_id="approval-2"), usd_quote=quote, spend_budget=budget)
+        with pytest.raises(HooshaSpendError, match="global_monthly"):
+            await store.reserve(durable_job(tenant="t2", key="three", approval_id="approval-3"), usd_quote=quote, spend_budget=budget)
+        assert await store.get("t1", "two") is None
+        assert await store.get("t2", "three") is None
+    asyncio.run(run())
+
