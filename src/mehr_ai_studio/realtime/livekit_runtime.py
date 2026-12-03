@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-_IDENTIFIER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\\Z")
+_IDENTIFIER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 
 
 class LiveSessionRejected(PermissionError):
@@ -60,6 +60,7 @@ Authorizer = Callable[[ShutdownContext], Awaitable[LiveSessionGrant]]
 AgentBuilder = Callable[[LiveSessionGrant], Any]
 SessionFactory = Callable[..., Any]
 SamplerFactory = Callable[[LiveSessionGrant], Any]
+RoomOptionsFactory = Callable[[LiveSessionGrant], Any]
 
 
 class LiveKitAgentRuntime:
@@ -77,6 +78,7 @@ class LiveKitAgentRuntime:
         authorize: Authorizer,
         build_agent: AgentBuilder,
         session_factory: SessionFactory | None = None,
+        room_options_factory: RoomOptionsFactory | None = None,
         video_sampler_factory: SamplerFactory | None = None,
         max_concurrent_sessions: int = 8,
         startup_timeout_seconds: float = 15.0,
@@ -95,6 +97,7 @@ class LiveKitAgentRuntime:
         self._authorize = authorize
         self._build_agent = build_agent
         self._session_factory = session_factory or self._default_session_factory
+        self._room_options_factory = room_options_factory or self._room_options
         self._video_sampler_factory = video_sampler_factory
         self._startup_timeout = startup_timeout_seconds
         self._cleanup_timeout = cleanup_timeout_seconds
@@ -155,7 +158,6 @@ class LiveKitAgentRuntime:
                 else None
             )
             session = self._session_factory(video_sampler=sampler)
-            started = False
             outcome = "disconnected"
             try:
                 agent = self._build_agent(grant)
@@ -167,11 +169,10 @@ class LiveKitAgentRuntime:
                     session.start(
                         room=ctx.room,
                         agent=agent,
-                        room_options=self._room_options(grant),
+                        room_options=self._room_options_factory(grant),
                     ),
                     timeout=self._startup_timeout,
                 )
-                started = True
                 try:
                     await asyncio.wait_for(
                         ctx.wait_for_shutdown(),
@@ -181,11 +182,10 @@ class LiveKitAgentRuntime:
                     outcome = "max_duration_reached"
                 return outcome
             finally:
-                if session is not None:
-                    shutdown = getattr(session, "shutdown", None)
-                    if callable(shutdown):
-                        result = shutdown(drain=False)
-                        if inspect.isawaitable(result):
-                            await asyncio.wait_for(
-                                result, timeout=self._cleanup_timeout
-                            )
+                shutdown = getattr(session, "shutdown", None)
+                if callable(shutdown):
+                    result = shutdown(drain=False)
+                    if inspect.isawaitable(result):
+                        await asyncio.wait_for(
+                            result, timeout=self._cleanup_timeout
+                        )
