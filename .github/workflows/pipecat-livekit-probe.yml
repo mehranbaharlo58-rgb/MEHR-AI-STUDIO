@@ -1,6 +1,12 @@
 name: Pipecat LiveKit probe
 
 on:
+  push:
+    branches: [feat/pipecat-livekit-spike]
+    paths:
+      - "experiments/pipecat_livekit_probe/**"
+      - ".github/workflows/pipecat-livekit-probe.yml"
+      - "tests/test_pipecat_livekit_probe.py"
   pull_request:
     branches: [main]
     paths:
