@@ -33,11 +33,38 @@ function authorized(request, env) {
 function ownerAuthorized(request, env) {
   return tokenMatches(request, env.OWNER_TOKEN);
 }
-async function readSignedTenantJson(request, env, tenantId, pathname) {
+async function readLimitedBody(request) {
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > MAX_BODY_BYTES) return { error: "request_too_large" };
-  const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.byteLength > MAX_BODY_BYTES) return { error: "request_too_large" };
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const raw = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    raw.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return raw;
+}
+async function readSignedTenantJson(request, env, tenantId, pathname) {
+  const raw = await readLimitedBody(request);
+  if (raw === null) return { error: "request_too_large" };
   const timestamp = request.headers.get("X-Mehr-Timestamp") || "";
   const signature = request.headers.get("X-Mehr-Signature") || "";
   const secret = typeof env.TENANT_SIGNING_SECRET === "string" ? env.TENANT_SIGNING_SECRET : "";
