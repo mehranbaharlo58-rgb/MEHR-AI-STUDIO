@@ -49,8 +49,8 @@ The Worker does not validate or mint approval receipts. The trusted application 
 
 - Persist `submitting` before any provider call.
 - On timeout or ambiguous provider outcome, persist `unknown`; do not retry or release spend/credits automatically.
-- Only a confirmed pre-provider failure can release reservations, with an explicit failure proof/reason and an atomic credit-ledger release for Image Studio.
-- On successful Image Studio output, upload bytes to R2/object storage first; then persist asset metadata and final credit transition. If metadata persistence fails, retain the job for reconciliation and clean up orphan objects only through a safe, retryable owner process.
+- Only a confirmed pre-provider failure can release reservations, with an explicit failure proof/reason. An Image Studio job status trigger atomically restores reserved credits and writes the release ledger event; the same D1 batch releases its USD spend reservation.
+- On successful Image Studio output, upload bytes to R2/object storage first; then `/internal/v2/image/assets/record` inserts metadata and transitions the job to `succeeded` in one D1 batch. Database triggers settle reserved credits and write the credit-ledger event inside that same transaction. The spend reservation becomes `unknown` pending actual-cost settlement. If any trigger or metadata write fails, D1 batch rollback preserves the job for reconciliation; clean up orphan objects only through a safe, retryable owner process.
 - Mark spend `unknown` after provider success until verified actual USD usage is available.
 - Settlement requires actual USD micros, evidence reference, and actor identity. Identical replay is idempotent; conflicting replay is rejected.
 - Provide tenant-scoped read/reconciliation endpoints before either app is connected.
@@ -65,7 +65,7 @@ The Worker does not validate or mint approval receipts. The trusted application 
 - `POST /internal/v2/reconciliation/spend` (tenant-scoped signed query; returns at most 100 records)
 - `POST /internal/v2/spend/settle` (owner-only bearer token; actual cost, evidence, actor, and idempotent replay)
 
-Image Studio success is finalized only by `/internal/v2/image/assets/record`, which records tenant-prefixed object metadata and moves the job to `succeeded` in one D1 batch. The ordinary image status route cannot mark a job succeeded without asset metadata. The Python `D1GatewayClient` now exposes typed methods for Image Studio reserve/status/assets, Hoosha reserve/status, and tenant spend reconciliation.
+Image Studio success is finalized only by `/internal/v2/image/assets/record`, which records tenant-prefixed object metadata and moves the job to `succeeded` in one D1 batch. The ordinary image status route cannot mark a job succeeded without asset metadata. The Python `D1GatewayClient` now exposes typed methods for Image Studio reserve/status/assets, Hoosha reserve/status (including provider result and charged-credit metadata), and tenant spend reconciliation.
 
 No generic SQL endpoint, arbitrary table name, caller-controlled SQL, or client-side secret is permitted. Every tenant-scoped route requires the existing HMAC contract and a server-only gateway token. Owner settlement remains separately authenticated.
 
