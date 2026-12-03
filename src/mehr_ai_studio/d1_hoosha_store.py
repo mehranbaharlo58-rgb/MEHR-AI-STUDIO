@@ -110,7 +110,7 @@ class D1HooshaJobStore:
         return True
 
     async def update(self, job: MediaJob) -> None:
-        if job.status not in {"submitting", "unknown", "submitted", "failed"}:
+        if job.status not in {"submitting", "unknown", "submitted"}:
             raise D1HooshaStoreError("unsupported_d1_hoosha_job_transition")
         kwargs: dict[str, Any] = {
             "idempotency_key": job.idempotency_key,
@@ -125,8 +125,6 @@ class D1HooshaJobStore:
             kwargs["result"] = persisted_result
         if job.failure_code is not None:
             kwargs["failure_code"] = job.failure_code
-        if job.status == "failed":
-            kwargs.update(failure_confirmed=True, failure_stage="pre_provider")
         result = await asyncio.to_thread(self._client.update_hoosha_job_status, **kwargs)
         if not isinstance(result, Mapping) or result.get("ok") is not True:
             raise D1HooshaStoreError("d1_status_update_response_invalid")
