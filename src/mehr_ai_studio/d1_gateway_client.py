@@ -383,3 +383,15 @@ class D1GatewayClient:
             "/internal/v2/hoosha/jobs/get",
             {"idempotency_key": idempotency_key},
         )
+
+    def list_image_assets(self, *, limit: int = 50) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        return self._post_tenant("/internal/v2/image/assets/list", {"limit": limit})
+
+    def get_image_asset(self, *, asset_id: str) -> dict[str, Any]:
+        self._require_id("asset_id", asset_id)
+        return self._post_tenant("/internal/v2/image/assets/get", {"asset_id": asset_id})
+
+    def get_image_credit_balance(self) -> dict[str, Any]:
+        return self._post_tenant("/internal/v2/image/credits/balance", {})
