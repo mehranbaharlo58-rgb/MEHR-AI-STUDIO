@@ -314,13 +314,23 @@ class SQLiteSpendBudget:
     def mark_unknown_on(self, db: sqlite3.Connection, tenant_id: str, job_id: str) -> None:
         self._transition_on(db, tenant_id, job_id, "unknown")
 
-    def release_confirmed_pre_provider_failure(self, tenant_id: str, job_id: str) -> None:
-        self._transition(tenant_id, job_id, "released")
+    def release_confirmed_pre_provider_failure(
+        self, tenant_id: str, job_id: str, *,
+        evidence_reference: str, actor_id: str,
+    ) -> None:
+        self._transition(
+            tenant_id, job_id, "released",
+            evidence_reference=evidence_reference, actor_id=actor_id,
+        )
 
     def release_confirmed_pre_provider_failure_on(
-        self, db: sqlite3.Connection, tenant_id: str, job_id: str
+        self, db: sqlite3.Connection, tenant_id: str, job_id: str, *,
+        evidence_reference: str, actor_id: str,
     ) -> None:
-        self._transition_on(db, tenant_id, job_id, "released")
+        self._transition_on(
+            db, tenant_id, job_id, "released",
+            evidence_reference=evidence_reference, actor_id=actor_id,
+        )
 
     def settle(
         self,
@@ -421,6 +431,11 @@ class SQLiteSpendBudget:
             return
         if row["state"] in {"released", "settled"}:
             raise SpendControlError("terminal_spend_reservation_state")
+        if target == "released" and (
+            not isinstance(evidence_reference, str) or not evidence_reference.strip()
+            or not isinstance(actor_id, str) or not actor_id.strip()
+        ):
+            raise SpendControlError("release_evidence_and_actor_required")
         now = datetime.now(UTC).isoformat()
         db.execute(
             "UPDATE image_spend_reservations SET state=?,updated_at=? WHERE tenant_id=? AND job_id=?",
@@ -430,13 +445,20 @@ class SQLiteSpendBudget:
             db.execute(
                 """
                 INSERT INTO image_spend_ledger(
-                    tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at
-                ) VALUES(?,?, 'release', ?, ?, ?)
+                    tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at,
+                    evidence_reference,actor_id
+                ) VALUES(?,?, 'release', ?, ?, ?, ?, ?)
                 """,
-                (tenant_id, job_id, 0, row["quote_id"], now),
+                (
+                    tenant_id, job_id, 0, row["quote_id"], now,
+                    evidence_reference.strip(), actor_id.strip(),
+                ),
             )
 
-    def _transition(self, tenant_id: str, job_id: str, target: str) -> None:
+    def _transition(
+        self, tenant_id: str, job_id: str, target: str, *,
+        evidence_reference: str | None = None, actor_id: str | None = None,
+    ) -> None:
         if target not in {"unknown", "released"}:
             raise SpendControlError("invalid_spend_state")
         db = self._connect()
@@ -453,6 +475,11 @@ class SQLiteSpendBudget:
                 return
             if row["state"] == "released" or row["state"] == "settled":
                 raise SpendControlError("terminal_spend_reservation_state")
+            if target == "released" and (
+                not isinstance(evidence_reference, str) or not evidence_reference.strip()
+                or not isinstance(actor_id, str) or not actor_id.strip()
+            ):
+                raise SpendControlError("release_evidence_and_actor_required")
             now = datetime.now(UTC).isoformat()
             db.execute(
                 "UPDATE image_spend_reservations SET state=?,updated_at=? WHERE tenant_id=? AND job_id=?",
@@ -462,10 +489,14 @@ class SQLiteSpendBudget:
                 db.execute(
                     """
                     INSERT INTO image_spend_ledger(
-                        tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at
-                    ) VALUES(?,?, 'release', ?, ?, ?)
+                        tenant_id,job_id,event_type,amount_usd_micros,quote_id,created_at,
+                        evidence_reference,actor_id
+                    ) VALUES(?,?, 'release', ?, ?, ?, ?, ?)
                     """,
-                    (tenant_id, job_id, 0, row["quote_id"], now),
+                    (
+                        tenant_id, job_id, 0, row["quote_id"], now,
+                        evidence_reference.strip(), actor_id.strip(),
+                    ),
                 )
             db.commit()
         except Exception:
