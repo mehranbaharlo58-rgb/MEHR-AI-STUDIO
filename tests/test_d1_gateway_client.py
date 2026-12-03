@@ -28,7 +28,7 @@ def test_reserve_posts_typed_payload_and_valid_hmac():
         raw = request.content
         body = json.loads(raw)
         digest = hashlib.sha256(raw).hexdigest()
-        canonical = "\\n".join((
+        canonical = "\n".join((
             "POST", "/internal/v1/jobs/reserve", "tenant-a",
             request.headers["X-Mehr-Timestamp"], digest,
         )).encode()
