@@ -1,13 +1,11 @@
-from __future__ import annotations
-
+import pathlib
 import sqlite3
-from pathlib import Path
 
 import pytest
 
 
 MIGRATION = (
-    Path(__file__).resolve().parents[1]
+    pathlib.Path(__file__).resolve().parents[1]
     / "cloudflare"
     / "d1-migrations"
     / "0001_initial.sql"
