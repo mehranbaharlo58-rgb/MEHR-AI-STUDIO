@@ -220,5 +220,5 @@ test("concurrent reservations respect the tenant daily USD ceiling", async () =>
   const responses = await Promise.all(requests);
   const statuses = responses.map((response) => response.status);
   assert.equal(statuses.filter((status) => status === 201).length, 5);
-  assert.equal(statuses.filter((status) => status === 429).length, 1);
+  assert.equal(statuses.filter((status) => status === 409).length, 1);
 });
