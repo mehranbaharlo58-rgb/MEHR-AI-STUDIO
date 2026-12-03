@@ -443,7 +443,9 @@ class SQLiteDurableJobStore:
 
     def list_spend_reconciliation(self, limit: int = 50) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
-            return SQLiteHooshaSpendBudget(HooshaSpendLimits(1, 1, 1, 1, 1)).list_pending(db, limit)
+            budget = SQLiteHooshaSpendBudget(HooshaSpendLimits(1, 1, 1, 1, 1))
+            budget.ensure_schema(db)
+            return budget.list_pending(db, limit)
 
     def settle_spend(
         self, *, tenant_id: str, job_id: str, actual_usd_micros: int,
