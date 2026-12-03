@@ -14,9 +14,9 @@ function safeInt(value, fallback) {
   const n = Number(value);
   return Number.isSafeInteger(n) && n > 0 ? n : fallback;
 }
-function authorized(request, env) {
+function tokenMatches(request, token) {
   const supplied = request.headers.get("Authorization") || "";
-  const expected = typeof env.GATEWAY_TOKEN === "string" ? env.GATEWAY_TOKEN : "";
+  const expected = typeof token === "string" ? token : "";
   if (expected.length < 32 || !supplied.startsWith("Bearer ")) return false;
   const actual = supplied.slice(7);
   let diff = actual.length ^ expected.length;
@@ -24,6 +24,12 @@ function authorized(request, env) {
     diff |= (actual.charCodeAt(i) || 0) ^ (expected.charCodeAt(i) || 0);
   }
   return diff === 0;
+}
+function authorized(request, env) {
+  return tokenMatches(request, env.GATEWAY_TOKEN);
+}
+function ownerAuthorized(request, env) {
+  return tokenMatches(request, env.OWNER_TOKEN);
 }
 async function readJson(request) {
   const declared = Number(request.headers.get("Content-Length") || 0);
@@ -66,16 +72,16 @@ async function reserveJob(db, tenantId, body, env) {
     SELECT ?, ?, ?, ?, 'reserved'
     WHERE EXISTS (SELECT 1 FROM tenants WHERE tenant_id = ? AND status = 'active')
       AND ? <= ?
-      AND COALESCE((SELECT SUM(amount_usd_micros) FROM spend_reservations
+      AND COALESCE((SELECT SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_usd_micros, amount_usd_micros) ELSE amount_usd_micros END) FROM spend_reservations
         WHERE tenant_id = ? AND state IN ('reserved','unknown','settled')
         AND substr(created_at,1,10)=?),0) + ? <= ?
-      AND COALESCE((SELECT SUM(amount_usd_micros) FROM spend_reservations
+      AND COALESCE((SELECT SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_usd_micros, amount_usd_micros) ELSE amount_usd_micros END) FROM spend_reservations
         WHERE tenant_id = ? AND state IN ('reserved','unknown','settled')
         AND substr(created_at,1,7)=?),0) + ? <= ?
-      AND COALESCE((SELECT SUM(amount_usd_micros) FROM spend_reservations
+      AND COALESCE((SELECT SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_usd_micros, amount_usd_micros) ELSE amount_usd_micros END) FROM spend_reservations
         WHERE state IN ('reserved','unknown','settled')
         AND substr(created_at,1,10)=?),0) + ? <= ?
-      AND COALESCE((SELECT SUM(amount_usd_micros) FROM spend_reservations
+      AND COALESCE((SELECT SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_usd_micros, amount_usd_micros) ELSE amount_usd_micros END) FROM spend_reservations
         WHERE state IN ('reserved','unknown','settled')
         AND substr(created_at,1,7)=?),0) + ? <= ?
   `).bind(
@@ -116,16 +122,106 @@ async function reserveJob(db, tenantId, body, env) {
     return reply({ ok: false, error: "reservation_transaction_failed" }, 409);
   }
 }
+async function updateJobStatus(db, tenantId, body) {
+  const updateJob = db.prepare(`
+    UPDATE jobs
+    SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE job_id = ? AND tenant_id = ?
+      AND (
+        (status = 'prepared' AND ? = 'submitting')
+        OR (status = 'submitting' AND ? IN ('unknown','submitted','failed'))
+        OR (status = 'unknown' AND ? IN ('submitted','failed'))
+      )
+  `).bind(body.status, body.job_id, tenantId, body.status, body.status, body.status);
+  const releaseReservation = db.prepare(`
+    UPDATE spend_reservations
+    SET state = 'released', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE job_id = ? AND tenant_id = ? AND state IN ('reserved','unknown')
+      AND ? = 'failed' AND ? = 1
+      AND EXISTS (SELECT 1 FROM jobs WHERE job_id = ? AND tenant_id = ? AND status = 'failed')
+  `).bind(body.job_id, tenantId, body.status, body.failure_confirmed ? 1 : 0, body.job_id, tenantId);
+  try {
+    const results = await db.batch([updateJob, releaseReservation]);
+    if ((results[0]?.meta?.changes || 0) !== 1) {
+      return reply({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
+    }
+    return reply({
+      ok: true, job_id: body.job_id, status: body.status,
+      spend_released: (results[1]?.meta?.changes || 0) === 1,
+    });
+  } catch {
+    return reply({ ok: false, error: "status_update_failed" }, 409);
+  }
+}
+async function settleSpend(db, body) {
+  const existing = await db.prepare(
+    "SELECT state, actual_usd_micros, evidence_ref, settled_by FROM spend_reservations WHERE reservation_id = ?"
+  ).bind(body.reservation_id).first();
+  if (!existing) return reply({ ok: false, error: "reservation_not_found" }, 404);
+  if (existing.state === "settled") {
+    const same = Number(existing.actual_usd_micros) === body.actual_usd_micros
+      && existing.evidence_ref === body.evidence_ref && existing.settled_by === body.actor_id;
+    return same
+      ? reply({ ok: true, reservation_id: body.reservation_id, state: "settled", reused: true })
+      : reply({ ok: false, error: "settlement_conflict" }, 409);
+  }
+  if (!["reserved", "unknown"].includes(existing.state)) {
+    return reply({ ok: false, error: "reservation_not_settleable" }, 409);
+  }
+  try {
+    const result = await db.prepare(`
+      UPDATE spend_reservations
+      SET state = 'settled', actual_usd_micros = ?, evidence_ref = ?, settled_by = ?,
+          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE reservation_id = ? AND state IN ('reserved','unknown')
+    `).bind(body.actual_usd_micros, body.evidence_ref, body.actor_id, body.reservation_id).run();
+    if ((result?.meta?.changes || 0) !== 1) {
+      return reply({ ok: false, error: "settlement_race_retry_read" }, 409);
+    }
+    return reply({ ok: true, reservation_id: body.reservation_id, state: "settled" });
+  } catch {
+    return reply({ ok: false, error: "settlement_failed" }, 409);
+  }
+}
 export default {
   async fetch(request, env) {
     if (request.method !== "POST" && request.method !== "GET") {
       return reply({ ok: false, error: "method_not_allowed" }, 405);
     }
-    if (!authorized(request, env)) return reply({ ok: false, error: "unauthorized" }, 401);
-    if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
     const url = new URL(request.url);
     if (url.pathname === "/internal/health" && request.method === "GET") {
+      if (!authorized(request, env)) return reply({ ok: false, error: "unauthorized" }, 401);
+      if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
       return reply({ ok: true, service: "mehr-d1-staging-gateway", schema: 1 });
+    }
+    if (url.pathname === "/internal/v1/spend/settle" && request.method === "POST") {
+      if (!ownerAuthorized(request, env)) return reply({ ok: false, error: "owner_unauthorized" }, 401);
+      if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
+      const body = await readJson(request);
+      if (body === null) return reply({ ok: false, error: "request_too_large" }, 413);
+      if (!body || typeof body !== "object" || Array.isArray(body)
+        || !ID_RE.test(body.reservation_id || "")
+        || !Number.isSafeInteger(body.actual_usd_micros) || body.actual_usd_micros < 0
+        || typeof body.evidence_ref !== "string" || body.evidence_ref.length < 1 || body.evidence_ref.length > 512
+        || typeof body.actor_id !== "string" || !ID_RE.test(body.actor_id)) {
+        return reply({ ok: false, error: "invalid_settlement_fields" }, 422);
+      }
+      return settleSpend(env.DB, body);
+    }
+    if (!authorized(request, env)) return reply({ ok: false, error: "unauthorized" }, 401);
+    if (!env.DB) return reply({ ok: false, error: "d1_binding_missing" }, 503);
+    if (url.pathname === "/internal/v1/jobs/status" && request.method === "POST") {
+      const tenantId = request.headers.get("X-Mehr-Tenant") || "";
+      if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
+      const body = await readJson(request);
+      if (body === null) return reply({ ok: false, error: "request_too_large" }, 413);
+      if (!body || typeof body !== "object" || Array.isArray(body)
+        || !ID_RE.test(body.job_id || "")
+        || !["submitting","unknown","submitted","failed"].includes(body.status)
+        || (body.status === "failed" && body.failure_confirmed !== true)) {
+        return reply({ ok: false, error: "invalid_status_fields" }, 422);
+      }
+      return updateJobStatus(env.DB, tenantId, body);
     }
     if (url.pathname !== "/internal/v1/jobs/reserve" || request.method !== "POST") {
       return reply({ ok: false, error: "not_found" }, 404);
