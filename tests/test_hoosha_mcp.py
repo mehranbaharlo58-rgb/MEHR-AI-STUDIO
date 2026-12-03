@@ -489,6 +489,31 @@ def test_sqlite_job_store_persists_jobs_and_recovery_states(tmp_path):
     asyncio.run(run())
 
 
+def test_sqlite_reconciliation_limit_matches_d1_worker_contract(tmp_path):
+    store = SQLiteDurableJobStore(tmp_path / "hoosha.sqlite")
+
+    async def run():
+        for invalid in (0, 101):
+            try:
+                await store.list_reconciliation_candidates(invalid)
+            except ValueError as exc:
+                assert str(exc) == "limit must be between 1 and 100"
+            else:
+                raise AssertionError("invalid reconciliation limit was accepted")
+
+        for invalid in (True, "25", None):
+            try:
+                await store.list_reconciliation_candidates(invalid)
+            except TypeError as exc:
+                assert str(exc) == "limit must be an integer"
+            else:
+                raise AssertionError("non-integer reconciliation limit was accepted")
+
+        assert await store.list_reconciliation_candidates(100) == []
+
+    asyncio.run(run())
+
+
 def test_sqlite_job_store_atomically_consumes_approval_receipt(tmp_path):
     database = tmp_path / "hoosha.sqlite"
     store_a = SQLiteDurableJobStore(database)
