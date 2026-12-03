@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE TABLE IF NOT EXISTS spend_reservations (
   reservation_id TEXT PRIMARY KEY,
-  job_id TEXT NOT NULL UNIQUE REFERENCES jobs(job_id),
+  job_id TEXT NOT NULL UNIQUE,
   tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id),
   amount_usd_micros INTEGER NOT NULL CHECK (amount_usd_micros > 0),
   state TEXT NOT NULL CHECK (state IN ('reserved','unknown','settled','released')),
