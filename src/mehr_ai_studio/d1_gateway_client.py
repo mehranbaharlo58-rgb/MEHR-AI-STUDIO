@@ -219,7 +219,7 @@ class D1GatewayClient:
         failure_stage: str | None = None,
     ) -> dict[str, Any]:
         self._require_id("job_id", job_id)
-        if status not in {"running", "succeeded", "failed", "reconcile_required"}:
+        if status not in {"running", "failed", "reconcile_required"}:
             raise ValueError("invalid image job status")
         if status == "failed" and (
             failure_confirmed is not True or failure_stage != "pre_provider"
