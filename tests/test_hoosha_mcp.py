@@ -15,6 +15,11 @@ from mehr_ai_studio.hoosha_mcp import (
     ToolContractError,
     TrustedCostQuote,
 )
+from mehr_ai_studio.hoosha_spend import (
+    HooshaSpendLimits,
+    SQLiteHooshaSpendBudget,
+    TrustedUsdQuote,
+)
 
 
 def tool(name):
@@ -61,7 +66,7 @@ class MemoryJobStore:
     def __init__(self):
         self.jobs = {}
 
-    async def reserve(self, job):
+    async def reserve(self, job, *, usd_quote=None, spend_budget=None):
         key = (job.tenant_id, job.idempotency_key)
         if key in self.jobs or any(
             existing.approval_id == job.approval_id for existing in self.jobs.values()
@@ -80,6 +85,34 @@ class MemoryJobStore:
 TEST_AUTHORITY = ApprovalAuthority(b"test-hoosha-approval-signing-secret-32-bytes")
 
 
+def usd_quote(tool_name="generate_image", model_id="hoosha-v1"):
+    return TrustedUsdQuote(
+        quote_id=f"usd-{tool_name}-{model_id}-v1",
+        tool_name=tool_name,
+        provider_id="hoosha",
+        model_id=model_id,
+        pricing_version="2026-12-03-v1",
+        pricing_source="owner-verified-test-price-table",
+        max_usd_micros=25000,
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+    )
+
+
+class FixedUsdQuoteProvider:
+    def quote(self, *, tool_name, model_id):
+        return usd_quote(tool_name, model_id)
+
+
+def test_budget():
+    return SQLiteHooshaSpendBudget(HooshaSpendLimits(
+        max_request_usd_micros=50000,
+        tenant_daily_usd_micros=100000,
+        tenant_monthly_usd_micros=500000,
+        global_daily_usd_micros=1000000,
+        global_monthly_usd_micros=5000000,
+    ))
+
+
 def approval(payload, *, credits=5, tool_name="generate_image", tenant="t1", user="u1"):
     now = datetime.now(UTC)
     quote = TrustedCostQuote(
@@ -94,6 +127,7 @@ def approval(payload, *, credits=5, tool_name="generate_image", tenant="t1", use
         tool_name=tool_name,
         arguments=payload,
         quote=quote,
+        usd_quote=usd_quote(tool_name, payload.get("model", "hoosha-v1")),
     )
 
 
@@ -124,7 +158,7 @@ def test_read_only_call_works_and_paid_call_is_not_exposed_as_read():
 
 def test_paid_generation_requires_exact_current_approval_and_persists_job():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
+    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True, usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget())
     payload = {"prompt": "A test image", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -318,7 +352,8 @@ def test_signed_receipt_rejects_tampering_and_cross_tenant_replay():
 def test_one_signed_receipt_cannot_be_consumed_twice():
     session, store = FakeSession(), MemoryJobStore()
     connector = HooshaMCPConnector(
-        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
     )
     payload = {"prompt": "one use", "model": "hoosha-v1"}
     receipt = approval(payload)
