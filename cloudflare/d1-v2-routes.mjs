@@ -70,6 +70,9 @@ function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId
     globalDay: positiveLimit(env.V2_GLOBAL_DAILY_USD_MICROS, 20000000),
     globalMonth: positiveLimit(env.V2_GLOBAL_MONTHLY_USD_MICROS, 200000000),
   };
+  const identityGuard = domain === "image"
+    ? "AND NOT EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id = ? AND job_id = ?)"
+    : "AND NOT EXISTS (SELECT 1 FROM hoosha_media_jobs WHERE approval_id = ?)";
   return db.prepare(`
     INSERT INTO workflow_spend_reservations
       (domain, tenant_id, job_id, quote_id, provider_id, model_id, pricing_version,
@@ -81,6 +84,7 @@ function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId
         SELECT 1 FROM ${domain === "image" ? "image_jobs" : "hoosha_media_jobs"}
         WHERE tenant_id = ? AND idempotency_key = ?
       )
+      ${identityGuard}
       AND (
         ? = 0 OR EXISTS (
           SELECT 1 FROM image_credit_accounts
@@ -99,6 +103,7 @@ function spendInsert(db, { domain, tenantId, jobId, quoteId, providerId, modelId
     domain, tenantId, jobId, quoteId, providerId, modelId, pricingVersion, pricingSource,
     amount, day, month, tenantId, amount, limits.request, tenantId,
     idempotencyKey,
+    ...(domain === "image" ? [tenantId, jobId] : [arguments[0].approvalId]),
     creditAmount, tenantId, creditAmount,
     tenantId, day, amount, limits.tenantDay,
     tenantId, month, amount, limits.tenantMonth,
@@ -205,6 +210,7 @@ async function reserveHoosha(db, tenantId, body, env) {
   const month = now.toISOString().slice(0, 7);
   const spend = spendInsert(db, {
     domain: "hoosha", tenantId, jobId: body.idempotency_key, idempotencyKey: body.idempotency_key,
+    approvalId: body.approval_id,
     quoteId: body.quote_id, providerId: body.provider_id, modelId: body.model_id,
     pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
     amount: body.quote_usd_micros, day, month, env, idempotencyKey: body.idempotency_key,
