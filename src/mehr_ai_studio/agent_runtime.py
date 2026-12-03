@@ -123,3 +123,68 @@ async def execute_local_agent_wave(
         "failed": len(results) - completed,
         "results": results,
     }
+
+
+
+async def execute_local_agent_project(
+    goal: str,
+    *,
+    registry_store: AIRegistryStore,
+    context: str = "",
+    confirmed: bool = False,
+) -> dict:
+    """Run all three specialist waves sequentially, passing reviewed outputs forward."""
+    if not confirmed:
+        return {"ok": False, "error": "explicit_local_execution_confirmation_required"}
+    if len(context) > 8000:
+        return {"ok": False, "error": "project_context_exceeds_8000_characters"}
+
+    wave_results = []
+    accumulated_context = context
+    for wave_number in (1, 2, 3):
+        result = await execute_local_agent_wave(
+            goal,
+            registry_store=registry_store,
+            wave_number=wave_number,
+            context=accumulated_context,
+            confirmed=True,
+        )
+        wave_results.append(result)
+        if not result.get("ok"):
+            return {
+                "ok": False,
+                "status": "blocked",
+                "completed_waves": wave_number - 1,
+                "blocked_wave": wave_number,
+                "execution_mode": "local_only",
+                "paid_provider_calls": 0,
+                "waves": wave_results,
+            }
+
+        summaries = []
+        for item in result.get("results", []):
+            output = item.get("output") or {}
+            text = output.get("text", "") if isinstance(output, dict) else str(output)
+            summaries.append(
+                f"{item.get('agent_id', 'unknown')} [{item.get('status', 'unknown')}]: "
+                f"{text[:900]}"
+            )
+        accumulated_context = (
+            accumulated_context
+            + "\\n\\nPrior specialist wave results (model-generated; verify before acting):\\n"
+            + "\\n".join(summaries)
+        )
+        if len(accumulated_context) > 18000:
+            accumulated_context = accumulated_context[:18000]
+
+    return {
+        "ok": True,
+        "status": "all_waves_completed",
+        "execution_mode": "local_only",
+        "paid_provider_calls": 0,
+        "total_agent_tasks": sum(item.get("agent_count", 0) for item in wave_results),
+        "completed": sum(item.get("completed", 0) for item in wave_results),
+        "failed": sum(item.get("failed", 0) for item in wave_results),
+        "waves": wave_results,
+        "final_review": wave_results[-1].get("results", []),
+    }
