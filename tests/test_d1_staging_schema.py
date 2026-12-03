@@ -2,7 +2,6 @@ import pathlib
 import sqlite3
 import unittest
 
-
 MIGRATION = (
     pathlib.Path(__file__).resolve().parents[1]
     / "cloudflare"
