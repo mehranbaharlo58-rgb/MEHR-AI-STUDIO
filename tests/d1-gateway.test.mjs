@@ -299,8 +299,10 @@ test("v2 Image Studio reserve writes spend, job, credits, and ledger in one D1 b
   assert.match(statements[0].sql, /NOT EXISTS \(SELECT 1 FROM image_jobs WHERE tenant_id = \? AND job_id = \?\)/);
   assert.ok(statements[0].values.includes(imageV2Payload.job_id));
   assert.match(statements[1].sql, /INSERT INTO image_jobs/);
+  assert.match(statements[1].sql, /ELSE 'blocked' END/);
   assert.match(statements[2].sql, /UPDATE image_credit_accounts/);
-  assert.match(statements[3].sql, /INSERT INTO image_credit_ledger/);
+  assert.doesNotMatch(statements[2].sql, /available>=/);
+  assert.match(statements[3].sql, /VALUES\\(\\?,\\?,\\?,\\?,'reserve',\\?\\)/);
   assert.ok(statements.every((statement) => statement.values.length > 0));
   assert.match(statements[0].sql, /utc_month/);
 });
@@ -478,7 +480,8 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
   assert.equal(body.job_status, "succeeded");
   assert.equal(db.statements().length, 3);
   assert.match(db.statements()[0].sql, /INSERT INTO image_assets/);
-  assert.match(db.statements()[1].sql, /UPDATE image_jobs SET status='succeeded'/);
+  assert.match(db.statements()[1].sql, /UPDATE image_jobs SET status=CASE/);
+  assert.match(db.statements()[1].sql, /ELSE 'blocked' END/);
   assert.match(db.statements()[2].sql, /state='unknown'/);
 });
 
