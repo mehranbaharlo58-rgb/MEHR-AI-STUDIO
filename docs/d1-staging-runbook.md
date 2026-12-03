@@ -29,14 +29,15 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 
 ## D1 batch atomicity guard pattern
 D1 batches are transactional, but a guarded `INSERT ... SELECT ... WHERE ...` or `UPDATE ... WHERE ...` that affects zero rows is not itself a SQL error and does not roll back earlier statements. The v2 Image reserve path therefore uses the database's `image_jobs.status` CHECK constraint as a deliberate failure sentinel (`blocked`) when spend/credit preconditions are not met; the credit-account update relies on the nonnegative balance CHECK, and the reserve-ledger insert is unconditional so uniqueness violations abort the batch. Image asset finalization uses the same invalid-status sentinel if the job, asset, or spend reservation is not in the required state. Do not replace these with post-batch row-count checks alone.
-CI verifies this against Wrangler's local D1 engine by applying both migrations, checking all six v2 tables and three triggers, then exercising grant, success-settlement, and pre-provider-failure-release trigger paths. The local smoke database is ephemeral and does not touch the remote staging database.
+CI verifies this against Wrangler's local D1 engine by applying both migrations, checking all six v2 tables and three triggers, then exercising grant, success-settlement, and pre-provider-failure-release trigger paths. The HTTP integration suite starts the actual Worker locally against the same ephemeral D1 database and tests authenticated health, owner grant replay, Image reservation/idempotency/tenant isolation/asset completion/recovery, Hoosha approval consumption and unknown-outcome recovery, duplicate-approval rollback, and concurrent tenant budget ceilings. The local smoke and HTTP integration databases are ephemeral and do not touch the remote staging database.
+
+The Hoosha reserve batch uses the same invalid-status CHECK-constraint sentinel pattern as Image Studio: if the spend reservation did not insert or an approval ID was already consumed, the attempted job row receives the invalid status value blocked, which violates the hoosha_media_jobs.status CHECK constraint and aborts the entire D1 batch. A post-batch row-count check alone is not considered rollback protection.
 
 ## Required technical gates before integration
 - The CI workflow pins Wrangler CLI to exact version `4.170.0` and validates the staging config with `deploy --dry-run`; it also applies both migrations to an ephemeral local D1 database. Owner-run commands must use `npx --yes wrangler@4.170.0` (never unpinned `npx wrangler`) until a reviewed dependency lockfile replaces this explicit pin.
 - CI first runs Wrangler `4.170.0` `deploy --dry-run` against `wrangler.d1-staging.jsonc`, then applies migrations `0001_initial.sql` and `0002_domain_workflows.sql` to a disposable local D1 database with `--local --persist-to .wrangler/d1-ci`. This is not a remote migration. For the real staging database, use the same pinned version and inspect the schema after applying both migrations. Do not apply either migration to `mehr-ai-studio-customers-dev` or any production database.
-- Prove D1 batch rollback on a duplicate job insert.
-- Prove the same tenant/idempotency key returns the original job only when request hashes match.
-- Prove a different tenant cannot access another tenant's job.
+- CI now proves local Worker HTTP execution against Wrangler's local D1 engine, including a duplicate Hoosha approval rollback with no orphan spend reservation, idempotent Image/Hoosha replay, cross-tenant Image job-read denial, asset completion/recovery, unknown Hoosha outcome recovery, and six-way concurrent reservations under a five-request tenant daily ceiling.
+- The local HTTP integration is not a remote Cloudflare D1 staging acceptance test. Remote staging still requires owner-approved migration, binding/secrets, deployed Worker health verification, and a separately executed isolated-database concurrency/rollback/recovery acceptance.
 - Tenant-scoped reserve/status requests must include `X-Mehr-Tenant`, `X-Mehr-Timestamp` (Unix seconds), and `X-Mehr-Signature` (lowercase hex HMAC-SHA256). The canonical string is `METHOD\\nPATH\\nTENANT_ID\\nTIMESTAMP\\nSHA256_HEX(raw_body)`; the timestamp tolerance is ±300 seconds. The signing key must exist only in the trusted backend and must be distinct from both bearer tokens.
 - The HMAC establishes that the trusted backend authorized the tenant value; it does not isolate tenants from a compromised backend that holds the shared signing key. Timestamp freshness is not one-time replay protection; reserve idempotency and guarded state transitions remain necessary.
 - Implement the exact same canonical HMAC signer in the trusted Python backend; never sign in browser/mobile code.
@@ -68,3 +69,18 @@ response = requests.post(gateway_url, data=body, headers=headers, timeout=15)
 response.raise_for_status()
 ```
 The helper signs the raw-body SHA-256 digest and uses the same newline-delimited canonical format as the Worker. Keep both secrets in backend environment/secret storage only. The Python client now contains typed v2 methods, but Image Studio and Hoosha runtime callers are not yet wired to them; that integration remains a separate release gate.
+
+
+## Owner training: R2 activation (manual account action)
+R2 is not active in this Cloudflare account. The API previously returned HTTP 403 / code 10042 with the instruction to enable R2 through the Dashboard. No bucket or R2 credentials have been created.
+
+1. Sign in to the correct Cloudflare account in the browser.
+2. Open **R2 Object Storage** from the Cloudflare dashboard navigation.
+3. Use the dashboard's **Enable / Get started / Activate R2** action (the exact label can vary).
+4. Review any account or billing confirmation shown by Cloudflare. Do not accept a paid commitment or add a payment method unless you, as owner, explicitly decide to do so.
+5. After activation, create a dedicated staging bucket named `mehr-ai-studio-staging-assets` in the same account. Do not point the app at a production/customer bucket.
+6. Create a scoped R2 API token for that bucket with only the object read/write permissions required by the staging adapter. Store the Access Key ID and Secret Access Key directly in the staging backend's secret manager; never paste either value into ChatGPT, GitHub, source code, or a browser-side setting.
+7. Record the bucket name, account ID, endpoint, and the secret names configured. Do not share secret values.
+8. Stop before any production bucket, production credentials, paid provider generation, or production deployment.
+
+Verification after activation: the Cloudflare R2 dashboard must show the account as enabled and the staging bucket in the bucket list. Then the engineering side can run a staging-only put/get/delete smoke test using a non-sensitive test object and verify tenant-prefixed object keys. Until that test passes, R2 remains blocked and Image Studio must not claim durable shared object storage.
