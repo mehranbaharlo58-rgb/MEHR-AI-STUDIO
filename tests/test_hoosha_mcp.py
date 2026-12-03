@@ -184,7 +184,10 @@ def test_paid_generation_requires_exact_current_approval_and_persists_job():
 
 def test_paid_hoosha_operation_is_disabled_even_with_valid_approval():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY)
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+    )
     payload = {"prompt": "must stay blocked", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -223,7 +226,10 @@ def test_paid_generation_rejects_changed_payload_or_cost():
 
 def test_duplicate_idempotency_key_never_submits_twice():
     session, store = FakeSession(), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+    )
     payload = {"prompt": "once", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
@@ -244,7 +250,10 @@ def test_duplicate_idempotency_key_never_submits_twice():
 
 def test_transport_error_marks_job_unknown_and_prevents_retry():
     session, store = FakeSession(error=TimeoutError("simulated disconnect")), MemoryJobStore()
-    connector = HooshaMCPConnector(session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True)
+    connector = HooshaMCPConnector(
+        session, store, approval_authority=TEST_AUTHORITY, paid_operations_enabled=True,
+        usd_quote_provider=FixedUsdQuoteProvider(), spend_budget=test_budget(),
+    )
     payload = {"prompt": "possibly accepted", "model": "hoosha-v1"}
     async def run():
         await connector.discover_tools()
