@@ -235,8 +235,16 @@ async function updateImageStatus(db, tenantId, body) {
       (status='running' AND ? IN ('succeeded','failed','reconcile_required')) OR
       (status='reconcile_required' AND ? IN ('succeeded','failed'))
     )
+      AND (? != 'failed' OR (
+        EXISTS (SELECT 1 FROM image_credit_accounts a JOIN image_jobs j ON j.tenant_id=a.tenant_id
+          WHERE j.tenant_id=? AND j.job_id=? AND a.reserved>=j.credits_reserved)
+        AND EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
+        AND EXISTS (SELECT 1 FROM workflow_spend_reservations
+          WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown'))
+      ))
   `).bind(body.status, body.error_code || null, tenantId, body.job_id,
-    body.status, body.status, body.status);
+    body.status, body.status, body.status, body.status, tenantId, body.job_id,
+    tenantId, `reserve:${body.job_id}`, tenantId, body.job_id);
   const releaseSpend = db.prepare(`
     UPDATE workflow_spend_reservations SET state='released', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
@@ -292,8 +300,13 @@ async function updateHooshaStatus(db, tenantId, body) {
       (status='submitting' AND ? IN ('unknown','submitted','failed')) OR
       (status='unknown' AND ? IN ('submitted','failed'))
     )
+      AND (? != 'failed' OR EXISTS (
+        SELECT 1 FROM workflow_spend_reservations
+        WHERE domain='hoosha' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
+      ))
   `).bind(body.status, body.provider_generation_id || null, body.failure_code || null,
-    tenantId, body.idempotency_key, body.status, body.status, body.status);
+    tenantId, body.idempotency_key, body.status, body.status, body.status,
+    body.status, tenantId, body.idempotency_key);
   const release = db.prepare(`
     UPDATE workflow_spend_reservations SET state='released', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE domain='hoosha' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown')
