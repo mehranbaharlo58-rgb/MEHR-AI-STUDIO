@@ -98,7 +98,15 @@ R2 مستقل از D1 است و در حال حاضر باکت یا Credential م
 3. اگر پرداخت، کارت، ارتقای طرح یا تعهد مالی درخواست شد، همان‌جا متوقف شو.
 4. اگر فعال‌سازی بدون تعهد مالی ممکن بود، باکت آزمایشی جداگانه با نام `mehr-ai-studio-staging-assets` بساز.
 5. برای آن فقط Token محدود به همان باکت و عملیات لازم بساز؛ دسترسی Account-wide نده.
-6. Secretهای R2 را فقط در Secret Store سرور Image Studio قرار بده؛ نه در Worker D1 و نه در کلاینت موبایل.
+6. وقتی Runtime سروری Image Studio برای Staging آماده شد، این متغیرها را فقط در Secret Store همان سرویس قرار بده:
+   - `MEHR_IMAGE_STORAGE_BACKEND=r2`
+   - `CLOUDFLARE_ACCOUNT_ID`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+   - `R2_BUCKET_NAME`
+   - وابستگی اختیاری R2 در محیط Python: `pip install '.[r2]'`
+7. این متغیرها را به Worker مربوط به D1 اضافه نکن؛ R2 adapter فعلی Image Studio از S3-compatible API در Runtime خود برنامه استفاده می‌کند.
+8. `MEHR_IMAGE_PAID_GENERATION_ENABLED` باید `false` بماند. فعال‌سازی Storage به‌تنهایی مجوز اجرای درخواست Provider یا خرج‌کردن اعتبار نیست.
 
 تا وقتی تست واقعی Put/Get/Delete موفق نشده، R2 را Storage آماده فرض نکن.
 
