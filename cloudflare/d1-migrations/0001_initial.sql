@@ -1,8 +1,12 @@
 -- D1 staging gateway schema v1. Apply only to the isolated staging database.
 CREATE TABLE IF NOT EXISTS tenants (
   tenant_id TEXT PRIMARY KEY,
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  label TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active', 'suspended')),
+  daily_request_quota INTEGER NOT NULL DEFAULT 100 CHECK (daily_request_quota > 0),
+  daily_char_quota INTEGER NOT NULL DEFAULT 100000 CHECK (daily_char_quota > 0),
+  requests_per_minute INTEGER NOT NULL DEFAULT 12 CHECK (requests_per_minute > 0),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
