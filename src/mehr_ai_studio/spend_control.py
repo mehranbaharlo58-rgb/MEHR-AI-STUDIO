@@ -417,7 +417,8 @@ class SQLiteSpendBudget:
             db.close()
 
     def _transition_on(
-        self, db: sqlite3.Connection, tenant_id: str, job_id: str, target: str
+        self, db: sqlite3.Connection, tenant_id: str, job_id: str, target: str,
+        *, evidence_reference: str | None = None, actor_id: str | None = None,
     ) -> None:
         if target not in {"unknown", "released"}:
             raise SpendControlError("invalid_spend_state")
@@ -428,6 +429,18 @@ class SQLiteSpendBudget:
         if row is None:
             raise SpendControlError("spend_reservation_not_found")
         if row["state"] == target:
+            if target == "released":
+                audit = db.execute(
+                    "SELECT evidence_reference,actor_id FROM image_spend_ledger "
+                    "WHERE tenant_id=? AND job_id=? AND event_type='release'",
+                    (tenant_id, job_id),
+                ).fetchone()
+                if (
+                    audit is None
+                    or audit["evidence_reference"] != evidence_reference
+                    or audit["actor_id"] != actor_id
+                ):
+                    raise SpendControlError("spend_release_idempotency_conflict")
             return
         if row["state"] in {"released", "settled"}:
             raise SpendControlError("terminal_spend_reservation_state")
@@ -471,6 +484,18 @@ class SQLiteSpendBudget:
             if row is None:
                 raise SpendControlError("spend_reservation_not_found")
             if row["state"] == target:
+                if target == "released":
+                    audit = db.execute(
+                        "SELECT evidence_reference,actor_id FROM image_spend_ledger "
+                        "WHERE tenant_id=? AND job_id=? AND event_type='release'",
+                        (tenant_id, job_id),
+                    ).fetchone()
+                    if (
+                        audit is None
+                        or audit["evidence_reference"] != evidence_reference
+                        or audit["actor_id"] != actor_id
+                    ):
+                        raise SpendControlError("spend_release_idempotency_conflict")
                 db.commit()
                 return
             if row["state"] == "released" or row["state"] == "settled":
