@@ -290,3 +290,20 @@ def test_microphone_is_rejected_without_explicit_consent():
     )
     with pytest.raises(LiveSessionRejected, match="microphone input"):
         run(runtime.run(FakeContext()))
+
+
+
+def test_default_livekit_sdk_factories_construct_real_sdk_objects():
+    livekit_agents = pytest.importorskip("livekit.agents")
+    from livekit.agents import AgentSession, room_io
+
+    from mehr_ai_studio.realtime.livekit_runtime import LiveKitAgentRuntime
+
+    session = LiveKitAgentRuntime._default_session_factory(video_sampler=None)
+    options = LiveKitAgentRuntime._room_options(grant())
+    assert isinstance(session, AgentSession)
+    assert isinstance(options, room_io.RoomOptions)
+    assert options.audio_input is True
+    assert options.video_input is False
+    assert options.participant_identity == "user_1"
+    session.shutdown(drain=False)
