@@ -62,7 +62,7 @@ class MCPToolSession(Protocol):
 class DurableJobStore(Protocol):
     """Atomic store with unique (tenant_id,idempotency_key) and approval_id constraints."""
 
-    async def reserve(self, job: MediaJob, *, usd_quote: TrustedUsdQuote | None = None, spend_budget: SQLiteHooshaSpendBudget | None = None) -> bool:
+    async def reserve(self, job: MediaJob, *, usd_quote: TrustedUsdQuote | None = None, spend_budget: Any | None = None) -> bool:
         """Atomically consume approval_id and reserve the tenant idempotency key."""
         ...
 
@@ -338,7 +338,7 @@ class SQLiteDurableJobStore:
 
     async def reserve(
         self, job: MediaJob, *, usd_quote: TrustedUsdQuote | None = None,
-        spend_budget: SQLiteHooshaSpendBudget | None = None,
+        spend_budget: Any | None = None,
     ) -> bool:
         if (usd_quote is None) != (spend_budget is None):
             raise HooshaSpendError("quote_and_spend_budget_must_be_configured_together")
