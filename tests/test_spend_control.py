@@ -143,6 +143,59 @@ def test_settlement_records_actual_cost_and_is_idempotent(tmp_path):
         guard.settle("tenant-a", "job-1", 71)
 
 
+def test_tenant_monthly_limit_blocks_reservation(tmp_path):
+    guard = budget(tmp_path, limits(
+        tenant_daily_usd_micros=500,
+        tenant_monthly_usd_micros=150,
+    ))
+    guard.reserve(
+        tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
+        model_id="model-a", quote=quote(100),
+    )
+    with pytest.raises(SpendControlError, match="tenant_monthly_usd_limit_exceeded"):
+        guard.reserve(
+            tenant_id="tenant-a", job_id="job-2", provider_id="provider-a",
+            model_id="model-a", quote=quote(60, quote_id="q-2"),
+        )
+
+
+def test_global_monthly_limit_blocks_across_tenants(tmp_path):
+    guard = budget(tmp_path, limits(
+        tenant_daily_usd_micros=500,
+        tenant_monthly_usd_micros=500,
+        global_daily_usd_micros=500,
+        global_monthly_usd_micros=150,
+    ))
+    guard.reserve(
+        tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
+        model_id="model-a", quote=quote(100),
+    )
+    with pytest.raises(SpendControlError, match="global_monthly_usd_limit_exceeded"):
+        guard.reserve(
+            tenant_id="tenant-b", job_id="job-2", provider_id="provider-a",
+            model_id="model-a", quote=quote(60, quote_id="q-2"),
+        )
+
+
+def test_settlement_over_quote_is_recorded_and_blocks_future_spend(tmp_path):
+    guard = budget(tmp_path, limits(
+        tenant_daily_usd_micros=500,
+        tenant_monthly_usd_micros=500,
+        global_daily_usd_micros=150,
+        global_monthly_usd_micros=500,
+    ))
+    guard.reserve(
+        tenant_id="tenant-a", job_id="job-1", provider_id="provider-a",
+        model_id="model-a", quote=quote(100),
+    )
+    guard.settle("tenant-a", "job-1", 150)
+    with pytest.raises(SpendControlError, match="global_daily_usd_limit_exceeded"):
+        guard.reserve(
+            tenant_id="tenant-b", job_id="job-2", provider_id="provider-a",
+            model_id="model-a", quote=quote(1, quote_id="q-2"),
+        )
+
+
 def test_concurrent_reservations_cannot_exceed_global_daily_limit(tmp_path):
     guard = budget(tmp_path, limits(
         tenant_daily_usd_micros=1000,
