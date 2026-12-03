@@ -11,7 +11,7 @@ from typing import Any
 from .ai_stack import AIRegistry
 from .image_provider import ImageProviderError
 from .image_storage import AssetStorage, LocalAssetStorage
-from .spend_control import ImageCostQuoteProvider, SQLiteSpendBudget, SpendControlError
+from .spend_control import ImageCostQuoteProvider, SpendControlError, SQLiteSpendBudget
 from .store import validate_tenant_id
 
 
