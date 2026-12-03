@@ -213,7 +213,7 @@ async function reserveHoosha(db, tenantId, body, env) {
     approvalId: body.approval_id,
     quoteId: body.quote_id, providerId: body.provider_id, modelId: body.model_id,
     pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
-    amount: body.quote_usd_micros, day, month, env, idempotencyKey: body.idempotency_key,
+    amount: body.quote_usd_micros, day, month, env,
   });
   const insertJob = db.prepare(`
     INSERT INTO hoosha_media_jobs
