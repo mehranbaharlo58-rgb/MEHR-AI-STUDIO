@@ -30,11 +30,13 @@ def test_reserve_posts_typed_payload_and_valid_hmac():
         expected = build_tenant_signature_headers(
             "POST", "/internal/v1/jobs/reserve", "tenant-a", raw, SECRET,
             timestamp=int(request.headers["X-Mehr-Timestamp"]),
+            nonce=request.headers["X-Mehr-Nonce"],
         )
         assert hmac.compare_digest(
             request.headers["X-Mehr-Signature"], expected["X-Mehr-Signature"]
         )
         assert request.headers["X-Mehr-Tenant"] == "tenant-a"
+        assert len(request.headers["X-Mehr-Nonce"]) == 32
         assert request.headers["Authorization"] == f"Bearer {TOKEN}"
         assert body["quote_usd_micros"] == 2500
         return httpx.Response(201, json={"ok": True, "job_id": body["job_id"], "state": "prepared"})
