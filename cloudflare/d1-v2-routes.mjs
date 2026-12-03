@@ -251,35 +251,13 @@ async function updateImageStatus(db, tenantId, body) {
       AND ?='failed' AND ?=1
       AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='failed')
   `).bind(tenantId, body.job_id, body.status, body.failure_confirmed ? 1 : 0, tenantId, body.job_id);
-  const releaseCredits = db.prepare(`
-    UPDATE image_credit_accounts SET available=available+(
-      SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?
-    ), reserved=reserved-(
-      SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?
-    ), updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE tenant_id=? AND ?='failed' AND ?=1
-      AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=? AND status='failed')
-      AND reserved >= (SELECT credits_reserved FROM image_jobs WHERE tenant_id=? AND job_id=?)
-      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
-  `).bind(tenantId, body.job_id, tenantId, body.job_id, tenantId,
-    body.status, body.failure_confirmed ? 1 : 0, tenantId, body.job_id,
-    tenantId, body.job_id, tenantId, `release:${body.job_id}`);
-  const ledger = db.prepare(`
-    INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
-    SELECT ?,?,?,?,'release',credits_reserved FROM image_jobs
-    WHERE tenant_id=? AND job_id=? AND status='failed'
-      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=? AND reserved>=credits_reserved)
-      AND EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
-      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
-  `).bind(crypto.randomUUID(), tenantId, `release:${body.job_id}`, body.job_id,
-    tenantId, body.job_id, tenantId, tenantId, `reserve:${body.job_id}`, tenantId, `release:${body.job_id}`);
   const markSpendUnknown = db.prepare(`
     UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
       AND ?='reconcile_required'
   `).bind(tenantId, body.job_id, body.status);
   try {
-    const results = await db.batch([update, releaseSpend, releaseCredits, ledger, markSpendUnknown]);
+    const results = await db.batch([update, releaseSpend, markSpendUnknown]);
     if ((results[0]?.meta?.changes || 0) !== 1) return response({ ok: false, error: "invalid_transition_or_job_not_found" }, 409);
     return response({ ok: true, job_id: body.job_id, status: body.status });
   } catch {
