@@ -395,3 +395,21 @@ class D1GatewayClient:
 
     def get_image_credit_balance(self) -> dict[str, Any]:
         return self._post_tenant("/internal/v2/image/credits/balance", {})
+
+    def list_hoosha_reconciliation_candidates(
+        self, *, limit: int = 50, statuses: tuple[str, ...] = ("prepared", "submitting", "unknown")
+    ) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        allowed = {"prepared", "submitting", "unknown"}
+        if (
+            not isinstance(statuses, tuple)
+            or not 1 <= len(statuses) <= 3
+            or len(set(statuses)) != len(statuses)
+            or any(status not in allowed for status in statuses)
+        ):
+            raise ValueError("statuses must be a unique tuple of reconciliation states")
+        return self._post_tenant(
+            "/internal/v2/hoosha/jobs/reconcile",
+            {"limit": limit, "statuses": list(statuses)},
+        )
