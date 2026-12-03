@@ -113,6 +113,24 @@ def test_reserve_delegates_usd_and_job_atomically_to_d1():
     assert payload["approval_id"] == "approval-1"
 
 
+def test_reserve_rejects_job_from_another_tenant_before_gateway_call():
+    client = FakeD1Client()
+    store = D1HooshaJobStore(client)
+    job = MediaJob(**{**sample_job().__dict__, "tenant_id": "tenant-b"})
+    with pytest.raises(D1HooshaStoreError, match="tenant_scope_mismatch"):
+        asyncio.run(store.reserve(job, usd_quote=sample_quote(), spend_budget=store))
+    assert client.calls == []
+
+
+def test_update_rejects_job_from_another_tenant_before_gateway_call():
+    client = FakeD1Client()
+    store = D1HooshaJobStore(client)
+    job = MediaJob(**{**sample_job().__dict__, "tenant_id": "tenant-b", "status": "submitting"})
+    with pytest.raises(D1HooshaStoreError, match="tenant_scope_mismatch"):
+        asyncio.run(store.update(job))
+    assert client.calls == []
+
+
 def test_duplicate_reservation_is_not_reported_as_new():
     client = FakeD1Client()
     client.reservation = {"ok": True, "status": "prepared", "reused": True}
