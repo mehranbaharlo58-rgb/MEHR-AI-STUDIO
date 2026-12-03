@@ -50,6 +50,34 @@ def test_agent_run_rejects_non_json_and_oversized_payloads(tmp_path):
         store.save_run(run)
 
 
+def test_stale_running_run_can_be_reclaimed_only_after_lease_expiry(tmp_path):
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Recover after process restart")
+    old_time = (datetime.now(UTC) - timedelta(minutes=31)).isoformat()
+    run["updated_at"] = old_time
+    payload = json.dumps(run, ensure_ascii=False, sort_keys=True)
+    with store._connect() as db:
+        db.execute(
+            "UPDATE agent_runs SET updated_at=?,payload=? WHERE tenant_id=? AND run_id=?",
+            (old_time, payload, "default", run["run_id"]),
+        )
+
+    reclaimed = store.claim_stale_run(run["run_id"], stale_after_seconds=1800)
+    assert reclaimed is not None
+    assert reclaimed["status"] == "running"
+    assert reclaimed["error"] == "recovered_stale_execution"
+    assert store.claim_stale_run(run["run_id"], stale_after_seconds=1800) is None
+
+
+def test_recent_running_run_is_not_reclaimed(tmp_path):
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Do not steal a live run")
+    assert store.claim_stale_run(run["run_id"], stale_after_seconds=1800) is None
+
+
 def test_blocked_run_can_be_claimed_only_once(tmp_path):
     store = AgentRunStore(tmp_path / "studio.sqlite3")
     run = store.create_run("Resume safely")
