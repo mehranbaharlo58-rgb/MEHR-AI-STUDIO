@@ -8,14 +8,32 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .d1_gateway_client import D1GatewayError
-from .hoosha_mcp import MediaJob
 
 if TYPE_CHECKING:
     from .d1_gateway_client import D1GatewayClient
+    from .hoosha_mcp import MediaJob
     from .hoosha_spend import TrustedUsdQuote
+
+
+@dataclass(frozen=True)
+class D1HooshaMediaJob:
+    tenant_id: str
+    user_id: str
+    idempotency_key: str
+    tool_name: str
+    request_sha256: str
+    expected_credits: int
+    approval_id: str
+    quote_id: str
+    status: str = "prepared"
+    provider_generation_id: str | None = None
+    credits_charged: int | None = None
+    result: Any = None
+    failure_code: str | None = None
 
 
 class D1HooshaStoreError(RuntimeError):
@@ -169,7 +187,7 @@ class D1HooshaJobStore:
         for field in ("provider_generation_id", "failure_code"):
             if data.get(field) is not None and not isinstance(data[field], str):
                 raise D1HooshaStoreError("d1_job_record_invalid")
-        return MediaJob(
+        return D1HooshaMediaJob(
             tenant_id=tenant_id,
             user_id=data["user_id"],
             idempotency_key=data["idempotency_key"],
