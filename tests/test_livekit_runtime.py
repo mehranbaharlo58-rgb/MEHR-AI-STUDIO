@@ -1,0 +1,209 @@
+"""Contract tests for the isolated LiveKit Agents runtime."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from mehr_ai_studio.realtime.livekit_runtime import (
+    LiveKitAgentRuntime,
+    LiveSessionGrant,
+    LiveSessionRejected,
+)
+
+
+class FakeSession:
+    def __init__(self, *, video_sampler):
+        self.video_sampler = video_sampler
+        self.started = False
+        self.shutdown_called = False
+        self.start_kwargs = None
+
+    async def start(self, **kwargs):
+        self.started = True
+        self.start_kwargs = kwargs
+
+    def shutdown(self, *, drain):
+        assert drain is False
+        self.shutdown_called = True
+
+
+class FakeContext:
+    def __init__(self, *, room_name="room_1", participant="user_1", wait=None):
+        self.room = SimpleNamespace(
+            name=room_name,
+            remote_participants={participant: object()},
+        )
+        self._wait = wait
+
+    async def wait_for_shutdown(self):
+        if self._wait is not None:
+            await self._wait
+
+
+def grant(**overrides):
+    values = {
+        "tenant_id": "tenant_1",
+        "session_id": "session_1",
+        "room_name": "room_1",
+        "participant_identity": "user_1",
+    }
+    values.update(overrides)
+    return LiveSessionGrant(**values)
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_voice_session_starts_with_video_disabled_and_cleans_up():
+    session = FakeSession(video_sampler=None)
+    captured = {}
+
+    def session_factory(**kwargs):
+        captured.update(kwargs)
+        return session
+
+    async def authorize(_ctx):
+        return grant()
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=session_factory,
+    )
+    ctx = FakeContext()
+
+    assert run(runtime.run(ctx)) == "disconnected"
+    assert captured == {"video_sampler": None}
+    assert session.started
+    assert session.shutdown_called
+    assert session.start_kwargs["room_options"].video_input is False
+    assert session.start_kwargs["room_options"].audio_input is True
+    assert session.start_kwargs["room_options"].participant_identity == "user_1"
+
+
+def test_camera_requires_explicit_consent_and_bounded_sampler():
+    session = FakeSession(video_sampler=object())
+
+    async def authorize(_ctx):
+        return grant(camera_consent=True)
+
+    runtime_without_sampler = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: session,
+    )
+    with pytest.raises(LiveSessionRejected, match="bounded video sampler"):
+        run(runtime_without_sampler.run(FakeContext()))
+    assert not session.started
+
+    sampler = object()
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: session,
+        video_sampler_factory=lambda _grant: sampler,
+    )
+    assert run(runtime.run(FakeContext())) == "disconnected"
+    assert session.video_sampler is sampler
+    assert session.start_kwargs["room_options"].video_input is True
+
+
+def test_rejects_room_mismatch_before_session_creation():
+    created = []
+
+    async def authorize(_ctx):
+        return grant(room_name="other_room")
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: created.append(kwargs),
+    )
+    with pytest.raises(LiveSessionRejected, match="room"):
+        run(runtime.run(FakeContext()))
+    assert created == []
+
+
+def test_rejects_missing_authorized_participant():
+    async def authorize(_ctx):
+        return grant(participant_identity="different_user")
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: FakeSession(**kwargs),
+    )
+    with pytest.raises(LiveSessionRejected, match="participant"):
+        run(runtime.run(FakeContext()))
+
+
+def test_authorizer_must_return_mehr_grant():
+    async def authorize(_ctx):
+        return {"tenant_id": "tenant_1"}
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: FakeSession(**kwargs),
+    )
+    with pytest.raises(LiveSessionRejected, match="invalid session grant"):
+        run(runtime.run(FakeContext()))
+
+
+def test_session_max_duration_triggers_cleanup():
+    session = FakeSession(video_sampler=None)
+
+    async def never_shutdown():
+        await asyncio.Event().wait()
+
+    async def authorize(_ctx):
+        return grant(max_duration_seconds=30)
+
+    runtime = LiveKitAgentRuntime(
+        authorize=authorize,
+        build_agent=lambda _grant: object(),
+        session_factory=lambda **kwargs: session,
+    )
+    # Avoid a 30-second test by shortening the grant after validation is covered
+    # separately: patch wait_for at the event-loop boundary for this test.
+    original_wait_for = asyncio.wait_for
+
+    async def immediate_timeout(awaitable, timeout):
+        if timeout == 30:
+            if hasattr(awaitable, "close"):
+                awaitable.close()
+            raise TimeoutError
+        return await original_wait_for(awaitable, timeout)
+
+    async def scenario():
+        import mehr_ai_studio.realtime.livekit_runtime as module
+
+        original = module.asyncio.wait_for
+        module.asyncio.wait_for = immediate_timeout
+        try:
+            return await runtime.run(FakeContext(wait=never_shutdown()))
+        finally:
+            module.asyncio.wait_for = original
+
+    assert run(scenario()) == "max_duration_reached"
+    assert session.shutdown_called
+
+
+@pytest.mark.parametrize("duration", [True, 29, 3601, "60"])
+def test_grant_rejects_unsafe_duration(duration):
+    with pytest.raises((TypeError, ValueError)):
+        grant(max_duration_seconds=duration)
+
+
+def test_runtime_rejects_zero_concurrency():
+    async def authorize(_ctx):
+        return grant()
+
+    with pytest.raises(ValueError, match="max_concurrent_sessions"):
+        LiveKitAgentRuntime(
+            authorize=authorize,
+            build_agent=lambda _grant: object(),
+            max_concurrent_sessions=0,
+        )
