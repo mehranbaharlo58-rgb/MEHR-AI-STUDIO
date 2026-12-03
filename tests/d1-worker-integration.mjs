@@ -160,15 +160,30 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   });
   assert.equal(running.status, 200);
 
-  const asset = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
-    asset_id: "ci-image-asset-001",
+  const assetBatchPayload = {
     job_id: imagePayload.job_id,
-    storage_key: `${tenantA}/assets/ci-image-asset-001.webp`,
-    mime_type: "image/webp",
-    byte_size: 2048,
-  });
-  assert.equal(asset.status, 201);
-  assert.equal((await json(asset)).job_status, "succeeded");
+    assets: [
+      {
+        asset_id: "ci-image-asset-001",
+        storage_key: tenantA + "/assets/ci-image-asset-001.webp",
+        mime_type: "image/webp",
+        byte_size: 2048,
+      },
+      {
+        asset_id: "ci-image-asset-002",
+        storage_key: tenantA + "/assets/ci-image-asset-002.png",
+        mime_type: "image/png",
+        byte_size: 3072,
+      },
+    ],
+  };
+  const assetBatch = await tenantRequest("/internal/v2/image/assets/record", tenantA, assetBatchPayload);
+  assert.equal(assetBatch.status, 201);
+  assert.equal((await json(assetBatch)).asset_ids.length, 2);
+
+  const assetReplay = await tenantRequest("/internal/v2/image/assets/record", tenantA, assetBatchPayload);
+  assert.equal(assetReplay.status, 200);
+  assert.equal((await json(assetReplay)).reused, true);
 
   const recovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
     job_id: imagePayload.job_id,
@@ -176,7 +191,7 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   const recoveredBody = await json(recovered);
   assert.equal(recovered.status, 200);
   assert.equal(recoveredBody.job.status, "succeeded");
-  assert.equal(recoveredBody.assets.length, 1);
+  assert.equal(recoveredBody.assets.length, 2);
 });
 
 test("confirmed Image pre-provider failure returns credits and releases USD reservation", async () => {
