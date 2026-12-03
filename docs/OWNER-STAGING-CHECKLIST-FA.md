@@ -35,7 +35,7 @@ npx --yes wrangler@4.170.0 d1 migrations apply mehr-ai-studio-staging-isolated -
 npx --yes wrangler@4.170.0 d1 migrations list mehr-ai-studio-staging-isolated --remote --config wrangler.d1-staging.jsonc --env staging
 ```
 
-باید Migrationهای `0001_initial.sql` و `0002_domain_workflows.sql` اعمال‌شده باشند و Migration معوقی باقی نماند. اگر خطا دیدی، فرمان را تکرار نکن؛ خروجی خطا را بدون Secret برای بررسی نگه دار.
+باید Migrationهای `0001_initial.sql`، `0002_domain_workflows.sql` و `0003_tenant_request_nonces.sql` اعمال‌شده باشند و Migration معوقی باقی نماند. اگر خطا دیدی، فرمان را تکرار نکن؛ خروجی خطا را بدون Secret برای بررسی نگه دار.
 
 ## 3) تنظیم Secretهای Worker مخصوص Staging
 
