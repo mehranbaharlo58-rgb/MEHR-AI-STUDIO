@@ -325,3 +325,18 @@ def test_v2_client_rejects_invalid_image_asset_batches_before_network():
             job_id="job-1",
             assets=[{**asset, "storage_key": "tenant-b/assets/asset-1.webp"}],
         )
+    with pytest.raises(ValueError, match="tenant-prefixed"):
+        api.record_image_assets(
+            job_id="job-1",
+            assets=[{**asset, "storage_key": "tenant-a/assets/../asset-1.webp"}],
+        )
+    with pytest.raises(ValueError, match="tenant-prefixed"):
+        api.record_image_assets(
+            job_id="job-1",
+            assets=[{**asset, "storage_key": "tenant-a/assets\\\\asset-1.webp"}],
+        )
+    with pytest.raises(ValueError, match="tenant-prefixed"):
+        api.record_image_assets(
+            job_id="job-1",
+            assets=[{**asset, "storage_key": "tenant-a/assets/asset-1\\x00.webp"}],
+        )
