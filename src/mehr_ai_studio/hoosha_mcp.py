@@ -656,6 +656,13 @@ class HooshaMCPConnector:
         # Keep the injected capability structural; each store validates its own contract.
         spend_budget: Any | None = None,
     ) -> None:
+        if (
+            getattr(job_store, "manages_usd_spend", False)
+            and spend_budget is not job_store
+        ):
+            raise ValueError(
+                "shared_job_store_must_also_be_spend_budget"
+            )
         self._session = session
         self._job_store = job_store
         self._approval_authority = approval_authority
