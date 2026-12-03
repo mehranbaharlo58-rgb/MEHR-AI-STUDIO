@@ -299,7 +299,7 @@ test("unknown job outcomes cannot release reserved spend", async () => {
 test("settled actual cost, not original quote, is used in future budget sums", async () => {
   const statements = [];
   const db = {
-    prepare(sql) { statements.push(sql); return { bind() { return this; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) statements.push(sql); return { bind() { return this; } }; },
     async batch() { return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
   };
   const response = await gateway.fetch(req("/internal/v1/jobs/reserve", { body: payload }), env({ DB: db }));
@@ -413,7 +413,7 @@ test("v2 Hoosha idempotency replay returns existing job without another batch", 
 test("v2 Hoosha rejects approval reuse conflicts and malformed request hashes", async () => {
   let touched = false;
   const db = {
-    prepare() { touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async first() { return null; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reserve", {
@@ -595,7 +595,7 @@ test("v2 Hoosha status persists provider result and charged credits", async () =
 test("v2 Hoosha rejects oversized provider result before D1 writes", async () => {
   let touched = false;
   const db = {
-    prepare() { touched = true; return { bind() { return this; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
@@ -668,11 +668,11 @@ test("v2 Hoosha job read returns parsed result metadata within tenant boundary",
   assert.deepEqual(query.values, [tenant, hooshaV2Payload.idempotency_key]);
 });
 
-test("health reports v2 readiness only when all six tables and all three triggers exist", async () => {
+test("health reports v2 readiness only when all seven tables and all three triggers exist", async () => {
   const db = {
     prepare() {
       return {
-        async first() { return { object_count: 9 }; },
+        async first() { return { object_count: 10 }; },
       };
     },
   };
