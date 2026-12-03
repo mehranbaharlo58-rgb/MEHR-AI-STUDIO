@@ -37,3 +37,27 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 
 ## Stop conditions
 Stop and do not deploy if the selected database UUID differs, any secret would be exposed to a client, Wrangler resolves a production binding, migration rollback is unproven, or any paid operation is enabled.
+
+
+## Python backend signing reference
+Use the package helper `mehr_ai_studio.d1_signing.build_tenant_signature_headers` from the trusted Python backend. Pass the exact bytes that will be sent as the HTTP request body; do not re-serialize JSON after signing. Example:
+
+```python
+import json
+import os
+import requests
+from mehr_ai_studio.d1_signing import build_tenant_signature_headers
+
+body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+headers = {
+    "Authorization": f"Bearer {os.environ['GATEWAY_TOKEN']}",
+    "Content-Type": "application/json",
+    **build_tenant_signature_headers(
+        "POST", "/internal/v1/jobs/reserve", tenant_id, body,
+        os.environ["TENANT_SIGNING_SECRET"],
+    ),
+}
+response = requests.post(gateway_url, data=body, headers=headers, timeout=15)
+response.raise_for_status()
+```
+The helper signs the raw-body SHA-256 digest and uses the same newline-delimited canonical format as the Worker. Keep both secrets in backend environment/secret storage only. This helper is not yet wired into Image Studio or Hoosha; that integration remains a separate release gate.
