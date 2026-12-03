@@ -263,7 +263,11 @@ test("Hoosha approval is consumed once and ambiguous outcome is recoverable", as
     idempotency_key: hooshaPayload.idempotency_key,
   });
   assert.equal(recovered.status, 200);
-  assert.equal((await json(recovered)).job.status, "unknown");
+  const recoveredBody = await json(recovered);
+  assert.equal(recoveredBody.job.status, "unknown");
+  assert.equal(recoveredBody.job.user_id, hooshaPayload.user_id);
+  assert.equal(recoveredBody.job.approval_id, hooshaPayload.approval_id);
+  assert.equal(recoveredBody.job.request_sha256, hooshaPayload.request_sha256);
 });
 
 test("Hoosha duplicate approval causes real D1 batch rollback with no orphan spend reservation", async () => {
