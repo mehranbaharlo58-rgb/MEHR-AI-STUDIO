@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -243,3 +244,48 @@ def test_update_cannot_assume_a_failed_provider_job_was_pre_provider():
     failed = MediaJob(**{**job.__dict__, "status": "failed"})
     with pytest.raises(D1HooshaStoreError, match="unsupported_d1_hoosha_job_transition"):
         asyncio.run(store.update(failed))
+
+
+
+def test_cancelling_async_reservation_does_not_cancel_worker_thread_and_is_reconcilable():
+    started = threading.Event()
+    release = threading.Event()
+    committed = threading.Event()
+
+    class BlockingClient(FakeD1Client):
+        def reserve_hoosha_job(self, **kwargs):
+            started.set()
+            if not release.wait(timeout=5):
+                raise TimeoutError("test release was not signalled")
+            result = super().reserve_hoosha_job(**kwargs)
+            committed.set()
+            return result
+
+    async def scenario():
+        client = BlockingClient()
+        store = D1HooshaJobStore(client)
+        task = asyncio.create_task(
+            store.reserve(sample_job(), usd_quote=sample_quote(), spend_budget=store)
+        )
+        assert await asyncio.to_thread(started.wait, 2)
+
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        # Cancelling the coroutine does not stop the synchronous HTTP call
+        # already running in asyncio's worker thread.
+        release.set()
+        assert await asyncio.to_thread(committed.wait, 2)
+        assert [call[0] for call in client.calls].count("reserve") == 1
+
+        # The committed prepared job is discoverable; it must be reconciled,
+        # not resubmitted with a new idempotency key.
+        candidates = await store.list_reconciliation_candidates()
+        assert len(candidates) == 1
+        assert candidates[0].status == "prepared"
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        release.set()
