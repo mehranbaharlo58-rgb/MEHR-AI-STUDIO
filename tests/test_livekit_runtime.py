@@ -52,6 +52,16 @@ def grant(**overrides):
     return LiveSessionGrant(**values)
 
 
+def fake_room_options(session_grant):
+    return SimpleNamespace(
+        audio_input=True,
+        audio_output=True,
+        video_input=session_grant.camera_consent,
+        participant_identity=session_grant.participant_identity,
+        close_on_disconnect=True,
+    )
+
+
 def run(coro):
     return asyncio.run(coro)
 
@@ -71,6 +81,7 @@ def test_voice_session_starts_with_video_disabled_and_cleans_up():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=session_factory,
+        room_options_factory=fake_room_options,
     )
     ctx = FakeContext()
 
@@ -93,6 +104,7 @@ def test_camera_requires_explicit_consent_and_bounded_sampler():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: session,
+        room_options_factory=fake_room_options,
     )
     with pytest.raises(LiveSessionRejected, match="bounded video sampler"):
         run(runtime_without_sampler.run(FakeContext()))
@@ -103,6 +115,7 @@ def test_camera_requires_explicit_consent_and_bounded_sampler():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: session,
+        room_options_factory=fake_room_options,
         video_sampler_factory=lambda _grant: sampler,
     )
     assert run(runtime.run(FakeContext())) == "disconnected"
@@ -120,6 +133,7 @@ def test_rejects_room_mismatch_before_session_creation():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: created.append(kwargs),
+        room_options_factory=fake_room_options,
     )
     with pytest.raises(LiveSessionRejected, match="room"):
         run(runtime.run(FakeContext()))
@@ -134,6 +148,7 @@ def test_rejects_missing_authorized_participant():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: FakeSession(**kwargs),
+        room_options_factory=fake_room_options,
     )
     with pytest.raises(LiveSessionRejected, match="participant"):
         run(runtime.run(FakeContext()))
@@ -147,12 +162,13 @@ def test_authorizer_must_return_mehr_grant():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: FakeSession(**kwargs),
+        room_options_factory=fake_room_options,
     )
     with pytest.raises(LiveSessionRejected, match="invalid session grant"):
         run(runtime.run(FakeContext()))
 
 
-def test_session_max_duration_triggers_cleanup():
+def test_session_max_duration_triggers_cleanup(monkeypatch):
     session = FakeSession(video_sampler=None)
 
     async def never_shutdown():
@@ -165,9 +181,8 @@ def test_session_max_duration_triggers_cleanup():
         authorize=authorize,
         build_agent=lambda _grant: object(),
         session_factory=lambda **kwargs: session,
+        room_options_factory=fake_room_options,
     )
-    # Avoid a 30-second test by shortening the grant after validation is covered
-    # separately: patch wait_for at the event-loop boundary for this test.
     original_wait_for = asyncio.wait_for
 
     async def immediate_timeout(awaitable, timeout):
@@ -177,17 +192,8 @@ def test_session_max_duration_triggers_cleanup():
             raise TimeoutError
         return await original_wait_for(awaitable, timeout)
 
-    async def scenario():
-        import mehr_ai_studio.realtime.livekit_runtime as module
-
-        original = module.asyncio.wait_for
-        module.asyncio.wait_for = immediate_timeout
-        try:
-            return await runtime.run(FakeContext(wait=never_shutdown()))
-        finally:
-            module.asyncio.wait_for = original
-
-    assert run(scenario()) == "max_duration_reached"
+    monkeypatch.setattr(asyncio, "wait_for", immediate_timeout)
+    assert run(runtime.run(FakeContext(wait=never_shutdown()))) == "max_duration_reached"
     assert session.shutdown_called
 
 
@@ -195,6 +201,11 @@ def test_session_max_duration_triggers_cleanup():
 def test_grant_rejects_unsafe_duration(duration):
     with pytest.raises((TypeError, ValueError)):
         grant(max_duration_seconds=duration)
+
+
+def test_grant_rejects_invalid_identifiers():
+    with pytest.raises(ValueError, match="room_name"):
+        grant(room_name="not a valid room")
 
 
 def test_runtime_rejects_zero_concurrency():
