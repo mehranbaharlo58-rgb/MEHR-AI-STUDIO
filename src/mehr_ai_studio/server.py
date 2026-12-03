@@ -325,6 +325,38 @@ def list_image_assets(limit: int = 50) -> dict:
 
 
 @app.tool()
+def list_image_spend_reconciliation(limit: int = 50) -> dict:
+    """Owner-local list of image spend reservations awaiting provider billing review."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    if manager.spend_budget is None:
+        return {"ok": False, "error": "image_spend_control_not_configured"}
+    return {"ok": True, "items": manager.spend_budget.list_reconciliation(limit=limit)}
+
+
+@app.tool()
+def settle_image_spend(
+    job_id: str,
+    actual_cost_usd_micros: int,
+    evidence_reference: str,
+) -> dict:
+    """Owner-local settlement from a verified provider invoice/usage record; never public HTTP."""
+    manager = build_image_manager(DEFAULT_TENANT_ID)
+    if manager.spend_budget is None:
+        return {"ok": False, "error": "image_spend_control_not_configured"}
+    try:
+        result = manager.spend_budget.settle(
+            DEFAULT_TENANT_ID,
+            job_id,
+            actual_cost_usd_micros,
+            evidence_reference=evidence_reference,
+            actor_id="local-owner-stdio",
+        )
+        return {"ok": True, "reservation": result}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.tool()
 def reconcile_stale_image_jobs(stale_after_seconds: int = 900) -> dict:
     """Owner-local recovery: flag interrupted jobs for manual reconciliation; never refund or retry."""
     manager = build_image_manager(DEFAULT_TENANT_ID)
