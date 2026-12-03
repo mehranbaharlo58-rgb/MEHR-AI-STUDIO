@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
+import sqlite3
 
 import pytest
 
@@ -79,20 +79,19 @@ def test_failed_job_insert_rolls_back_its_preceding_spend_reservation() -> None:
                    'image.generate', 'provider', 'model', 'prepared')"""
     )
     connection.commit()
-    with pytest.raises(sqlite3.IntegrityError):
-        with connection:
-            connection.execute(
+    with pytest.raises(sqlite3.IntegrityError), connection:
+        connection.execute(
                 """INSERT INTO spend_reservations
                    (reservation_id, job_id, tenant_id, amount_usd_micros, state)
                    VALUES ('reservation-2', 'job-1', 'tenant-a', 100, 'reserved')"""
             )
-            connection.execute(
-                """INSERT INTO jobs
-                   (job_id, tenant_id, idempotency_key, request_hash, tool,
-                    provider, model, status)
-                   VALUES ('job-2', 'tenant-a', 'idem-1', 'hash-2',
-                           'image.generate', 'provider', 'model', 'prepared')"""
-            )
+        connection.execute(
+            """INSERT INTO jobs
+               (job_id, tenant_id, idempotency_key, request_hash, tool,
+             provider, model, status)
+            VALUES ('job-2', 'tenant-a', 'idem-1', 'hash-2',
+                    'image.generate', 'provider', 'model', 'prepared')"""
+        )
     assert connection.execute(
         "SELECT COUNT(*) FROM spend_reservations"
     ).fetchone()[0] == 0
