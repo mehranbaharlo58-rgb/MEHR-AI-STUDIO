@@ -64,6 +64,7 @@ The same tenant-scoped image tools are available through the authenticated MCP s
 - `failed`: known failure; reserved credits returned.
 - `reconcile_required`: provider outcome is unknown after a timeout or interrupted worker; reserved credits remain held until an owner reviews provider billing evidence.
 - The owner-local stdio tool `reconcile_stale_image_jobs(stale_after_seconds=900)` flags old `running` jobs as `reconcile_required`. It never retries generation or releases credits. Use only after the configured threshold and manually verify provider-side request/billing evidence before any credit adjustment.
+- Owner-local stdio tools `list_image_spend_reconciliation(limit=50)` and `settle_image_spend(job_id, actual_cost_usd_micros, evidence_reference)` list outstanding monetary reservations and settle them against a verified provider invoice/usage record. Settlement writes the evidence reference and the fixed local-owner actor to the append-only ledger. These tools are not exposed by authenticated HTTP. Never settle from an estimate or prompt text; use the provider's actual invoice/usage record.
 
 The adapter intentionally does not retry. A timeout does not prove that the provider failed to accept or bill the request.
 
