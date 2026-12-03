@@ -68,6 +68,16 @@ test("fails closed when the nonce store lacks D1 write support", async () => {
   );
 });
 
+test("v2 fails closed when the nonce store lacks D1 write support", async () => {
+  const db = { prepare() { return { bind() { return this; } }; } };
+  await assert.rejects(
+    gateway.fetch(req("/internal/v2/image/jobs/get", {
+      body: { job_id: "image-job-v2" },
+    }), env({ DB: db })),
+    /nonce_store_unavailable/,
+  );
+});
+
 test("rejects oversized v1 signed request while streaming before D1 access", async () => {
   const raw = JSON.stringify({ padding: "x".repeat(17 * 1024) });
   const timestamp = String(Math.floor(Date.now() / 1000));
