@@ -329,6 +329,58 @@ async function updateHooshaStatus(db, tenantId, body) {
 }
 
 
+
+async function recordImageAsset(db, tenantId, body) {
+  if (!validString(body.asset_id) || !validString(body.job_id)
+    || typeof body.storage_key !== "string" || body.storage_key.length < 1 || body.storage_key.length > 512
+    || !body.storage_key.startsWith(`${tenantId}/`) || body.storage_key.includes("..")
+    || body.storage_key.includes("\\\\") || body.storage_key.startsWith("/")
+    || !["image/png", "image/jpeg", "image/webp"].includes(body.mime_type)
+    || !Number.isSafeInteger(body.byte_size) || body.byte_size <= 0 || body.byte_size > 25 * 1024 * 1024) {
+    return response({ ok: false, error: "invalid_image_asset_fields" }, 422);
+  }
+  const existing = await db.prepare(`
+    SELECT job_id, storage_key, mime_type, byte_size FROM image_assets
+    WHERE tenant_id=? AND asset_id=?
+  `).bind(tenantId, body.asset_id).first();
+  if (existing) {
+    const same = existing.job_id === body.job_id && existing.storage_key === body.storage_key
+      && existing.mime_type === body.mime_type && Number(existing.byte_size) === body.byte_size;
+    if (!same) return response({ ok: false, error: "asset_id_conflict" }, 409);
+    const job = await db.prepare("SELECT status FROM image_jobs WHERE tenant_id=? AND job_id=?")
+      .bind(tenantId, body.job_id).first();
+    return response({ ok: true, asset_id: body.asset_id, job_status: job?.status || "unknown", reused: true });
+  }
+  const insert = db.prepare(`
+    INSERT INTO image_assets(tenant_id,asset_id,job_id,storage_key,mime_type,byte_size)
+    SELECT ?,?,?,?,?,?
+    WHERE EXISTS (SELECT 1 FROM image_jobs
+      WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required'))
+  `).bind(tenantId, body.asset_id, body.job_id, body.storage_key, body.mime_type, body.byte_size,
+    tenantId, body.job_id);
+  const complete = db.prepare(`
+    UPDATE image_jobs SET status='succeeded', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')
+      AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? AND job_id=?)
+  `).bind(tenantId, body.job_id, tenantId, body.asset_id, body.job_id);
+  try {
+    const results = await db.batch([insert, complete]);
+    if ((results[0]?.meta?.changes || 0) !== 1 || (results[1]?.meta?.changes || 0) !== 1) {
+      return response({ ok: false, error: "asset_record_or_job_transition_failed" }, 409);
+    }
+    return response({ ok: true, asset_id: body.asset_id, job_status: "succeeded" }, 201);
+  } catch {
+    const replay = await db.prepare(`
+      SELECT job_id, storage_key, mime_type, byte_size FROM image_assets
+      WHERE tenant_id=? AND asset_id=?
+    `).bind(tenantId, body.asset_id).first();
+    const same = replay && replay.job_id === body.job_id && replay.storage_key === body.storage_key
+      && replay.mime_type === body.mime_type && Number(replay.byte_size) === body.byte_size;
+    if (same) return response({ ok: true, asset_id: body.asset_id, reused: true });
+    return response({ ok: false, error: "asset_record_failed" }, 409);
+  }
+}
+
 async function listTenantSpend(db, tenantId, body) {
   const limit = Number.isSafeInteger(body.limit) ? Math.min(Math.max(body.limit, 1), 100) : 50;
   const state = body.state || null;
@@ -397,6 +449,7 @@ export async function handleD1V2(request, env, url) {
   const routes = new Map([
     ["/internal/v2/image/jobs/reserve", { domain: "image", action: "reserve" }],
     ["/internal/v2/image/jobs/status", { domain: "image", action: "status" }],
+    ["/internal/v2/image/assets/record", { domain: "image", action: "asset" }],
     ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
     ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
     ["/internal/v2/reconciliation/spend", { domain: "shared", action: "list" }],
@@ -435,6 +488,7 @@ export async function handleD1V2(request, env, url) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return response({ ok: false, error: "invalid_json" }, 400);
   if (route.domain === "shared" && route.action === "list") return listTenantSpend(env.DB, tenantId, body);
+  if (route.domain === "image" && route.action === "asset") return recordImageAsset(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
   if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
   if (route.domain === "hoosha" && route.action === "reserve") return reserveHoosha(env.DB, tenantId, body, env);
