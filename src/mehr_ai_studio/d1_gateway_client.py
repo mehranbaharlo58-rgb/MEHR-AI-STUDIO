@@ -297,8 +297,8 @@ class D1GatewayClient:
                 or len(parts) < 2
                 or parts[0] != self.tenant_id
                 or any(part in {"", ".", ".."} for part in parts[1:])
-                or "\\\\" in storage_key
-                or "\\x00" in storage_key
+                or "\\" in storage_key
+                or "\x00" in storage_key
             ):
                 raise ValueError("storage_key must be a safe tenant-prefixed object key")
             if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
