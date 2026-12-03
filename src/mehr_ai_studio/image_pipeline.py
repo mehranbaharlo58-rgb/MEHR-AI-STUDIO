@@ -19,6 +19,10 @@ class ImagePipelineError(RuntimeError):
     """Raised for invalid image-job, credit, or asset operations."""
 
 
+class ImageOutputCountMismatch(ImagePipelineError):
+    """Provider returned a count different from the one reserved and priced."""
+
+
 class ImageGenerationManager:
     """Reserve credits, dispatch one provider call, and persist the result."""
 
@@ -306,7 +310,7 @@ class ImageGenerationManager:
             # Never settle a job with zero outputs or silently undercharge a
             # provider response containing multiple outputs.
             if not isinstance(result.outputs, tuple) or len(result.outputs) != 1:
-                raise ImagePipelineError("provider_output_count_mismatch")
+                raise ImageOutputCountMismatch("provider_output_count_mismatch")
             for output in result.outputs:
                 if not output.b64_json:
                     raise ImagePipelineError("adapter did not return base64 image data")
@@ -363,6 +367,11 @@ class ImageGenerationManager:
                 raise
             finally:
                 db.close()
+        except ImageOutputCountMismatch:
+            self._finish_failed_job(
+                tenant_id, job_id, "provider_output_count_mismatch", keep_reserved=True
+            )
+            return self.get_job(tenant_id, job_id)
         except ImageProviderError as exc:
             keep_reserved = (
                 exc.outcome_unknown
