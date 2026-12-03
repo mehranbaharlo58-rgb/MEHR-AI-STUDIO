@@ -124,7 +124,7 @@ async function reserveImage(db, tenantId, body, env) {
   const day = now.toISOString().slice(0, 10);
   const month = now.toISOString().slice(0, 7);
   const spend = spendInsert(db, {
-    domain: "image", tenantId, jobId: body.job_id, idempotencyKey: body.idempotency_key,
+    domain: "image", tenantId, jobId: body.job_id,
     quoteId: body.quote_id, providerId: body.provider_id, modelId: body.provider_model_id,
     pricingVersion: body.pricing_version, pricingSource: body.pricing_source,
     amount: body.quote_usd_micros, day, month, env, creditAmount: body.credits_to_reserve, idempotencyKey: body.idempotency_key,
