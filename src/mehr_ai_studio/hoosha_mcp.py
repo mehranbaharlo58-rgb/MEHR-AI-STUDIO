@@ -652,7 +652,9 @@ class HooshaMCPConnector:
         approval_authority: ApprovalAuthority | None = None,
         paid_operations_enabled: bool = False,
         usd_quote_provider: Any | None = None,
-        spend_budget: SQLiteHooshaSpendBudget | None = None,
+        # SQLite and shared D1 stores expose different reservation capabilities.
+        # Keep the injected capability structural; each store validates its own contract.
+        spend_budget: Any | None = None,
     ) -> None:
         self._session = session
         self._job_store = job_store
