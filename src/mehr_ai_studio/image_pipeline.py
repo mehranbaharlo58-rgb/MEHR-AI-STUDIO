@@ -402,7 +402,9 @@ class ImageGenerationManager:
                     self.spend_budget.mark_unknown_on(db, tenant_id, job_id)
                 elif reservation and amount:
                     self.spend_budget.release_confirmed_pre_provider_failure_on(
-                        db, tenant_id, job_id
+                        db, tenant_id, job_id,
+                        evidence_reference=f"confirmed-pre-provider-failure:{error_code}",
+                        actor_id="system:image-pipeline",
                     )
             if not keep_reserved and amount:
                 db.execute(
