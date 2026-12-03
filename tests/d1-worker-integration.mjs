@@ -210,6 +210,48 @@ test("Image reserve, replay, tenant isolation, asset completion and recovery wor
   });
   assert.equal(conflictingReplay.status, 409);
 
+  // A uniqueness conflict after an earlier valid INSERT must roll back the
+  // entire D1 batch, not leave the first asset attached to this second job.
+  const collisionJob = {
+    ...imagePayload,
+    job_id: "ci-image-collision-job",
+    idempotency_key: "ci-image-collision-idem",
+    request_hash: "ci-image-collision-hash",
+  };
+  const collisionReserve = await tenantRequest(
+    "/internal/v2/image/jobs/reserve", tenantA, collisionJob,
+  );
+  assert.equal(collisionReserve.status, 201);
+  const collisionRunning = await tenantRequest("/internal/v2/image/jobs/status", tenantA, {
+    job_id: collisionJob.job_id, status: "running",
+  });
+  assert.equal(collisionRunning.status, 200);
+  const collisionBatch = await tenantRequest("/internal/v2/image/assets/record", tenantA, {
+    job_id: collisionJob.job_id,
+    assets: [
+      {
+        asset_id: "ci-image-asset-uncommitted",
+        storage_key: tenantA + "/assets/ci-image-asset-uncommitted.webp",
+        mime_type: "image/webp",
+        byte_size: 1024,
+      },
+      {
+        asset_id: "ci-image-asset-001",
+        storage_key: tenantA + "/assets/colliding-id.webp",
+        mime_type: "image/webp",
+        byte_size: 1024,
+      },
+    ],
+  });
+  assert.equal(collisionBatch.status, 409);
+  const collisionRecovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
+    job_id: collisionJob.job_id,
+  });
+  const collisionRecoveredBody = await json(collisionRecovered);
+  assert.equal(collisionRecovered.status, 200);
+  assert.equal(collisionRecoveredBody.job.status, "running");
+  assert.equal(collisionRecoveredBody.assets.length, 0);
+
   const recovered = await tenantRequest("/internal/v2/image/jobs/get", tenantA, {
     job_id: imagePayload.job_id,
   });
