@@ -8,14 +8,16 @@ import pytest
 
 from mehr_ai_studio.ai_stack import AIModel, AIRegistry
 from mehr_ai_studio.image_pipeline import ImageGenerationManager, ImagePipelineError
-from mehr_ai_studio.spend_control import (
-    SpendBudgetLimits, SQLiteSpendBudget, TrustedImageCostQuote,
-)
 from mehr_ai_studio.image_provider import (
     ImageGenerationResult,
     ImageOutputContract,
     ImageProviderError,
     OpenAICompatibleImageAdapter,
+)
+from mehr_ai_studio.spend_control import (
+    SpendBudgetLimits,
+    SQLiteSpendBudget,
+    TrustedImageCostQuote,
 )
 
 
