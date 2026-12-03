@@ -109,12 +109,15 @@ class LiveKitAgentRuntime:
     @staticmethod
     def _default_session_factory(*, video_sampler: Any) -> Any:
         try:
-            from livekit.agents import AgentSession
+            from livekit.agents import AgentSession, TurnHandlingOptions
         except ImportError as exc:
             raise RuntimeError(
                 "Install MEHR AI Studio with the 'realtime' extra to run LiveKit Agents"
             ) from exc
-        return AgentSession(video_sampler=video_sampler, allow_interruptions=True)
+        return AgentSession(
+            video_sampler=video_sampler,
+            turn_handling=TurnHandlingOptions(interruption={"enabled": True}),
+        )
 
     @staticmethod
     def _room_options(grant: LiveSessionGrant) -> Any:
