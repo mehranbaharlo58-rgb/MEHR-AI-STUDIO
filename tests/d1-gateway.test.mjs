@@ -495,3 +495,38 @@ test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access
   assert.equal(response.status, 422);
   assert.equal(touched, false);
 });
+
+test("v2 Hoosha status persists provider result and charged credits", async () => {
+  const db = v2Db({ changes: [1, 0, 0] });
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
+    body: {
+      idempotency_key: hooshaV2Payload.idempotency_key,
+      status: "submitted",
+      provider_generation_id: "provider-generation-1",
+      credits_charged: 4,
+      result: { output_asset_id: "media-result-1" },
+    },
+  }), env({ DB: db }));
+  assert.equal(response.status, 200);
+  assert.equal(db.statements().length, 3);
+  assert.match(db.statements()[0].sql, /result_json=COALESCE/);
+  assert.ok(db.statements()[0].values.includes('{"output_asset_id":"media-result-1"}'));
+  assert.ok(db.statements()[0].values.includes(4));
+});
+
+test("v2 Hoosha rejects oversized provider result before D1 writes", async () => {
+  let touched = false;
+  const db = {
+    prepare() { touched = true; return { bind() { return this; } }; },
+    async batch() { touched = true; return []; },
+  };
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/status", {
+    body: {
+      idempotency_key: hooshaV2Payload.idempotency_key,
+      status: "submitted",
+      result: { text: "x".repeat(9000) },
+    },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(touched, false);
+});
