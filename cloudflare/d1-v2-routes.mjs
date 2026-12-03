@@ -151,36 +151,30 @@ async function reserveImage(db, tenantId, body, env) {
     INSERT INTO image_jobs
       (tenant_id,job_id,idempotency_key,request_hash,catalog_model_id,provider_model_id,
        provider_id,prompt,status,credits_reserved)
-    SELECT ?,?,?,?,?,?, ?,?,'queued',?
-    WHERE EXISTS (SELECT 1 FROM workflow_spend_reservations
-      WHERE domain='image' AND tenant_id=? AND job_id=?)
-      AND EXISTS (SELECT 1 FROM image_credit_accounts
-      WHERE tenant_id=? AND available>=?)
+    SELECT ?,?,?,?,?,?,?,?,
+      CASE WHEN EXISTS (SELECT 1 FROM workflow_spend_reservations
+        WHERE domain='image' AND tenant_id=? AND job_id=?)
+        AND EXISTS (SELECT 1 FROM image_credit_accounts
+          WHERE tenant_id=? AND available>=?) THEN 'queued' ELSE 'blocked' END,
+      ?
   `).bind(
     tenantId, body.job_id, body.idempotency_key, body.request_hash, body.catalog_model_id,
-    body.provider_model_id, body.provider_id, body.prompt, body.credits_to_reserve,
+    body.provider_model_id, body.provider_id, body.prompt,
     tenantId, body.job_id, tenantId, body.credits_to_reserve,
+    body.credits_to_reserve,
   );
   const reserveCredits = db.prepare(`
     UPDATE image_credit_accounts
     SET available=available-?, reserved=reserved+?,
         updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE tenant_id=? AND available>=?
+    WHERE tenant_id=?
       AND EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=?)
-      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger
-        WHERE tenant_id=? AND event_key=?)
-  `).bind(body.credits_to_reserve, body.credits_to_reserve, tenantId, body.credits_to_reserve,
-    tenantId, body.job_id, tenantId, `reserve:${body.job_id}`);
+  `).bind(body.credits_to_reserve, body.credits_to_reserve, tenantId, tenantId, body.job_id);
   const ledger = db.prepare(`
     INSERT INTO image_credit_ledger(ledger_id,tenant_id,event_key,job_id,event_type,amount)
-    SELECT ?,?,?,?,'reserve',?
-    WHERE EXISTS (SELECT 1 FROM image_jobs WHERE tenant_id=? AND job_id=?)
-      AND EXISTS (SELECT 1 FROM workflow_spend_reservations WHERE domain='image' AND tenant_id=? AND job_id=?)
-      AND EXISTS (SELECT 1 FROM image_credit_accounts WHERE tenant_id=? AND reserved>=?)
-      AND NOT EXISTS (SELECT 1 FROM image_credit_ledger WHERE tenant_id=? AND event_key=?)
+    VALUES(?,?,?,?,'reserve',?)
   `).bind(crypto.randomUUID(), tenantId, `reserve:${body.job_id}`, body.job_id,
-    body.credits_to_reserve, tenantId, body.job_id, tenantId, body.job_id,
-    tenantId, body.credits_to_reserve, tenantId, `reserve:${body.job_id}`);
+    body.credits_to_reserve);
   try {
     const results = await db.batch([spend, insertJob, reserveCredits, ledger]);
     if ((results[0]?.meta?.changes || 0) !== 1) {
@@ -409,12 +403,15 @@ async function recordImageAsset(db, tenantId, body) {
   `).bind(tenantId, body.asset_id, body.job_id, body.storage_key, body.mime_type, body.byte_size,
     tenantId, body.job_id);
   const complete = db.prepare(`
-    UPDATE image_jobs SET status='succeeded', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE tenant_id=? AND job_id=? AND status IN ('running','reconcile_required')
-      AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? AND job_id=?)
-      AND EXISTS (SELECT 1 FROM workflow_spend_reservations
-        WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown'))
-  `).bind(tenantId, body.job_id, tenantId, body.asset_id, body.job_id, tenantId, body.job_id);
+    UPDATE image_jobs SET status=CASE
+      WHEN status IN ('running','reconcile_required')
+        AND EXISTS (SELECT 1 FROM image_assets WHERE tenant_id=? AND asset_id=? AND job_id=?)
+        AND EXISTS (SELECT 1 FROM workflow_spend_reservations
+          WHERE domain='image' AND tenant_id=? AND job_id=? AND state IN ('reserved','unknown'))
+      THEN 'succeeded' ELSE 'blocked' END,
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id=? AND job_id=?
+  `).bind(tenantId, body.asset_id, body.job_id, tenantId, body.job_id, tenantId, body.job_id);
   const markSpendUnknown = db.prepare(`
     UPDATE workflow_spend_reservations SET state='unknown', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE domain='image' AND tenant_id=? AND job_id=? AND state='reserved'
