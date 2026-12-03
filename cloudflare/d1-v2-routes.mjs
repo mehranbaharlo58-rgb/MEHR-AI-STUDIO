@@ -381,6 +381,41 @@ async function updateHooshaStatus(db, tenantId, body) {
   }
 }
 
+async function listImageAssets(db, tenantId, body) {
+  const limit = body.limit === undefined ? 50 : body.limit;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    return response({ ok: false, error: "invalid_limit" }, 422);
+  }
+  const rows = await db.prepare(`
+    SELECT asset_id, job_id, storage_key, mime_type, byte_size, created_at
+    FROM image_assets WHERE tenant_id=? ORDER BY created_at DESC, asset_id DESC LIMIT ?
+  `).bind(tenantId, limit).all();
+  return response({ ok: true, items: rows.results || [] });
+}
+
+async function getImageAsset(db, tenantId, body) {
+  if (!validString(body.asset_id)) return response({ ok: false, error: "invalid_asset_id" }, 422);
+  const asset = await db.prepare(`
+    SELECT asset_id, job_id, storage_key, mime_type, byte_size, created_at
+    FROM image_assets WHERE tenant_id=? AND asset_id=?
+  `).bind(tenantId, body.asset_id).first();
+  if (!asset) return response({ ok: false, error: "asset_not_found" }, 404);
+  return response({ ok: true, asset });
+}
+
+async function getImageCreditBalance(db, tenantId) {
+  const account = await db.prepare(`
+    SELECT available, reserved FROM image_credit_accounts WHERE tenant_id=?
+  `).bind(tenantId).first();
+  return response({
+    ok: true,
+    balance: {
+      available: Number(account?.available || 0),
+      reserved: Number(account?.reserved || 0),
+    },
+  });
+}
+
 async function getImageJob(db, tenantId, body) {
   if (!validString(body.job_id)) return response({ ok: false, error: "invalid_job_id" }, 422);
   const job = await db.prepare(`
@@ -579,6 +614,9 @@ export async function handleD1V2(request, env, url) {
     ["/internal/v2/image/jobs/reserve", { domain: "image", action: "reserve" }],
     ["/internal/v2/image/jobs/status", { domain: "image", action: "status" }],
     ["/internal/v2/image/jobs/get", { domain: "image", action: "get" }],
+    ["/internal/v2/image/assets/list", { domain: "image", action: "assets_list" }],
+    ["/internal/v2/image/assets/get", { domain: "image", action: "assets_get" }],
+    ["/internal/v2/image/credits/balance", { domain: "image", action: "credits_balance" }],
     ["/internal/v2/image/assets/record", { domain: "image", action: "asset" }],
     ["/internal/v2/hoosha/jobs/reserve", { domain: "hoosha", action: "reserve" }],
     ["/internal/v2/hoosha/jobs/status", { domain: "hoosha", action: "status" }],
@@ -618,6 +656,9 @@ export async function handleD1V2(request, env, url) {
   if (route.domain === "shared" && route.action === "list") return listTenantSpend(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "asset") return recordImageAsset(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "get") return getImageJob(env.DB, tenantId, body);
+  if (route.domain === "image" && route.action === "assets_list") return listImageAssets(env.DB, tenantId, body);
+  if (route.domain === "image" && route.action === "assets_get") return getImageAsset(env.DB, tenantId, body);
+  if (route.domain === "image" && route.action === "credits_balance") return getImageCreditBalance(env.DB, tenantId);
   if (route.domain === "hoosha" && route.action === "get") return getHooshaJob(env.DB, tenantId, body);
   if (route.domain === "image" && route.action === "reserve") return reserveImage(env.DB, tenantId, body, env);
   if (route.domain === "image" && route.action === "status") return updateImageStatus(env.DB, tenantId, body);
