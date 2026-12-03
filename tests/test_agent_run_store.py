@@ -48,3 +48,16 @@ def test_agent_run_rejects_non_json_and_oversized_payloads(tmp_path):
     run["unsupported"] = "x" * 2_000_001
     with pytest.raises(ValueError, match="2 MB"):
         store.save_run(run)
+
+
+def test_blocked_run_can_be_claimed_only_once(tmp_path):
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Resume safely")
+    run["status"] = "blocked"
+    store.save_run(run)
+
+    claimed = store.claim_blocked_run(run["run_id"])
+    assert claimed is not None
+    assert claimed["status"] == "running"
+    assert store.claim_blocked_run(run["run_id"]) is None
+    assert store.read_run(run["run_id"])["status"] == "running"
