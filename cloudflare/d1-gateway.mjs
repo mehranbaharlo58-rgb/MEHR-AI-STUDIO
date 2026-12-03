@@ -269,14 +269,14 @@ export default {
         SELECT COUNT(*) AS object_count FROM sqlite_master
         WHERE (type='table' AND name IN (
           'image_credit_accounts','image_credit_ledger','image_jobs',
-          'image_assets','hoosha_media_jobs','workflow_spend_reservations'
+          'image_assets','hoosha_media_jobs','workflow_spend_reservations','tenant_request_nonces'
         )) OR (type='trigger' AND name IN (
           'trg_image_job_success_settles_credits',
           'trg_image_job_preprovider_failure_releases_credits',
           'trg_image_credit_grant_applies_account'
         ))
       `).first();
-      const v2Ready = Number(schemaCheck?.object_count || 0) === 9;
+      const v2Ready = Number(schemaCheck?.object_count || 0) === 10;
       return reply({
         ok: true, service: "mehr-d1-staging-gateway",
         schema: v2Ready ? 2 : 1, v2_ready: v2Ready,
