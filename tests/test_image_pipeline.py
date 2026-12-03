@@ -8,6 +8,9 @@ import pytest
 
 from mehr_ai_studio.ai_stack import AIModel, AIRegistry
 from mehr_ai_studio.image_pipeline import ImageGenerationManager, ImagePipelineError
+from mehr_ai_studio.spend_control import (
+    SpendBudgetLimits, SQLiteSpendBudget, TrustedImageCostQuote,
+)
 from mehr_ai_studio.image_provider import (
     ImageGenerationResult,
     ImageOutputContract,
@@ -31,6 +34,21 @@ def model():
         status="configured",
         model_id="provider-image-v1",
     )
+
+
+class FakeQuoteProvider:
+    def quote_for(self, *, provider_id, model_id):
+        from datetime import UTC, datetime, timedelta
+
+        return TrustedImageCostQuote(
+            quote_id=f"test:{provider_id}:{model_id}",
+            provider_id=provider_id,
+            model_id=model_id,
+            pricing_version="test-v1",
+            max_cost_usd_micros=50,
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+            source="unit-test-price-fixture",
+        )
 
 
 class FakeAdapter:
@@ -59,13 +77,26 @@ class FakeAdapter:
 def setup_manager(tmp_path: Path, adapter=None):
     provider = adapter or FakeAdapter()
     registry = AIRegistry([model()])
+    database_path = tmp_path / "studio.sqlite"
+    spend_budget = SQLiteSpendBudget(
+        database_path,
+        SpendBudgetLimits(
+            max_request_usd_micros=100,
+            tenant_daily_usd_micros=500,
+            tenant_monthly_usd_micros=1000,
+            global_daily_usd_micros=1000,
+            global_monthly_usd_micros=5000,
+        ),
+    )
     manager = ImageGenerationManager(
         registry=registry,
         adapters={"test-image-model": provider},
-        database_path=tmp_path / "studio.sqlite",
+        database_path=database_path,
         asset_directory=tmp_path / "assets",
         credits_per_image=2,
         paid_generation_enabled=True,
+        spend_budget=spend_budget,
+        cost_quote_provider=FakeQuoteProvider(),
     )
     return manager, provider
 
@@ -88,6 +119,50 @@ def test_paid_generation_is_disabled_by_default_before_credit_reservation(tmp_pa
         )
     assert manager.credit_balance("tenant-a") == {"available": 4, "reserved": 0}
     assert provider.calls == 0
+
+
+def test_paid_image_job_requires_spend_controller_even_when_feature_flag_is_enabled(tmp_path):
+    provider = FakeAdapter()
+    manager = ImageGenerationManager(
+        registry=AIRegistry([model()]),
+        adapters={"test-image-model": provider},
+        database_path=tmp_path / "missing-spend.sqlite",
+        asset_directory=tmp_path / "missing-spend-assets",
+        paid_generation_enabled=True,
+    )
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    with pytest.raises(ImagePipelineError, match="image_spend_control_not_configured"):
+        manager.create_job(
+            tenant_id="tenant-a", catalog_model_id="test-image-model",
+            prompt="house", idempotency_key="no-spend-control",
+        )
+    assert manager.credit_balance("tenant-a") == {"available": 4, "reserved": 0}
+    assert provider.calls == 0
+
+
+def test_known_provider_failure_releases_spend_reservation(tmp_path):
+    manager, _ = setup_manager(tmp_path, FakeAdapter(fail=True))
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="known-provider-failure",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "failed"
+    assert manager.spend_budget.get("tenant-a", job["job_id"])["state"] == "released"
+
+
+def test_unknown_provider_outcome_keeps_spend_reservation(tmp_path):
+    manager, _ = setup_manager(tmp_path, FakeAdapter(timeout=True))
+    manager.grant_credits("tenant-a", 4, "grant-1")
+    job = manager.create_job(
+        tenant_id="tenant-a", catalog_model_id="test-image-model",
+        prompt="house", idempotency_key="unknown-provider-outcome",
+    )
+    result = manager.execute_job("tenant-a", job["job_id"])
+    assert result["status"] == "reconcile_required"
+    assert manager.spend_budget.get("tenant-a", job["job_id"])["state"] == "unknown"
+
 
 
 def test_credit_grants_are_idempotent(tmp_path):
@@ -142,6 +217,9 @@ def test_success_settles_credit_and_saves_asset(tmp_path):
     result = manager.execute_job("tenant-a", job["job_id"])
     assert result["status"] == "succeeded"
     assert manager.credit_balance("tenant-a") == {"available": 2, "reserved": 0}
+    spend = manager.spend_budget.get("tenant-a", job["job_id"])
+    assert spend["state"] == "unknown"
+    assert spend["reserved_usd_micros"] == 50
     assets = manager.list_assets("tenant-a")
     assert len(assets) == 1 and assets[0]["mime_type"] == "image/png"
     assert manager.read_asset("tenant-a", assets[0]["asset_id"])["data"].startswith(b"\x89PNG")
