@@ -23,7 +23,7 @@ The current `ImageGenerationManager` owns SQLite transactions directly. Its job 
 
 The provider execution path later persists the `running` transition, uploads image bytes to the configured asset store, and then writes asset metadata, settles reserved credits, and transitions the job to `succeeded`.
 
-The D1 v2 API provides typed reserve/status/read/asset-record operations, but the Python manager is synchronous and currently assumes local SQLite for job reads, asset lists, credit balances, and parts of its state machine. Therefore a safe adapter requires a deliberate persistence boundary and a review of every method that reads or mutates these records. A partial adapter that leaves even one authoritative read on SQLite would create split-brain state.
+The D1 v2 API provides typed reserve/status/read/asset-record operations. The staging gateway now also exposes tenant-scoped asset listing, individual asset metadata lookup, and credit-balance reads (`/internal/v2/image/assets/list`, `/internal/v2/image/assets/get`, `/internal/v2/image/credits/balance`), with bounded inputs and client/Worker regression coverage. Hoosha recovery listing is available through `/internal/v2/hoosha/jobs/reconcile` for prepared/submitting/unknown jobs. These read primitives are validated locally; the Python Image manager remains synchronous and still assumes local SQLite for multiple transaction boundaries and state transitions. Therefore a safe adapter requires a deliberate persistence boundary and a review of every method that reads or mutates these records. A partial adapter that leaves even one authoritative read on SQLite would create split-brain state.
 
 D1 v2 records asset metadata only. Image bytes must still be written to the configured object store before the D1 asset-record operation. If the metadata transaction fails after upload, the object is an orphan candidate and must be reconciled/cleaned without calling the image provider again.
 
@@ -41,7 +41,7 @@ The existing Hoosha API is asynchronous while the current D1 HTTP client is sync
 
 ## Required implementation sequence
 
-1. Define persistence protocols around complete domain operations, not individual SQL statements. Keep provider execution, approval verification, and object storage outside the persistence adapter.
+1. Define persistence protocols around complete domain operations, not individual SQL statements. Keep provider execution, approval verification, and object storage outside the persistence adapter. The required tenant-scoped read routes were added and validated in Worker/client CI on 2026-12-03; this does not constitute a runtime adapter.
 2. Implement an Image Studio D1 adapter that covers every authoritative operation used by the manager: reserve, state transition, job read, asset record/read/list, and credit balance/ledger read. If the gateway lacks a required typed operation, add that route first; do not fall back to SQLite.
 3. Implement a Hoosha D1 adapter covering reserve, update, and tenant-scoped read/reconciliation. Preserve application-side approval receipt verification before reserve.
 4. Add explicit runtime selection such as `MEHR_IMAGE_PERSISTENCE=sqlite|d1` and `HOOSHA_PERSISTENCE=sqlite|d1`. Default to `sqlite`. If D1 is selected but URL, tokens, or tenant identity are missing, fail closed at startup. Never silently fall back to SQLite.
