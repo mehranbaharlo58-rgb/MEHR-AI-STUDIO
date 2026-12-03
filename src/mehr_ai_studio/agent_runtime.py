@@ -132,16 +132,67 @@ async def execute_local_agent_project(
     registry_store: AIRegistryStore,
     context: str = "",
     confirmed: bool = False,
+    run_store=None,
+    tenant_id: str = "default",
+    resume_run_id: str | None = None,
 ) -> dict:
-    """Run all three specialist waves sequentially, passing reviewed outputs forward."""
+    """Run or resume three local-only waves with durable wave-boundary checkpoints."""
     if not confirmed:
         return {"ok": False, "error": "explicit_local_execution_confirmation_required"}
-    if len(context) > 8000:
-        return {"ok": False, "error": "project_context_exceeds_8000_characters"}
 
-    wave_results = []
-    accumulated_context = context
-    for wave_number in (1, 2, 3):
+    if resume_run_id:
+        if run_store is None:
+            return {"ok": False, "error": "agent_run_store_not_configured"}
+        state = run_store.read_run(resume_run_id, tenant_id=tenant_id)
+        if state is None:
+            return {"ok": False, "error": "agent_run_not_found"}
+        if state.get("status") != "blocked":
+            return {
+                "ok": False,
+                "error": "agent_run_not_resumable",
+                "status": state.get("status"),
+            }
+        goal = state["goal"]
+        wave_results = [
+            item["result"] for item in state.get("waves", [])
+            if item.get("wave_number", 0) <= state.get("completed_waves", 0)
+        ]
+        accumulated_context = state.get("checkpoint_context", "")
+        start_wave = state.get("completed_waves", 0) + 1
+        state["status"] = "running"
+        state["error"] = None
+    else:
+        if not goal.strip():
+            return {"ok": False, "error": "goal_must_not_be_empty"}
+        if len(context) > 8000:
+            return {"ok": False, "error": "project_context_exceeds_8000_characters"}
+        state = (
+            run_store.create_run(goal, context, tenant_id=tenant_id)
+            if run_store is not None else None
+        )
+        wave_results = []
+        accumulated_context = context
+        start_wave = 1
+
+    def persist(status: str, current_wave: int, error: str | None = None) -> None:
+        if state is None:
+            return
+        state["status"] = status
+        state["current_wave"] = current_wave
+        state["completed_waves"] = sum(
+            1 for item in state.get("waves", [])
+            if item.get("result", {}).get("ok") is True
+        )
+        state["checkpoint_context"] = accumulated_context
+        state["error"] = error
+        run_store.save_run(state, tenant_id=tenant_id)
+
+    if state is not None:
+        persist("running", start_wave)
+
+    for wave_number in range(start_wave, 4):
+        if state is not None:
+            persist("running", wave_number)
         result = await execute_local_agent_wave(
             goal,
             registry_store=registry_store,
@@ -149,17 +200,36 @@ async def execute_local_agent_project(
             context=accumulated_context,
             confirmed=True,
         )
-        wave_results.append(result)
         if not result.get("ok"):
+            if state is not None:
+                # The failed wave is retained for diagnosis but is not a
+                # checkpoint. Resume retries this wave from its last success.
+                state.setdefault("waves", [])
+                state["waves"] = [
+                    item for item in state["waves"]
+                    if item.get("wave_number") != wave_number
+                ]
+                state["waves"].append({"wave_number": wave_number, "result": result})
+                persist("blocked", wave_number, result.get("error", "wave_failed"))
             return {
                 "ok": False,
                 "status": "blocked",
+                "run_id": state.get("run_id") if state else None,
                 "completed_waves": wave_number - 1,
                 "blocked_wave": wave_number,
                 "execution_mode": "local_only",
                 "paid_provider_calls": 0,
-                "waves": wave_results,
+                "waves": wave_results + [result],
             }
+
+        wave_results.append(result)
+        if state is not None:
+            state.setdefault("waves", [])
+            state["waves"] = [
+                item for item in state["waves"]
+                if item.get("wave_number") != wave_number
+            ]
+            state["waves"].append({"wave_number": wave_number, "result": result})
 
         summaries = []
         for item in result.get("results", []):
@@ -176,15 +246,40 @@ async def execute_local_agent_project(
         )
         if len(accumulated_context) > 18000:
             accumulated_context = accumulated_context[:18000]
+        if state is not None:
+            persist("running", min(wave_number + 1, 3))
 
+    if state is not None:
+        persist("completed", 3)
     return {
         "ok": True,
         "status": "all_waves_completed",
+        "run_id": state.get("run_id") if state else None,
+        "completed_waves": 3,
         "execution_mode": "local_only",
         "paid_provider_calls": 0,
         "total_agent_tasks": sum(item.get("agent_count", 0) for item in wave_results),
         "completed": sum(item.get("completed", 0) for item in wave_results),
         "failed": sum(item.get("failed", 0) for item in wave_results),
         "waves": wave_results,
-        "final_review": wave_results[-1].get("results", []),
+        "final_review": wave_results[-1].get("results", []) if wave_results else [],
     }
+
+
+async def resume_local_agent_project(
+    run_id: str,
+    *,
+    registry_store: AIRegistryStore,
+    run_store,
+    tenant_id: str = "default",
+    confirmed: bool = False,
+) -> dict:
+    """Resume a blocked run from the last fully completed wave checkpoint."""
+    return await execute_local_agent_project(
+        "",
+        registry_store=registry_store,
+        confirmed=confirmed,
+        run_store=run_store,
+        tenant_id=tenant_id,
+        resume_run_id=run_id,
+    )
