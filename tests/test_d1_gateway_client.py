@@ -205,3 +205,18 @@ def test_v2_hoosha_status_rejects_invalid_credit_amount_and_large_result():
             idempotency_key="job-1", status="submitted",
             result={"text": "x" * 9000},
         )
+
+
+def test_v2_job_reads_use_tenant_signed_post_routes():
+    paths = []
+    def handler(request):
+        paths.append(request.url.path)
+        assert request.headers["X-Mehr-Signature"]
+        return httpx.Response(200, json={"ok": True, "job": {"status": "unknown"}})
+    api = client(handler)
+    assert api.get_image_job(job_id="image-job-1")["job"]["status"] == "unknown"
+    assert api.get_hoosha_job(idempotency_key="hoosha-job-1")["job"]["status"] == "unknown"
+    assert paths == [
+        "/internal/v2/image/jobs/get",
+        "/internal/v2/hoosha/jobs/get",
+    ]
