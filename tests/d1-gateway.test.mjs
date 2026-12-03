@@ -531,3 +531,62 @@ test("v2 Hoosha rejects oversized provider result before D1 writes", async () =>
   assert.equal(response.status, 422);
   assert.equal(touched, false);
 });
+
+test("v2 Image job read is tenant-scoped and returns asset metadata", async () => {
+  const queries = [];
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          queries.push({ sql: this.sql, values: this.values });
+          return { job_id: "image-job-v2", status: "running", credits_reserved: 3 };
+        },
+        async all() {
+          queries.push({ sql: this.sql, values: this.values });
+          return { results: [{ asset_id: "asset-1", storage_key: tenant + "/assets/asset-1.webp" }] };
+        },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/image/jobs/get", {
+    body: { job_id: imageV2Payload.job_id },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.job.job_id, imageV2Payload.job_id);
+  assert.equal(body.assets.length, 1);
+  assert.ok(queries.every((query) => query.sql.includes("tenant_id=?")));
+  assert.ok(queries.every((query) => query.values[0] === tenant));
+});
+
+test("v2 Hoosha job read returns parsed result metadata within tenant boundary", async () => {
+  let query;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          query = { sql: this.sql, values: this.values };
+          return {
+            idempotency_key: hooshaV2Payload.idempotency_key,
+            status: "submitted",
+            credits_charged: 4,
+            result_json: '{"asset":"result-1"}',
+          };
+        },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/get", {
+    body: { idempotency_key: hooshaV2Payload.idempotency_key },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.job.result, { asset: "result-1" });
+  assert.equal(body.job.credits_charged, 4);
+  assert.match(query.sql, /WHERE tenant_id=\? AND idempotency_key=\?/);
+  assert.deepEqual(query.values, [tenant, hooshaV2Payload.idempotency_key]);
+});
