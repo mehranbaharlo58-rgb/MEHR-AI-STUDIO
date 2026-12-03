@@ -296,7 +296,7 @@ test("v2 Image Studio reserve writes spend, job, credits, and ledger in one D1 b
   const statements = db.statements();
   assert.equal(statements.length, 4);
   assert.match(statements[0].sql, /INSERT INTO workflow_spend_reservations/);
-  assert.match(statements[0].sql, /NOT EXISTS \\(SELECT 1 FROM image_jobs WHERE tenant_id = \\? AND job_id = \\?\\)/);
+  assert.match(statements[0].sql, /NOT EXISTS \(SELECT 1 FROM image_jobs WHERE tenant_id = \? AND job_id = \?\\)/);
   assert.match(statements[1].sql, /INSERT INTO image_jobs/);
   assert.match(statements[2].sql, /UPDATE image_credit_accounts/);
   assert.match(statements[3].sql, /INSERT INTO image_credit_ledger/);
@@ -319,7 +319,7 @@ test("v2 Hoosha reserve atomically records USD spend and consumes approval once"
   assert.equal(body.job_id, hooshaV2Payload.idempotency_key);
   assert.equal(db.statements().length, 2);
   assert.match(db.statements()[0].sql, /workflow_spend_reservations/);
-  assert.match(db.statements()[0].sql, /NOT EXISTS \\(SELECT 1 FROM hoosha_media_jobs WHERE approval_id = \\?\\)/);
+  assert.match(db.statements()[0].sql, /NOT EXISTS \(SELECT 1 FROM hoosha_media_jobs WHERE approval_id = \?\\)/);
   assert.match(db.statements()[1].sql, /INSERT INTO hoosha_media_jobs/);
 });
 
