@@ -32,7 +32,8 @@ The runtime uses these fixed values rather than tenant-editable `AIModel.model_i
 Optional settings:
 
 - `MEHR_IMAGE_STORAGE_BACKEND`: `local` (default) or `r2`; unknown values fail closed.\n- `MEHR_IMAGE_ASSET_DIR`: local asset directory; default `mehr_image_assets` (used only by the local backend).\n- For R2: install `pip install '.[r2]'`, then set `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. Create a private bucket and scope the R2 API token to that bucket with object read/write permissions. Never expose R2 credentials to the browser.
-- `MEHR_IMAGE_CREDITS_PER_IMAGE`: credits reserved per job; default `1`
+- `MEHR_IMAGE_CREDITS_PER_IMAGE`: internal credits reserved per job; default `1` (not a USD cost control)
+- `MEHR_IMAGE_PAID_GENERATION_ENABLED`: default `false`; new paid image jobs fail before credit reservation unless explicitly set to `true`. Keep it `false` until trusted per-model USD quotes, per-request maximum cost, and tenant/global daily/monthly spend ceilings are implemented and tested. Request-count limits and internal credits do not enforce monetary budgets.
 - `AI_TIMEOUT_SECONDS`: provider timeout, shared with the existing server configuration
 - Tenant API quotas (SQLite-backed, shared across processes using the same persistent volume): `MEHR_IMAGE_READ_PER_MINUTE` (default 120), `MEHR_IMAGE_GENERATE_PER_MINUTE` (default 3), and `MEHR_IMAGE_GENERATE_PER_DAY` (default 20). Exceeded limits return HTTP 429 with `Retry-After`. These are request-count limits, not a provider-spend guarantee.
 
