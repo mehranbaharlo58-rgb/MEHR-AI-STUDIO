@@ -432,9 +432,9 @@ test("v2 owner settlement requires owner token and records evidence", async () =
     actual_usd_micros: 110000, evidence_reference: "provider-invoice-2026-12",
     actor_id: "owner-1",
   };
-  const denied = await gateway.fetch(ownerReq(payload, TOKEN), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  const denied = await gateway.fetch(req("/internal/v2/spend/settle", { body: payload, token: TOKEN }), env({ DB: db, OWNER_TOKEN: ownerToken }));
   assert.equal(denied.status, 401);
-  const accepted = await gateway.fetch(ownerReq(payload, ownerToken), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  const accepted = await gateway.fetch(req("/internal/v2/spend/settle", { body: payload, token: ownerToken }), env({ DB: db, OWNER_TOKEN: ownerToken }));
   const body = await accepted.json();
   assert.equal(accepted.status, 200);
   assert.equal(body.state, "settled");
@@ -452,9 +452,9 @@ test("v2 owner settlement replay rejects conflicting evidence", async () => {
       };
     },
   };
-  const response = await gateway.fetch(ownerReq({
+  const response = await gateway.fetch(req("/internal/v2/spend/settle", { body: {
     domain: "hoosha", tenant_id: tenant, job_id: "hoosha-job-v2",
     actual_usd_micros: 100, evidence_reference: "invoice-b", actor_id: "owner-1",
-  }, ownerToken), env({ DB: db, OWNER_TOKEN: ownerToken }));
+  }, token: ownerToken }), env({ DB: db, OWNER_TOKEN: ownerToken }));
   assert.equal(response.status, 409);
 });
