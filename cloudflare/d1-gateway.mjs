@@ -234,7 +234,7 @@ export default {
           'trg_image_job_preprovider_failure_releases_credits'
         ))
       `).first();
-      const v2Ready = Number(schemaCheck?.object_count || 0) === 8;
+      const v2Ready = Number(schemaCheck?.object_count || 0) === 9;
       return reply({
         ok: true, service: "mehr-d1-staging-gateway",
         schema: v2Ready ? 2 : 1, v2_ready: v2Ready,
