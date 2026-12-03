@@ -824,3 +824,47 @@ test("v2 Image asset listing rejects invalid limits before query", async () => {
   assert.equal(response.status, 422);
   assert.equal(queried, false);
 });
+
+
+test("v2 Hoosha reconciliation candidates are tenant scoped and bounded", async () => {
+  let query;
+  const db = {
+    prepare(sql) {
+      return {
+        sql, values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { return { meta: { changes: 1 } }; },
+        async all() {
+          query = { sql: this.sql, values: this.values };
+          return { results: [{ idempotency_key: "job-1", status: "unknown" }] };
+        },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reconcile", {
+    body: { limit: 20, statuses: ["submitting", "unknown"] },
+  }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.items[0].status, "unknown");
+  assert.match(query.sql, /WHERE tenant_id=\? AND status IN \(\?,\?\)/);
+  assert.deepEqual(query.values, [tenant, "submitting", "unknown", 20]);
+});
+
+test("v2 Hoosha reconciliation rejects invalid states before D1 query", async () => {
+  let queried = false;
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1 } }; },
+        async all() { queried = true; throw new Error("must not query"); },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/v2/hoosha/jobs/reconcile", {
+    body: { statuses: ["submitted"] },
+  }), env({ DB: db }));
+  assert.equal(response.status, 422);
+  assert.equal(queried, false);
+});
