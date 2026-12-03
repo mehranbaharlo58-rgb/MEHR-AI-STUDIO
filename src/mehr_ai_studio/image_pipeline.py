@@ -302,6 +302,11 @@ class ImageGenerationManager:
                 model_id=job["provider_model_id"], prompt=job["prompt"],
                 response_format="b64_json",
             )
+            # This pipeline currently reserves credits for exactly one image.
+            # Never settle a job with zero outputs or silently undercharge a
+            # provider response containing multiple outputs.
+            if not isinstance(result.outputs, tuple) or len(result.outputs) != 1:
+                raise ImagePipelineError("provider_output_count_mismatch")
             for output in result.outputs:
                 if not output.b64_json:
                     raise ImagePipelineError("adapter did not return base64 image data")
