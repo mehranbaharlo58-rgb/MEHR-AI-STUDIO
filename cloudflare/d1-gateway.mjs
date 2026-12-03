@@ -308,6 +308,7 @@ export default {
       if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
       const signed = await readSignedTenantJson(request, env, env.DB, tenantId, url.pathname);
       if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
+      if (signed.error === "tenant_request_replay") return reply({ ok: false, error: signed.error }, 409);
       if (signed.error) return reply({ ok: false, error: signed.error }, 401);
       const body = signed.body;
       if (!body || typeof body !== "object" || Array.isArray(body)
@@ -325,6 +326,7 @@ export default {
     if (!ID_RE.test(tenantId)) return reply({ ok: false, error: "invalid_tenant" }, 400);
     const signed = await readSignedTenantJson(request, env, env.DB, tenantId, url.pathname);
     if (signed.error === "request_too_large") return reply({ ok: false, error: signed.error }, 413);
+    if (signed.error === "tenant_request_replay") return reply({ ok: false, error: signed.error }, 409);
     if (signed.error) return reply({ ok: false, error: signed.error }, 401);
     const body = signed.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
