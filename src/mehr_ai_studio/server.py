@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from mcp.server.fastmcp import FastMCP
 
 from . import __version__
-from .agent_runtime import execute_local_agent_wave
+from .agent_runtime import execute_local_agent_project, execute_local_agent_wave
 from .agent_team import build_project_plan, list_agents
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
@@ -66,6 +66,28 @@ async def execute_project_agent_wave(
         )
     except ValueError as exc:
         return {"ok": False, "error": "invalid_agent_wave_request", "message": str(exc)}
+
+
+@app.tool()
+async def run_project_agent_team(
+    goal: str,
+    context: str = "",
+    confirm_local_execution: bool = False,
+) -> dict:
+    """Run all three local-only agent waves with sequential context handoff.
+
+    Requires explicit confirmation. No hosted/paid provider calls, code changes,
+    purchases, or deployments are performed by this tool.
+    """
+    try:
+        return await execute_local_agent_project(
+            goal,
+            registry_store=ai_registry,
+            context=context,
+            confirmed=confirm_local_execution,
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": "invalid_agent_project_request", "message": str(exc)}
 
 
 @app.tool()
