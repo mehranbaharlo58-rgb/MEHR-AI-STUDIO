@@ -16,15 +16,16 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 3. Review both `cloudflare/d1-migrations/0001_initial.sql` and `0002_domain_workflows.sql` before applying them.
 4. Apply v1 and then v2, in order, only to the isolated staging database. Verify v1 tables plus `image_credit_accounts`, `image_credit_ledger`, `image_jobs`, `image_assets`, `hoosha_media_jobs`, and `workflow_spend_reservations` exist.
 5. Create three independent random secrets of at least 32 characters. Store the application-to-Worker bearer token as `GATEWAY_TOKEN`, the tenant-request HMAC key as `TENANT_SIGNING_SECRET`, and the owner settlement token as `OWNER_TOKEN` on the staging Worker. Keep all three server-only; never paste them into ChatGPT, GitHub source, a browser, or a public issue.
-6. Configure staging-only numeric budget variables. Start with deliberately small limits. Never set unlimited values.
+6. Configure staging-only numeric budget variables. The v1 gateway uses `MAX_REQUEST_USD_MICROS`, `TENANT_DAILY_USD_MICROS`, `TENANT_MONTHLY_USD_MICROS`, `GLOBAL_DAILY_USD_MICROS`, and `GLOBAL_MONTHLY_USD_MICROS`. The v2 routes use `V2_MAX_REQUEST_USD_MICROS`, `V2_TENANT_DAILY_USD_MICROS`, `V2_TENANT_MONTHLY_USD_MICROS`, `V2_GLOBAL_DAILY_USD_MICROS`, and `V2_GLOBAL_MONTHLY_USD_MICROS`. Defaults are deliberately low; set explicit staging values and never use unlimited values.
 7. Deploy only the dedicated Worker using the staging Wrangler environment after explicit owner approval.
-8. Verify authenticated `GET /internal/health` returns `{"ok":true,"service":"mehr-d1-staging-gateway","schema":1}`; verify unauthenticated requests return 401.
+8. Verify authenticated `GET /internal/health` returns `schema:2` and `v2_ready:true` only after all six v2 tables and both credit-accounting triggers exist; before v2 migration it reports `schema:1` and `v2_ready:false`. Verify unauthenticated requests return 401.
 9. Provision the first tenant using a reviewed owner-only procedure. The gateway intentionally has no public tenant-creation endpoint.
 10. Use the typed v2 endpoints only after schema v2 is present: `/internal/v2/image/jobs/reserve`, `/internal/v2/image/jobs/status`, `/internal/v2/image/assets/record`, `/internal/v2/hoosha/jobs/reserve`, `/internal/v2/hoosha/jobs/status`, and `/internal/v2/reconciliation/spend`. Tenant routes require the application bearer token, tenant header, and HMAC signature.
 11. Image asset bytes must be uploaded to the tenant's configured object store before calling `/internal/v2/image/assets/record`. That route records metadata and finalizes the image job as `succeeded`; do not mark image jobs succeeded through the status route.
 12. Use `/internal/v2/spend/settle` only with the separate owner token, domain, tenant, job ID, actual USD micros, evidence reference, and actor ID. Identical replay is idempotent; conflicting replay is rejected.
 13. Provision an active tenant and, only after an owner-approved credit allocation, its `image_credit_accounts` row. Do not invent or grant credits during technical setup.
-14. Run integration tests for reserve rollback, duplicate idempotency, tenant isolation, concurrent ceilings, asset metadata recovery, and unknown-cost retention before connecting either application.
+14. Use `/internal/v2/image/jobs/get` and `/internal/v2/hoosha/jobs/get` to reconcile ambiguous outcomes; never resubmit a paid job solely because the client timed out.
+15. Run integration tests for reserve rollback, duplicate idempotency, tenant isolation, concurrent ceilings, asset metadata recovery, and unknown-cost retention before connecting either application.
 
 ## Required technical gates before integration
 - Verify Wrangler config with the repository's pinned Wrangler version.
