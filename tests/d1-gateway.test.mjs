@@ -162,7 +162,7 @@ test("owner settlement records actual cost and evidence", async () => {
         sql,
         bind(...values) { this.values = values; return this; },
         async first() { return { state: "unknown", actual_usd_micros: null, evidence_ref: null, settled_by: null }; },
-        async run() { update = { sql: this.sql, values: this.values }; return { meta: { changes: 2 } }; },
+        async run() { update = { sql: this.sql, values: this.values }; return { meta: { changes: 1 } }; },
       };
     },
   };
@@ -622,7 +622,7 @@ test("v2 owner credit grant requires owner token and inserts an auditable ledger
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
-        async run() { inserted = { sql: this.sql, values: this.values }; return { meta: { changes: 1 } }; },
+        async run() { inserted = { sql: this.sql, values: this.values }; return { meta: { changes: 2 } }; },
       };
     },
   };
