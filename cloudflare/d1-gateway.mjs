@@ -4,7 +4,7 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 };
 const MAX_BODY_BYTES = 16 * 1024;
-const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;\nconst NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$/;
 
 function reply(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -137,7 +137,7 @@ export default {
       return reply({ ok: false, error: "invalid_json" }, 400);
     }
     const required = ["job_id", "idempotency_key", "request_hash", "tool", "provider", "model"];
-    if (required.some((key) => typeof body[key] !== "string" || !ID_RE.test(body[key]))) {
+    if (required.some((key) => typeof body[key] !== "string" || !(["provider", "model", "tool"].includes(key) ? NAME_RE : ID_RE).test(body[key]))) {
       return reply({ ok: false, error: "invalid_job_fields" }, 422);
     }
     return reserveJob(env.DB, tenantId, body, env);
