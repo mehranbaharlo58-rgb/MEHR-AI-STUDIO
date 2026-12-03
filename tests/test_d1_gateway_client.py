@@ -165,6 +165,8 @@ def test_v2_client_rejects_unsafe_asset_keys_and_unconfirmed_failure():
         )
     with pytest.raises(ValueError, match="pre-provider"):
         api.update_image_job_status(job_id="job-1", status="failed", failure_confirmed=True)
+    with pytest.raises(ValueError, match="invalid image job status"):
+        api.update_image_job_status(job_id="job-1", status="succeeded")
     with pytest.raises(ValueError, match="SHA-256"):
         api.reserve_hoosha_job(
             idempotency_key="job-1", approval_id="approval-1",
