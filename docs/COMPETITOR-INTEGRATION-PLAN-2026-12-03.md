@@ -100,3 +100,46 @@ Before enabling customer billing:
 ## Current conclusion
 
 The highest-value first integration is a bounded LiveKit Agents runtime proof, because MEHR already has the token issuer and realtime contracts but lacks a proven end-to-end session runtime in the inspected source. The second decision is provider adapter consolidation. Avoid adopting multiple overlapping frameworks at once.
+
+
+## Upstream implementation patterns inspected
+
+The following upstream example files were inspected directly to move beyond repository-level comparisons:
+
+- LiveKit Agents: `examples/expressive_agent/agent.py`, `examples/frontdesk/agent.py`, and `examples/avatar/agent.py`.
+- Pipecat: `examples/getting-started/06-voice-agent.py` and `examples/realtime/realtime-azure-voice-live.py`.
+- LiteLLM: `litellm/router.py`.
+- ComfyUI: `server.py`.
+
+### LiveKit Agents pattern
+
+The LiveKit examples compose an `AgentServer`, `AgentSession`, and typed `Agent` with explicit STT, LLM, and TTS services. The expressive-agent example configures turn detection, adaptive interruption, and preemptive generation. The front-desk example demonstrates async function tools, tool errors, stateful user data, and evaluation judges. The avatar example shows a separate avatar session lifecycle and RPC-controlled actions.
+
+MEHR should map this to a provider-neutral session contract and an isolated LiveKit adapter. Keep tenant authorization, consent, session limits, and tool permission checks in MEHR's own boundary. Do not copy example business logic or hard-code the example's external providers.
+
+### Pipecat pattern
+
+The Pipecat voice example uses a linear processor pipeline:
+transport input → STT → user context aggregator → LLM → TTS → transport output → assistant context aggregator.
+It supports multiple transports, including LiveKit, and runs the pipeline under a worker lifecycle with connection/disconnection handlers. Its realtime example also demonstrates function-call callbacks and a realtime voice service.
+
+This is a strong alternative architecture if MEHR needs transport portability or a transparent processor graph. Do not add Pipecat alongside LiveKit Agents in the first production path; implement the same MEHR session contract against one runtime, then compare measured latency, interruption quality, camera support, operational complexity, and provider cost.
+
+### LiteLLM Router pattern
+
+The inspected Router interface exposes deployment pools, retries, fallbacks, cooldowns, health checks, routing strategies, concurrency limits, and budget-related configuration. This is materially broader than the current MEHR connector adapter. However, the router file alone does not establish that every feature is available under the core MIT license; enterprise paths and dependencies require a scoped license review. Start with a minimal adapter proof, not the full proxy product.
+
+### ComfyUI job pattern
+
+The inspected server source includes job status lookup, queue inspection, cancellation, and workflow metadata handling. This supports an external-worker design: MEHR submits a validated workflow, persists an external job ID, polls or receives completion events, verifies output files, then settles credits. ComfyUI must not be trusted as the accounting authority; MEHR owns reservations and ledger transitions.
+
+## Runtime spike decision
+
+The first implementation spike should answer five measurable questions before any production integration:
+1. Can an authenticated MEHR session create and close a LiveKit AgentSession without exposing provider credentials?
+2. Can the selected voice provider support Persian speech recognition and synthesis at acceptable quality and latency?
+3. Can the chosen model accept camera frames or sampled images in the exact mode requested by the user?
+4. Are interruption, reconnect, cancellation, and tool-call authorization reliable?
+5. What is the measured per-minute cost and what fallback behavior occurs when a provider is unavailable?
+
+No answer should be marked passed until there is test output or a dated, reproducible live smoke-test record.
