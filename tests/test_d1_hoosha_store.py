@@ -160,3 +160,57 @@ def test_job_read_requires_complete_identity_fields():
     store = D1HooshaJobStore(client)
     with pytest.raises(D1HooshaStoreError, match="missing_required_fields"):
         asyncio.run(store.get("tenant-a", "idem-1"))
+
+
+
+def test_update_omits_non_json_sdk_result_instead_of_failing_after_provider_acceptance():
+    class SDKResult:
+        content = [object()]
+
+    client = FakeD1Client()
+    store = D1HooshaJobStore(client)
+    job = sample_job()
+    submitted = MediaJob(**{
+        **job.__dict__,
+        "status": "submitted",
+        "provider_generation_id": "generation-123",
+        "result": SDKResult(),
+    })
+    asyncio.run(store.update(submitted))
+    _, payload = client.calls[0]
+    assert payload["status"] == "submitted"
+    assert payload["provider_generation_id"] == "generation-123"
+    assert "result" not in payload
+
+
+def test_update_persists_bounded_structured_content_only():
+    class SDKResult:
+        structuredContent = {"generation_id": "generation-123", "state": "done"}
+
+    client = FakeD1Client()
+    store = D1HooshaJobStore(client)
+    job = sample_job()
+    submitted = MediaJob(**{**job.__dict__, "status": "submitted", "result": SDKResult()})
+    asyncio.run(store.update(submitted))
+    assert client.calls[0][1]["result"] == {
+        "generation_id": "generation-123", "state": "done"
+    }
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("expected_credits", True),
+        ("expected_credits", "12"),
+        ("credits_charged", True),
+        ("credits_charged", -1),
+        ("status", "complete"),
+        ("approval_id", ""),
+    ],
+)
+def test_job_read_rejects_malformed_typed_fields(field, value):
+    client = FakeD1Client()
+    client.job[field] = value
+    store = D1HooshaJobStore(client)
+    with pytest.raises(D1HooshaStoreError, match="d1_job_record_invalid"):
+        asyncio.run(store.get("tenant-a", "idem-1"))
