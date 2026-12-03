@@ -605,9 +605,12 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
   assert.equal(response.status, 201);
   assert.equal(body.job_status, "succeeded");
   assert.equal(statements.length, 3);
-  assert.match(statements[0].sql, /INSERT OR IGNORE INTO image_assets/);
-  assert.match(statements[1].sql, /UPDATE image_jobs SET status='succeeded'/);
+  assert.match(statements[0].sql, /INSERT INTO image_assets/);
+  assert.doesNotMatch(statements[0].sql, /INSERT OR IGNORE/);
+  assert.match(statements[0].sql, /CASE WHEN EXISTS/);
+  assert.match(statements[1].sql, /UPDATE image_jobs SET status=CASE WHEN/);
   assert.match(statements[1].sql, /SELECT COUNT\(\*\) FROM image_assets/);
+  assert.match(statements[1].sql, /ELSE 'blocked' END/);
   assert.match(statements[2].sql, /state='unknown'/);
 });
 test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
