@@ -106,11 +106,18 @@ class D1HooshaJobStore:
             pricing_version=usd_quote.pricing_version,
             pricing_source=usd_quote.pricing_source,
         )
-        if not isinstance(result, Mapping) or result.get("ok") is not True:
+        if (
+            not isinstance(result, Mapping)
+            or result.get("ok") is not True
+            or result.get("job_id") != job.idempotency_key
+        ):
             raise D1HooshaStoreError("d1_reservation_response_invalid")
+        status = result.get("status")
         if result.get("reused") is True:
+            if status not in {"prepared", "submitting", "unknown", "submitted", "failed"}:
+                raise D1HooshaStoreError("d1_reservation_response_invalid")
             return False
-        if result.get("status") != "prepared":
+        if status != "prepared":
             raise D1HooshaStoreError("d1_reservation_not_prepared")
         return True
 
