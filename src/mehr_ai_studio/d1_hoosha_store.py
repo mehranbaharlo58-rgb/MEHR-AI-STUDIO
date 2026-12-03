@@ -168,6 +168,10 @@ class D1HooshaJobStore:
         return self._to_job(tenant_id, job_data)
 
     async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
+        # Keep the adapter contract aligned with the Worker route's hard cap.
+        # Reject invalid input locally instead of making a request that must fail.
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise D1HooshaStoreError("invalid_reconciliation_limit")
         result = await asyncio.to_thread(
             self._client.list_hoosha_reconciliation_candidates, limit=limit
         )
