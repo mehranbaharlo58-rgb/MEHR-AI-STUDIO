@@ -281,7 +281,7 @@ class D1GatewayClient:
         seen: set[str] = set()
         for asset in assets:
             if not isinstance(asset, dict):
-                raise ValueError("each image asset must be an object")
+                raise TypeError("each image asset must be an object")
             asset_id = asset.get("asset_id")
             storage_key = asset.get("storage_key")
             mime_type = asset.get("mime_type")
