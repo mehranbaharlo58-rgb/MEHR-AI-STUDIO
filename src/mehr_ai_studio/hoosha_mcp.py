@@ -440,6 +440,41 @@ class SQLiteDurableJobStore:
             failure_code=row["failure_code"],
         )
 
+    def list_spend_reconciliation(self, limit: int = 50) -> list[dict[str, Any]]:
+        with closing(self._connect()) as db:
+            return SQLiteHooshaSpendBudget(
+                # Limits are not needed to read the pending queue.
+                __import__("mehr_ai_studio.hoosha_spend", fromlist=["HooshaSpendLimits"]).HooshaSpendLimits(
+                    1, 1, 1, 1, 1
+                )
+            ).list_pending(db, limit)
+
+    def settle_spend(
+        self, *, tenant_id: str, job_id: str, actual_usd_micros: int,
+        evidence_reference: str, actor_id: str,
+    ) -> dict[str, Any]:
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            budget = SQLiteHooshaSpendBudget(
+                __import__("mehr_ai_studio.hoosha_spend", fromlist=["HooshaSpendLimits"]).HooshaSpendLimits(
+                    1, 1, 1, 1, 1
+                )
+            )
+            budget.ensure_schema(db)
+            result = budget.settle_on(
+                db, tenant_id=tenant_id, job_id=job_id,
+                actual_usd_micros=actual_usd_micros,
+                evidence_reference=evidence_reference, actor_id=actor_id,
+            )
+            db.commit()
+            return result
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
     async def list_reconciliation_candidates(self, limit: int = 100) -> list[MediaJob]:
         if isinstance(limit, bool) or not isinstance(limit, int):
             raise TypeError("limit must be an integer")
