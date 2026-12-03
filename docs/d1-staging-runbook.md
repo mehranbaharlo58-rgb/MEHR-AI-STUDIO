@@ -13,16 +13,18 @@ This is a staging-only gateway foundation. It is not connected to Image Studio o
 ## Owner-only actions after code review and CI pass
 1. Open Cloudflare Dashboard → Workers & Pages → D1 → `mehr-ai-studio-staging-isolated`.
 2. Confirm the database name and UUID match the isolated staging database; do not select `mehr-ai-studio-customers-dev` or any production database.
-3. Review the migration `cloudflare/d1-migrations/0001_initial.sql` before applying it.
-4. Apply the migration only to the isolated staging database. Verify tables `tenants`, `jobs`, and `spend_reservations` exist.
+3. Review both `cloudflare/d1-migrations/0001_initial.sql` and `0002_domain_workflows.sql` before applying them.
+4. Apply v1 and then v2, in order, only to the isolated staging database. Verify v1 tables plus `image_credit_accounts`, `image_credit_ledger`, `image_jobs`, `image_assets`, `hoosha_media_jobs`, and `workflow_spend_reservations` exist.
 5. Create three independent random secrets of at least 32 characters. Store the application-to-Worker bearer token as `GATEWAY_TOKEN`, the tenant-request HMAC key as `TENANT_SIGNING_SECRET`, and the owner settlement token as `OWNER_TOKEN` on the staging Worker. Keep all three server-only; never paste them into ChatGPT, GitHub source, a browser, or a public issue.
 6. Configure staging-only numeric budget variables. Start with deliberately small limits. Never set unlimited values.
 7. Deploy only the dedicated Worker using the staging Wrangler environment after explicit owner approval.
 8. Verify authenticated `GET /internal/health` returns `{"ok":true,"service":"mehr-d1-staging-gateway","schema":1}`; verify unauthenticated requests return 401.
 9. Provision the first tenant using a reviewed owner-only procedure. The gateway intentionally has no public tenant-creation endpoint.
-10. Use `POST /internal/v1/jobs/status` with the application token and tenant header for the guarded transitions: prepared→submitting→unknown/submitted/failed. A failed result requires `failure_confirmed=true`; only then may its reservation be released. Unknown outcomes remain charged.
-11. Use `POST /internal/v1/spend/settle` only with the separate owner token, actual USD micros, evidence reference, and actor ID. Identical replay is idempotent; conflicting replay is rejected.
-12. Run integration tests for reservation rollback, duplicate idempotency, tenant isolation, concurrent ceilings, and unknown-cost retention before connecting either application.
+10. Use the typed v2 endpoints only after schema v2 is present: `/internal/v2/image/jobs/reserve`, `/internal/v2/image/jobs/status`, `/internal/v2/image/assets/record`, `/internal/v2/hoosha/jobs/reserve`, `/internal/v2/hoosha/jobs/status`, and `/internal/v2/reconciliation/spend`. Tenant routes require the application bearer token, tenant header, and HMAC signature.
+11. Image asset bytes must be uploaded to the tenant's configured object store before calling `/internal/v2/image/assets/record`. That route records metadata and finalizes the image job as `succeeded`; do not mark image jobs succeeded through the status route.
+12. Use `/internal/v2/spend/settle` only with the separate owner token, domain, tenant, job ID, actual USD micros, evidence reference, and actor ID. Identical replay is idempotent; conflicting replay is rejected.
+13. Provision an active tenant and, only after an owner-approved credit allocation, its `image_credit_accounts` row. Do not invent or grant credits during technical setup.
+14. Run integration tests for reserve rollback, duplicate idempotency, tenant isolation, concurrent ceilings, asset metadata recovery, and unknown-cost retention before connecting either application.
 
 ## Required technical gates before integration
 - Verify Wrangler config with the repository's pinned Wrangler version.
@@ -60,4 +62,4 @@ headers = {
 response = requests.post(gateway_url, data=body, headers=headers, timeout=15)
 response.raise_for_status()
 ```
-The helper signs the raw-body SHA-256 digest and uses the same newline-delimited canonical format as the Worker. Keep both secrets in backend environment/secret storage only. This helper is not yet wired into Image Studio or Hoosha; that integration remains a separate release gate.
+The helper signs the raw-body SHA-256 digest and uses the same newline-delimited canonical format as the Worker. Keep both secrets in backend environment/secret storage only. The Python client now contains typed v2 methods, but Image Studio and Hoosha runtime callers are not yet wired to them; that integration remains a separate release gate.
