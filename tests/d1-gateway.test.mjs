@@ -590,3 +590,18 @@ test("v2 Hoosha job read returns parsed result metadata within tenant boundary",
   assert.match(query.sql, /WHERE tenant_id=\? AND idempotency_key=\?/);
   assert.deepEqual(query.values, [tenant, hooshaV2Payload.idempotency_key]);
 });
+
+test("health reports v2 readiness only when all six tables and both triggers exist", async () => {
+  const db = {
+    prepare() {
+      return {
+        async first() { return { object_count: 8 }; },
+      };
+    },
+  };
+  const response = await gateway.fetch(req("/internal/health", { method: "GET" }), env({ DB: db }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.schema, 2);
+  assert.equal(body.v2_ready, true);
+});
