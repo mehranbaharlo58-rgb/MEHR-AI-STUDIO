@@ -6,6 +6,7 @@ on:
       - "tests/cloudflare-worker.test.mjs"
       - "tests/d1-gateway.test.mjs"
       - "tests/d1-local-smoke.sql"
+      - "tests/d1-legacy-staging-setup.sql"
       - "tests/d1-worker-integration.mjs"
       - "tests/ui-script.test.mjs"
       - "ui/**"
@@ -41,6 +42,9 @@ jobs:
       - name: Validate isolated staging Worker config without deploying
         run: |
           npx --yes wrangler@4.170.0 deploy --dry-run --config wrangler.d1-staging.jsonc --env staging
+      - name: Reproduce the existing staging tenant schema before migrations
+        run: |
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --file tests/d1-legacy-staging-setup.sql
       - name: Apply D1 migrations to an ephemeral local database
         run: |
           npx --yes wrangler@4.170.0 d1 migrations apply mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging
@@ -73,7 +77,7 @@ jobs:
             rm -f .dev.vars.staging
           }
           trap cleanup EXIT
-          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "INSERT INTO tenants(tenant_id,status) VALUES ('ci-tenant-a','active'),('ci-tenant-b','active'),('ci-tenant-concurrency','active'),('ci-tenant-image-failure','active');"
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "INSERT INTO tenants(tenant_id,label,status) VALUES ('ci-tenant-a','CI tenant A','active'),('ci-tenant-b','CI tenant B','active'),('ci-tenant-concurrency','CI concurrency tenant','active'),('ci-tenant-image-failure','CI image failure tenant','active');"
           npx --yes wrangler@4.170.0 dev --local --config wrangler.d1-staging.jsonc --env staging --ip 127.0.0.1 --port 8787 --persist-to .wrangler/d1-ci > /tmp/mehr-d1-worker.log 2>&1 &
           echo $! > /tmp/mehr-d1-worker.pid
           node tests/d1-worker-integration.mjs || { cat /tmp/mehr-d1-worker.log; exit 1; }
