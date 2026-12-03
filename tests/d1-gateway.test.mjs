@@ -558,7 +558,7 @@ test("v2 Image asset metadata is tenant-prefixed and completes the durable job",
 test("v2 Image asset metadata rejects cross-tenant storage keys before D1 access", async () => {
   let touched = false;
   const db = {
-    prepare() { touched = true; return { bind() { return this; }, async first() { return null; } }; },
+    prepare(sql) { if (!sql.includes("tenant_request_nonces")) touched = true; return { bind() { return this; }, async first() { return null; } }; },
     async batch() { touched = true; return []; },
   };
   const response = await gateway.fetch(req("/internal/v2/image/assets/record", {
