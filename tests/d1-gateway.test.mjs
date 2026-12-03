@@ -325,6 +325,7 @@ test("v2 Hoosha reserve atomically records USD spend and consumes approval once"
   assert.match(db.statements()[0].sql, /NOT EXISTS \(SELECT 1 FROM hoosha_media_jobs WHERE approval_id = \?\)/);
   assert.ok(db.statements()[0].values.includes(hooshaV2Payload.approval_id));
   assert.match(db.statements()[1].sql, /INSERT INTO hoosha_media_jobs/);
+  assert.match(db.statements()[1].sql, /CASE WHEN EXISTS[\s\S]*ELSE 'blocked' END/);
 });
 
 test("v2 Hoosha idempotency replay returns existing job without another batch", async () => {
