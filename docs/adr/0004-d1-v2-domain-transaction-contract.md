@@ -59,13 +59,15 @@ The Worker does not validate or mint approval receipts. The trusted application 
 
 - `POST /internal/v2/image/jobs/reserve`
 - `POST /internal/v2/image/jobs/status`
+- `POST /internal/v2/image/jobs/get` (tenant-scoped recovery read, including asset metadata)
 - `POST /internal/v2/image/assets/record`
 - `POST /internal/v2/hoosha/jobs/reserve`
-- `POST /internal/v2/hoosha/jobs/status`
+- `POST /internal/v2/hoosha/jobs/status` (persists provider result and actual credits charged)
+- `POST /internal/v2/hoosha/jobs/get` (tenant-scoped recovery read)
 - `POST /internal/v2/reconciliation/spend` (tenant-scoped signed query; returns at most 100 records)
 - `POST /internal/v2/spend/settle` (owner-only bearer token; actual cost, evidence, actor, and idempotent replay)
 
-Image Studio success is finalized only by `/internal/v2/image/assets/record`, which records tenant-prefixed object metadata and moves the job to `succeeded` in one D1 batch. The ordinary image status route cannot mark a job succeeded without asset metadata. The Python `D1GatewayClient` now exposes typed methods for Image Studio reserve/status/assets, Hoosha reserve/status (including provider result and charged-credit metadata), and tenant spend reconciliation.
+Image Studio success is finalized only by `/internal/v2/image/assets/record`, which records tenant-prefixed object metadata and moves the job to `succeeded` in one D1 batch. The ordinary image status route cannot mark a job succeeded without asset metadata. The Python `D1GatewayClient` now exposes typed methods for Image Studio reserve/status/assets/read, Hoosha reserve/status/read (including provider result and charged-credit metadata), and tenant spend reconciliation. The authenticated health endpoint reports v2 readiness only when all six v2 tables and both accounting triggers are present.
 
 No generic SQL endpoint, arbitrary table name, caller-controlled SQL, or client-side secret is permitted. Every tenant-scoped route requires the existing HMAC contract and a server-only gateway token. Owner settlement remains separately authenticated.
 
