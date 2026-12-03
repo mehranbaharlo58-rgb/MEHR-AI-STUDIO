@@ -5,6 +5,7 @@ from mcp.server.fastmcp import FastMCP
 
 from . import __version__
 from .agent_team import build_project_plan, list_agents
+from .agent_runtime import execute_local_agent_wave
 from .ai_registry_store import AIRegistryStore
 from .ai_stack import AIExecutionManager, AIModel, AIRegistry, MatchRequest
 from .catalog import seed_ai_catalog as seed_catalog_records
@@ -41,6 +42,30 @@ def plan_project_agent_tasks(goal: str, context: str = "") -> dict:
     except ValueError as exc:
         return {"ok": False, "error": "invalid_plan_request", "message": str(exc)}
 
+
+
+@app.tool()
+async def execute_project_agent_wave(
+    goal: str,
+    wave_number: int = 1,
+    context: str = "",
+    confirm_local_execution: bool = False,
+) -> dict:
+    """Execute one specialist wave through registered loopback-only local models.
+
+    No hosted provider, paid API, purchase, or production action is available
+    through this tool. Set confirm_local_execution=true to authorize local inference.
+    """
+    try:
+        return await execute_local_agent_wave(
+            goal,
+            registry_store=ai_registry,
+            wave_number=wave_number,
+            context=context,
+            confirmed=confirm_local_execution,
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": "invalid_agent_wave_request", "message": str(exc)}
 
 
 @app.tool()
