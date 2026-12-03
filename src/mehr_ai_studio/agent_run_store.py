@@ -122,6 +122,38 @@ class AgentRunStore:
                 raise KeyError("agent_run_not_found")
         return payload
 
+    def claim_blocked_run(
+        self,
+        run_id: str,
+        tenant_id: str = _DEFAULT_TENANT_ID,
+    ) -> dict[str, Any] | None:
+        """Atomically claim a blocked run so two callers cannot resume it twice."""
+        tenant = self._tenant(tenant_id)
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ValueError("run_id is required")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT payload FROM agent_runs WHERE tenant_id=? AND run_id=?",
+                (tenant, run_id.strip()),
+            ).fetchone()
+            if row is None:
+                return None
+            run = json.loads(row["payload"])
+            if run.get("status") != "blocked":
+                return None
+            now = datetime.now(UTC).isoformat()
+            run["status"] = "running"
+            run["error"] = None
+            run["updated_at"] = now
+            serialized = json.dumps(run, ensure_ascii=False, sort_keys=True)
+            db.execute(
+                """UPDATE agent_runs SET status='running',updated_at=?,payload=?
+                   WHERE tenant_id=? AND run_id=? AND status='blocked'""",
+                (now, serialized, tenant, run_id.strip()),
+            )
+            return run
+
     def read_run(
         self,
         run_id: str,
