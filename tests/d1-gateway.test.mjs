@@ -381,7 +381,7 @@ test("v2 Hoosha unknown outcome does not release spend", async () => {
   }), env({ DB: db }));
   assert.equal(response.status, 200);
   assert.equal(db.statements().length, 3);
-  assert.doesNotMatch(db.statements()[1].sql, /state='released'/);
+  assert.ok(db.statements()[1].values.includes(0));
   assert.match(db.statements()[2].sql, /state='unknown'/);
 });
 
