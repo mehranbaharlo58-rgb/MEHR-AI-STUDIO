@@ -1,0 +1,122 @@
+"""Version-aware handle indexing and reference audit for LibreDWG JSON.
+
+Only known handle-reference field names are interpreted as references. Other
+arrays (including coordinate arrays) are never guessed to be handles.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+_REFERENCE_FIELDS = frozenset({
+    "ownerhandle", "layer", "ltype", "material", "shadow", "plotstyle",
+    "full_visualstyle", "face_visualstyle", "edge_visualstyle",
+    "block_header", "xdicobjhandle", "color.handle",
+})
+
+
+def _object_handle(record: dict[str, Any]) -> str | None:
+    raw = record.get("handle")
+    if isinstance(raw, list) and len(raw) == 3:
+        value = raw[2]
+    elif isinstance(raw, (str, int)) and not isinstance(raw, bool):
+        value = raw
+    else:
+        return None
+    text = str(value).strip().upper()
+    return text or None
+
+
+def _reference_target(value: Any, version: str | None) -> str | None:
+    """Extract absolute target handle from a serialized reference.
+
+    R13+ references use [code, size, value, absolute_ref]. R11/R12
+    references use [size, r11_index, absolute_ref]. Null references are
+    represented by zero absolute_ref and are ignored.
+    """
+    if not isinstance(value, list):
+        return None
+    if version in {"AC1002", "AC1003", "AC1004"}:
+        if len(value) != 3:
+            return None
+        absolute = value[2]
+    else:
+        if len(value) != 4:
+            return None
+        absolute = value[3]
+    if isinstance(absolute, bool) or not isinstance(absolute, int) or absolute <= 0:
+        return None
+    return format(absolute, "X")
+
+
+def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Index object handles and audit known serialized handle-reference fields."""
+    fileheader = parsed.get("FILEHEADER")
+    version = fileheader.get("version") if isinstance(fileheader, dict) else None
+    objects = parsed.get("OBJECTS")
+    if not isinstance(objects, list):
+        return {
+            "object_handle_index_count": 0,
+            "records_without_object_handle_count": 0,
+            "handle_reference_count": 0,
+            "resolved_handle_reference_count": 0,
+            "unresolved_handle_reference_count": 0,
+            "unresolved_handle_references": [],
+        }
+
+    handle_index: dict[str, int] = {}
+    records_without_handle = 0
+    duplicate_handles: set[str] = set()
+    for index, record in enumerate(objects):
+        if not isinstance(record, dict):
+            continue
+        handle = _object_handle(record)
+        if handle is None:
+            records_without_handle += 1
+            continue
+        if handle in handle_index:
+            duplicate_handles.add(handle)
+        else:
+            handle_index[handle] = index
+
+    references: list[dict[str, Any]] = []
+
+    def walk(value: Any, path: str, owner_index: int) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                child_path = f"{path}.{key}" if path else str(key)
+                normalized_key = str(key).lower()
+                if normalized_key in _REFERENCE_FIELDS:
+                    target = _reference_target(child, version)
+                    if target is not None:
+                        references.append({
+                            "source_object_index": owner_index,
+                            "field": child_path,
+                            "target_handle": target,
+                            "resolved": target in handle_index,
+                        })
+                walk(child, child_path, owner_index)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                walk(child, f"{path}[{index}]", owner_index)
+
+    for index, record in enumerate(objects):
+        if isinstance(record, dict):
+            walk(record, "", index)
+
+    unresolved = [item for item in references if not item["resolved"]]
+    return {
+        "object_handle_index_count": len(handle_index),
+        "records_without_object_handle_count": records_without_handle,
+        "duplicate_object_handles": sorted(duplicate_handles),
+        "handle_reference_count": len(references),
+        "resolved_handle_reference_count": len(references) - len(unresolved),
+        "unresolved_handle_reference_count": len(unresolved),
+        "unresolved_handle_references": unresolved[:200],
+        "unresolved_reference_list_truncated": len(unresolved) > 200,
+        "handle_reference_version_mode": (
+            "R11-R12-three-element" if version in {"AC1002", "AC1003", "AC1004"}
+            else "R13+-four-element" if isinstance(version, str) and version.startswith("AC")
+            else "unknown-version-four-element-default"
+        ),
+    }
