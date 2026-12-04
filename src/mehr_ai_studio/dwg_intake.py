@@ -72,7 +72,7 @@ def analyze_dwg_file(
             resolved,
             "--format",
             "JSON",
-            "--output",
+            "-o",
             str(output_path),
             str(path.resolve()),
         ]
