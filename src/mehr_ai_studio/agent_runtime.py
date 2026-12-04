@@ -101,10 +101,11 @@ async def execute_local_agent_wave(
         first = execution["results"][-1]
         generated_text = first["result"]["text"]
         max_output_chars = 12000
+        truncation_marker = "\\n[Output truncated at 12,000 characters for bounded storage.]"
         if len(generated_text) > max_output_chars:
             generated_text = (
-                generated_text[:max_output_chars]
-                + "\\n[Output truncated at 12,000 characters for bounded storage.]"
+                generated_text[: max_output_chars - len(truncation_marker)]
+                + truncation_marker
             )
         return {
             "model_id": execution["selected_model_id"],
