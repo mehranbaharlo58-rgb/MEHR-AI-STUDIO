@@ -58,6 +58,10 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     assert calls[0][1]["shell"] is False
     assert calls[0][1]["timeout"] == 60
     assert calls[0][0][1:4] == ["--format", "JSON", "-o"]
+    staged_input = Path(calls[0][0][-1])
+    assert staged_input.name == "source.dwg"
+    assert staged_input.parent.name.startswith("mehr-dwg-")
+    assert not staged_input.exists()  # temporary staged copy is removed after parsing
 
 
 def test_rejects_non_dwg_and_missing_binary(tmp_path, monkeypatch):
@@ -129,3 +133,19 @@ def test_rejects_empty_oversized_and_timed_out_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(dwg_intake.subprocess, "run", timeout)
     with pytest.raises(dwg_intake.DWGAnalysisError, match="time limit"):
         dwg_intake.analyze_dwg_file(source, timeout_seconds=1)
+
+
+
+def test_rejects_source_changed_during_staging(tmp_path, monkeypatch):
+    source = _source(tmp_path / "changing.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+    real_copyfile = dwg_intake.shutil.copyfile
+
+    def copy_then_mutate(src, dst):
+        result = real_copyfile(src, dst)
+        source.write_bytes(b"changed while staging")
+        return result
+
+    monkeypatch.setattr(dwg_intake.shutil, "copyfile", copy_then_mutate)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="changed while"):
+        dwg_intake.analyze_dwg_file(source)
