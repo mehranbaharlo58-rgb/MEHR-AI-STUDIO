@@ -63,7 +63,7 @@ def test_rejects_parser_failure_and_malformed_json(tmp_path, monkeypatch):
         dwg_intake.analyze_dwg_file(source)
 
     def malformed(command, **_kwargs):
-        Path(command[command.index("--output") + 1]).write_text("{broken", encoding="utf-8")
+        Path(command[command.index("-o") + 1]).write_text("{broken", encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr(dwg_intake.subprocess, "run", malformed)
