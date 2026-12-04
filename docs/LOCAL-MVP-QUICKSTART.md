@@ -4,17 +4,17 @@ MEHR AI STUDIO 0.4.1 is currently distributed as a GitHub Actions artifact, not 
 
 ## 1. Download the tested package
 
-1. Open the [successful CI run for the validated executable commit](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47313168479).
+1. Open the [successful CI run for the validated executable commit](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47315637364).
 2. Download the `mehr-ai-studio-distributions` artifact and extract the ZIP.
 3. Use the `.whl` file inside the extracted folder.
 
 Verified artifact metadata:
-- Artifact ID: `15830270525`
-- SHA-256: `29008d7490aa43fbf1f12c38c04b8f565d8841593a30a3b9e65981d8f2d34763`
-- CI run: `47313168479` (run #2240)
-- CI commit: `242678d240ede53b80be88ccffa8474933d4917b`
-- Size: 123,374 bytes
-- Expires: `2026-12-18 10:09:32 UTC`
+- Artifact ID: `15830192706`
+- SHA-256: `158d76e7b5f3ea5fccc6bd6dac57057e78d934494d0707635955245626043c5d`
+- CI run: `47315637364` (run #2258)
+- CI commit: `1af2dccdb639b2a2c48967695f86ea7d181c36d3`
+- Size: 145,494 bytes
+- Expires: `2026-12-18 10:25:13 UTC`
 
 After downloading the ZIP, verify its integrity before extracting:
 
