@@ -17,6 +17,7 @@ from .catalog import seed_ai_catalog as seed_catalog_records
 from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
 from .core import assess_text, build_content_brief
+from .drawing_intake import DXFAnalysisError, analyze_dxf_file
 from .provider import ProviderError, ProviderNotConfigured, generate_text
 from .site_daily_report import generate_site_daily_report
 from .store import DEFAULT_TENANT_ID, StudioStore
@@ -48,7 +49,6 @@ def plan_project_agent_tasks(goal: str, context: str = "") -> dict:
         return build_project_plan(goal, context)
     except ValueError as exc:
         return {"ok": False, "error": "invalid_plan_request", "message": str(exc)}
-
 
 
 @app.tool()
@@ -194,6 +194,19 @@ def create_site_daily_report(
 
 
 @app.tool()
+def analyze_dxf_drawing(file_path: str) -> dict:
+    """Read a local DXF and return entity, layer, extent, and basic geometry inventory.
+
+    This is read-only geometric inspection. It does not produce a construction
+    BOQ, infer materials, or certify dimensions or drawing units.
+    """
+    try:
+        return analyze_dxf_file(file_path)
+    except DXFAnalysisError as exc:
+        return {"ok": False, "error": "dxf_analysis_failed", "message": str(exc)}
+
+
+@app.tool()
 def save_project_memory(key: str, value: str) -> dict:
     """Save explicit project or brand context as a text value."""
     return store.save_memory(key, value)
@@ -259,7 +272,6 @@ def run_content_workflow(goal: str, audience: str, channel: str,
     return execute_content_workflow(store, goal, audience, channel, language, tone, context_key)
 
 
-
 @app.tool()
 def register_ai_model(model: dict) -> dict:
     """Register or update an AI model/tool record; registration does not connect it."""
@@ -299,12 +311,10 @@ def match_ai_models(
     return {"matches": ai_registry.match(request), "counts": ai_registry.counts()}
 
 
-
 @app.tool()
 def seed_ai_catalog() -> dict:
     """Seed the curated 100-entry AI catalogue without overwriting existing records."""
     return seed_catalog_records(ai_registry)
-
 
 
 @app.tool()
@@ -360,7 +370,6 @@ async def execute_ai_task(
         "results": execution["results"],
         "registry_counts": ai_registry.counts(),
     }
-
 
 
 @app.tool()
