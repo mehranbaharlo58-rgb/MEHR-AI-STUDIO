@@ -150,9 +150,11 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         if isinstance(record, dict):
             walk(record, "", index)
 
-    unresolved = [item for item in references if item["target_handle"] not in handle_index]
-    ambiguous = [item for item in references if item["ambiguous"]]
-    resolved_count = sum(item["resolved"] for item in references)
+    unresolved = [item for item in references if item["resolution_status"] == "unresolved"]
+    ambiguous = [
+        item for item in references
+        if item["resolution_status"] == "ambiguous_duplicate_target"
+    ]
     return {
         "object_handle_index_count": len(handle_index),
         "records_without_object_handle_count": records_without_handle,
@@ -170,6 +172,8 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         "handle_reference_list_truncated": len(references) > 500,
         "unresolved_handle_references": unresolved[:200],
         "unresolved_reference_list_truncated": len(unresolved) > 200,
+        "ambiguous_handle_references": ambiguous[:200],
+        "ambiguous_reference_list_truncated": len(ambiguous) > 200,
         "handle_reference_version_mode": (
             "pre-R13b1-three-element" if isinstance(version, str) and version in {
                 "AC1001", "AC1002", "AC1003", "AC1004", "AC1005",
