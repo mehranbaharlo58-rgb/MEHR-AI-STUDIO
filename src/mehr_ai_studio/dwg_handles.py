@@ -150,7 +150,9 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         if isinstance(record, dict):
             walk(record, "", index)
 
-    unresolved = [item for item in references if not item["resolved"]]
+    unresolved = [item for item in references if item["target_handle"] not in handle_index]
+    ambiguous = [item for item in references if item["ambiguous"]]
+    resolved_count = sum(item["resolved"] for item in references)
     return {
         "object_handle_index_count": len(handle_index),
         "records_without_object_handle_count": records_without_handle,
