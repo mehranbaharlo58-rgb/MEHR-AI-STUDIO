@@ -121,3 +121,75 @@ def test_duplicate_target_handle_is_reported_as_ambiguous():
     assert result["ambiguous_handle_reference_count"] == 1
     assert result["handle_references"][0]["resolution_status"] == "ambiguous_duplicate_target"
     assert result["handle_references"][0]["target_object_index"] is None
+
+
+def test_resolves_block_header_owned_entity_and_insert_handle_vectors():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 100],
+                "block_entity": [3, 1, 101, 101],
+                "first_entity": [4, 1, 102, 102],
+                "last_entity": [4, 1, 103, 103],
+                "entities": [
+                    [3, 1, 104, 104],
+                    [3, 1, 105, 105],
+                ],
+                "endblk_entity": [3, 1, 106, 106],
+                "inserts": [[4, 1, 107, 107]],
+                "layout": [5, 1, 108, 108],
+            },
+            {"entity": "BLOCK", "handle": [0, 1, 101]},
+            {"entity": "LINE", "handle": [0, 1, 102]},
+            {"entity": "LINE", "handle": [0, 1, 103]},
+            {"entity": "LINE", "handle": [0, 1, 104]},
+            {"entity": "ARC", "handle": [0, 1, 105]},
+            {"entity": "ENDBLK", "handle": [0, 1, 106]},
+            {"entity": "INSERT", "handle": [0, 1, 107]},
+            {"object": "LAYOUT", "handle": [0, 1, 108]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 8
+    assert result["resolved_handle_reference_count"] == 8
+    assert result["unresolved_handle_reference_count"] == 0
+    fields = {item["field"] for item in result["handle_references"]}
+    assert {
+        "block_entity",
+        "first_entity",
+        "last_entity",
+        "entities[0]",
+        "entities[1]",
+        "endblk_entity",
+        "inserts[0]",
+        "layout",
+    } <= fields
+
+
+def test_block_member_reference_vector_preserves_unresolved_handles():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 100],
+                "entities": [
+                    [3, 1, 200, 200],
+                    [3, 1, 201, 201],
+                ],
+            },
+            {"entity": "LINE", "handle": [0, 1, 200]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 2
+    assert result["resolved_handle_reference_count"] == 1
+    assert result["unresolved_handle_reference_count"] == 1
+    assert result["unresolved_handle_references"][0]["target_handle"] == "C9"
+    assert result["unresolved_handle_references"][0]["field"] == "entities[1]"
