@@ -172,7 +172,7 @@ class AgentRunStore:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                """SELECT payload FROM agent_runs
+                """SELECT payload,updated_at FROM agent_runs
                    WHERE tenant_id=? AND run_id=? AND status='running'""",
                 (tenant, run_id.strip()),
             ).fetchone()
@@ -180,7 +180,7 @@ class AgentRunStore:
                 return None
             run = json.loads(row["payload"])
             try:
-                updated = datetime.fromisoformat(run["updated_at"])
+                updated = datetime.fromisoformat(row["updated_at"])
                 age_seconds = (datetime.now(UTC) - updated).total_seconds()
             except (KeyError, TypeError, ValueError):
                 return None
@@ -194,7 +194,7 @@ class AgentRunStore:
             cursor = db.execute(
                 """UPDATE agent_runs SET status='running',updated_at=?,payload=?
                    WHERE tenant_id=? AND run_id=? AND status='running' AND updated_at=?""",
-                (now, serialized, tenant, run_id.strip(), row["payload"] and json.loads(row["payload"])["updated_at"]),
+                (now, serialized, tenant, run_id.strip(), row["updated_at"]),
             )
             if cursor.rowcount != 1:
                 return None
