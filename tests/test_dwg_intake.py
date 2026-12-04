@@ -12,7 +12,22 @@ def _source(path: Path) -> Path:
     return path
 
 
-def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch):
+def _libredwg_json():
+    # Mirrors LibreDWG's JSON writer envelope: FILEHEADER, HEADER, CLASSES,
+    # OBJECTS, plus version-dependent optional sections.
+    return {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {"$INSUNITS": 4, "$MEASUREMENT": 1},
+        "CLASSES": [{"dxfname": "ACDBPLACEHOLDER"}],
+        "OBJECTS": [
+            {"type": "LINE", "handle": "10"},
+            {"type": "LWPOLYLINE", "handle": "11"},
+            {"type": "INSERT", "handle": "12"},
+        ],
+    }
+
+
+def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     source = _source(tmp_path / "sample.dwg")
     calls = []
 
@@ -21,7 +36,7 @@ def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch)
     def fake_run(command, **kwargs):
         calls.append((command, kwargs))
         output = Path(command[command.index("-o") + 1])
-        output.write_text(json.dumps({"header": {}, "entities": []}), encoding="utf-8")
+        output.write_text(json.dumps(_libredwg_json()), encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr(dwg_intake.subprocess, "run", fake_run)
@@ -30,9 +45,16 @@ def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch)
 
     assert result["ok"] is True
     assert result["analysis_type"] == "dwg_native_parser_intake"
-    assert result["status"] == "parsed_json_only"
-    assert result["parser"]["root_keys"] == ["entities", "header"]
+    assert result["status"] == "json_structure_validated"
+    assert result["inventory"]["dwg_version"] == "AC1027"
+    assert result["inventory"]["object_record_count"] == 3
+    assert result["inventory"]["explicit_type_counts"] == {
+        "INSERT": 1,
+        "LINE": 1,
+        "LWPOLYLINE": 1,
+    }
     assert result["engineering_readiness"]["boq_available"] is False
+    assert result["engineering_readiness"]["source_entity_completeness_verified"] is False
     assert calls[0][1]["shell"] is False
     assert calls[0][1]["timeout"] == 60
     assert calls[0][0][1:4] == ["--format", "JSON", "-o"]
@@ -69,6 +91,24 @@ def test_rejects_parser_failure_and_malformed_json(tmp_path, monkeypatch):
     monkeypatch.setattr(dwg_intake.subprocess, "run", malformed)
     with pytest.raises(dwg_intake.DWGAnalysisError, match="valid UTF-8 JSON"):
         dwg_intake.analyze_dwg_file(source)
+
+
+@pytest.mark.parametrize(
+    "payload, message",
+    [
+        ([], "root must be an object"),
+        ({"HEADER": {}, "OBJECTS": []}, "missing required sections"),
+        ({"FILEHEADER": [], "HEADER": {}, "OBJECTS": []}, "FILEHEADER section"),
+        ({"FILEHEADER": {}, "HEADER": {}, "OBJECTS": {}}, "OBJECTS section"),
+        (
+            {"FILEHEADER": {}, "HEADER": {}, "OBJECTS": [], "CLASSES": {}},
+            "CLASSES section",
+        ),
+    ],
+)
+def test_rejects_invalid_libredwg_json_envelopes(payload, message):
+    with pytest.raises(dwg_intake.DWGAnalysisError, match=message):
+        dwg_intake._summarize_json(payload)
 
 
 def test_rejects_empty_oversized_and_timed_out_inputs(tmp_path, monkeypatch):
