@@ -18,6 +18,7 @@ from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
 from .core import assess_text, build_content_brief
 from .provider import ProviderError, ProviderNotConfigured, generate_text
+from .site_daily_report import generate_site_daily_report
 from .store import DEFAULT_TENANT_ID, StudioStore
 from .workflow import resume_content_workflow as execute_resume_content_workflow
 from .workflow import run_content_workflow as execute_content_workflow
@@ -154,6 +155,42 @@ def create_content_brief(goal: str, audience: str, channel: str,
 def assess_content(text: str) -> dict:
     """Run basic structural checks; this does not fact-check the content."""
     return assess_text(text)
+
+
+@app.tool()
+def create_site_daily_report(
+    project_name: str,
+    report_date: str,
+    site_location: str,
+    supervisor: str,
+    work_items: list[str],
+    workforce: list[str] | None = None,
+    equipment: list[str] | None = None,
+    materials: list[str] | None = None,
+    weather: str = "",
+    safety_observations: list[str] | None = None,
+    incidents: list[str] | None = None,
+    delays: list[str] | None = None,
+    next_day_plan: list[str] | None = None,
+    notes: str = "",
+) -> dict:
+    """Create a validated Persian construction site daily report in Markdown."""
+    return generate_site_daily_report(
+        project_name=project_name,
+        report_date=report_date,
+        site_location=site_location,
+        supervisor=supervisor,
+        work_items=work_items,
+        workforce=workforce,
+        equipment=equipment,
+        materials=materials,
+        weather=weather,
+        safety_observations=safety_observations,
+        incidents=incidents,
+        delays=delays,
+        next_day_plan=next_day_plan,
+        notes=notes,
+    )
 
 
 @app.tool()
