@@ -216,13 +216,35 @@ async def execute_local_agent_project(
         if state is not None:
             persist("running", wave_number)
         try:
-            result = await execute_local_agent_wave(
-                goal,
-                registry_store=registry_store,
-                wave_number=wave_number,
-                context=accumulated_context,
-                confirmed=True,
+            async def renew_execution_lease() -> None:
+                while True:
+                    await asyncio.sleep(60)
+                    if not run_store.touch_run(state["run_id"], tenant_id=tenant_id):
+                        raise RuntimeError("agent_run_lease_lost")
+
+            heartbeat = (
+                asyncio.create_task(renew_execution_lease())
+                if state is not None else None
             )
+            try:
+                wave_task = execute_local_agent_wave(
+                    goal,
+                    registry_store=registry_store,
+                    wave_number=wave_number,
+                    context=accumulated_context,
+                    confirmed=True,
+                )
+                if heartbeat is None:
+                    result = await wave_task
+                else:
+                    result = await wave_task
+            finally:
+                if heartbeat is not None:
+                    heartbeat.cancel()
+                    try:
+                        await heartbeat
+                    except asyncio.CancelledError:
+                        pass
         except Exception as exc:  # noqa: BLE001 - persist unexpected wave failures for recovery
             result = {
                 "ok": False,
