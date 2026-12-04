@@ -4,17 +4,17 @@ MEHR AI STUDIO 0.4.1 is currently distributed as a GitHub Actions artifact, not 
 
 ## 1. Download the tested package
 
-1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/45021476184).
+1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47312941355).
 2. Download the `mehr-ai-studio-distributions` artifact and extract the ZIP.
 3. Use the `.whl` file inside the extracted folder.
 
 Verified artifact metadata:
-- Artifact ID: `14754111037`
-- SHA-256: `a4ffb9b3271bef30454fae52a3eaaf7311dc26549cd955d5cdbff4f5332c1f23`
-- CI run: `45021476184` (run #257)
-- CI commit: `ae8aedc25058d8dc6b94fc24fd9fb64f94338b43`
-- Size: 58,203 bytes
-- Expires: `2026-12-06 12:17:35 UTC`
+- Artifact ID: `15829393787`
+- SHA-256: `2e233d45f0dce8fbee99e75bcb9f4c976293a7d8aa9c8a5cf0af66ebec7cf8c7`
+- CI run: `47312941355` (run #2235)
+- CI commit: `2767e618fad3a6b35955f78cd510f470a8d1e02e`
+- Size: 123,383 bytes
+- Expires: `2026-12-18 10:07:56 UTC`
 
 After downloading the ZIP, verify its integrity before extracting:
 
@@ -61,6 +61,16 @@ mehr-ai-studio
 ```
 
 The server uses MCP over stdio. Do not run it in a terminal and expect a chat interface; configure your MCP-compatible client to launch this command as a local stdio server. The exact client configuration format depends on the client.
+
+## 3A. Open the Persian construction report browser UI
+
+For the local construction daily-report MVP, start the browser interface in a second terminal:
+
+```bash
+mehr-ai-studio-site
+```
+
+Open `http://127.0.0.1:8765` on the same computer. This is a local-only, single-user interface. It does not expose a public or LAN service. You can generate a Persian daily report, copy it, or save it as Markdown. It does not yet save report history or create PDF files.
 
 ### MCP client configuration template
 
