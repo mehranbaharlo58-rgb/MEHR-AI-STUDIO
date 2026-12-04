@@ -4,12 +4,17 @@ This is an isolated UI preview, not yet the production DWG viewer.
 
 ## Run locally
 
-Keep these files in the same folder:
-- `index.html`
-- `dwg-workspace.html`
-- `dwg-workspace-demo.json` (optional synthetic fixture)
+From the repository root, install the app and start the local web server:
 
-Open `index.html` in a browser. Use the DWG Engineering Workspace card to open the drawing view. In that view, choose **Open JSON drawing** and select a LibreDWG JSON export.
+```powershell
+pip install -e .
+ollama pull qwen2.5:7b
+mehr-ai-studio-local
+```
+
+Open `http://127.0.0.1:8765/` and use the DWG Engineering Workspace card. In the workspace, choose **Open JSON drawing** and select a LibreDWG JSON export. The AI panel discovers installed Ollama models and answers locally without an API token. If Ollama is not installed/running, drawing preview still works but AI answers remain unavailable and the UI reports the reason.
+
+The server binds to loopback only. Do not expose this development server to the public internet.
 
 ## Export JSON from a DWG on Windows
 
