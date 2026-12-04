@@ -23,6 +23,7 @@ def _libredwg_json():
             {"entity": "LINE", "type": 19, "handle": "10"},
             {"entity": "LWPOLYLINE", "type": 23, "handle": "11"},
             {"entity": "INSERT", "type": 7, "handle": "12"},
+            {"object": "LAYER", "type": 1, "handle": "13"},
         ],
     }
 
@@ -47,11 +48,12 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     assert result["analysis_type"] == "dwg_native_parser_intake"
     assert result["status"] == "json_structure_validated"
     assert result["inventory"]["dwg_version"] == "AC1027"
-    assert result["inventory"]["object_record_count"] == 3
+    assert result["inventory"]["object_record_count"] == 4
     assert result["inventory"]["explicit_type_counts"] == {
         "INSERT": 1,
         "LINE": 1,
         "LWPOLYLINE": 1,
+        "LAYER": 1,
     }
     assert result["engineering_readiness"]["boq_available"] is False
     assert result["engineering_readiness"]["source_entity_completeness_verified"] is False
