@@ -62,3 +62,15 @@ Unknown/proxy/custom records must remain visible in the completeness report. Do 
 ## Explicit non-claims
 
 This document does not establish that the current MEHR intake implementation extracts geometry, resolves handles, expands blocks, verifies units, proves source completeness, or calculates engineering quantities. No representative real DWG has yet been parsed and reconciled.
+
+## Intake anomaly inventory added in MEHR
+
+The current intake implementation now also reports, without claiming full source completeness:
+
+- entity records vs non-entity object records vs unclassified records;
+- records with missing symbolic type names;
+- proxy entity/object and explicitly unknown record counts;
+- duplicate record-handle count;
+- raw declared `$INSUNITS` value when that header key is present.
+
+These are diagnostic counts only. A nonzero count is a review signal; a zero count is not proof that LibreDWG decoded every source object. The raw `$INSUNITS` value is not converted into a trusted engineering unit until the header schema/version is confirmed and the drawing is reconciled against CAD.
