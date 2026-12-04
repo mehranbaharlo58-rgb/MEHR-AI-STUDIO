@@ -112,12 +112,35 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
                 if normalized_key in _REFERENCE_FIELDS:
                     target = _reference_target(child, version)
                     if target is not None:
-                        references.append({
+                        target_index = handle_index.get(target)
+                        ambiguous_target = target in duplicate_handles
+                        target_record = (
+                            objects[target_index]
+                            if target_index is not None and not ambiguous_target
+                            else None
+                        )
+                        reference = {
                             "source_object_index": owner_index,
                             "field": child_path,
                             "target_handle": target,
-                            "resolved": target in handle_index,
-                        })
+                            "target_object_index": (
+                                target_index if target_record is not None else None
+                            ),
+                            "resolved": target_record is not None,
+                            "resolution_status": (
+                                "ambiguous_duplicate_target" if ambiguous_target
+                                else "resolved" if target_record is not None
+                                else "unresolved"
+                            ),
+                        }
+                        if isinstance(target_record, dict):
+                            target_kind = target_record.get("object") or target_record.get("entity")
+                            target_name = target_record.get("name")
+                            if isinstance(target_kind, str):
+                                reference["target_object_kind"] = target_kind
+                            if isinstance(target_name, str):
+                                reference["target_name"] = target_name
+                        references.append(reference)
                 walk(child, child_path, owner_index)
         elif isinstance(value, list):
             for index, child in enumerate(value):
@@ -133,8 +156,16 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         "records_without_object_handle_count": records_without_handle,
         "duplicate_object_handles": sorted(duplicate_handles),
         "handle_reference_count": len(references),
-        "resolved_handle_reference_count": len(references) - len(unresolved),
-        "unresolved_handle_reference_count": len(unresolved),
+        "resolved_handle_reference_count": sum(item["resolved"] for item in references),
+        "unresolved_handle_reference_count": sum(
+            item["resolution_status"] == "unresolved" for item in references
+        ),
+        "ambiguous_handle_reference_count": sum(
+            item["resolution_status"] == "ambiguous_duplicate_target"
+            for item in references
+        ),
+        "handle_references": references[:500],
+        "handle_reference_list_truncated": len(references) > 500,
         "unresolved_handle_references": unresolved[:200],
         "unresolved_reference_list_truncated": len(unresolved) > 200,
         "handle_reference_version_mode": (
