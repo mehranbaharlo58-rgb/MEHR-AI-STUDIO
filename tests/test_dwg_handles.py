@@ -1,0 +1,65 @@
+from mehr_ai_studio.dwg_handles import audit_handle_references
+
+
+def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {
+                "entity": "LINE",
+                "handle": [0, 1, 16],
+                "ownerhandle": [4, 1, 32, 32],
+                "layer": [5, 1, 48, 48],
+                "start": [1.0, 2.0, 3.0],
+            },
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 32]},
+            {"object": "LAYER", "handle": [0, 1, 48]},
+            {"entity": "INSERT", "handle": [0, 1, 64],
+             "block_header": [4, 1, 999, 999]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["object_handle_index_count"] == 4
+    assert result["handle_reference_count"] == 3
+    assert result["resolved_handle_reference_count"] == 2
+    assert result["unresolved_handle_reference_count"] == 1
+    assert result["unresolved_handle_references"][0]["target_handle"] == "3E7"
+    assert result["handle_reference_version_mode"] == "R13+-four-element-default"
+
+
+def test_audits_r11_r12_reference_encoding():
+    payload = {
+        "FILEHEADER": {"version": "AC1004"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16],
+             "ownerhandle": [1, 7, 32]},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 32]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 1
+    assert result["resolved_handle_reference_count"] == 1
+    assert result["handle_reference_version_mode"] == "R11-R12-three-element"
+
+
+def test_ignores_null_and_malformed_references_and_reports_missing_handles():
+    payload = {
+        "FILEHEADER": {"version": "AC1032"},
+        "OBJECTS": [
+            {"entity": "LINE", "ownerhandle": [0, 0, 0, 0],
+             "layer": [5, 1, "not-an-integer", 12]},
+            {"entity": "CIRCLE", "handle": [0, 1, 17],
+             "layer": [5, 1, 18, 18]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["records_without_object_handle_count"] == 1
+    assert result["handle_reference_count"] == 1
+    assert result["unresolved_handle_reference_count"] == 1
+    assert result["unresolved_handle_references"][0]["target_handle"] == "12"
