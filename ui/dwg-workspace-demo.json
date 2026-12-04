@@ -1,0 +1,12 @@
+{
+  "FILEHEADER": {"version": "AC1027"},
+  "HEADER": {"$INSUNITS": 0},
+  "OBJECTS": [
+    {"entity": "LINE", "handle": [5, 2, 1], "start": [0, 0, 0], "end": [120, 0, 0]},
+    {"entity": "LINE", "handle": [5, 2, 2], "start": [120, 0, 0], "end": [120, 80, 0]},
+    {"entity": "CIRCLE", "handle": [5, 2, 3], "center": [60, 40, 0], "radius": 12},
+    {"entity": "ARC", "handle": [5, 2, 4], "center": [60, 40, 0], "radius": 20, "start_angle": 0, "end_angle": 1.5707963267948966},
+    {"entity": "POINT", "handle": [5, 2, 5], "x": 60, "y": 40, "z": 0},
+    {"entity": "LWPOLYLINE", "handle": [5, 2, 6], "flag": 1, "points": [[10, 10], [40, 10], [40, 30], [10, 30]], "bulges": [0, 0.41421356237309503, 0, 0]}
+  ]
+}
