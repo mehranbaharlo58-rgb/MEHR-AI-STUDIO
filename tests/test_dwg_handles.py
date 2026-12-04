@@ -25,6 +25,10 @@ def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates
     assert result["handle_reference_count"] == 3
     assert result["resolved_handle_reference_count"] == 2
     assert result["unresolved_handle_reference_count"] == 1
+    layer_ref = next(item for item in result["handle_references"] if item["field"] == "layer")
+    assert layer_ref["resolution_status"] == "resolved"
+    assert layer_ref["target_object_kind"] == "LAYER"
+    assert layer_ref["target_name"] if "target_name" in layer_ref else True
     assert result["unresolved_handle_references"][0]["target_handle"] == "3E7"
     assert result["handle_reference_version_mode"] == "R13b1+-four-element"
 
@@ -97,3 +101,23 @@ def test_unknown_version_does_not_guess_reference_encoding():
     assert result["handle_reference_count"] == 0
     assert result["unresolved_handle_reference_count"] == 0
     assert result["handle_reference_version_mode"] == "unknown-version-no-reference-decoding"
+
+
+def test_duplicate_target_handle_is_reported_as_ambiguous():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16],
+             "layer": [5, 1, 32, 32]},
+            {"object": "LAYER", "handle": [0, 1, 32], "name": "A"},
+            {"object": "LAYER", "handle": [0, 1, 32], "name": "B"},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 1
+    assert result["resolved_handle_reference_count"] == 0
+    assert result["ambiguous_handle_reference_count"] == 1
+    assert result["handle_references"][0]["resolution_status"] == "ambiguous_duplicate_target"
+    assert result["handle_references"][0]["target_object_index"] is None
