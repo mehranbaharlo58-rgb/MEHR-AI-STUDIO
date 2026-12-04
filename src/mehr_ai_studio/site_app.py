@@ -146,12 +146,17 @@ async def create_daily_report(request: Request) -> Response:
             {"ok": False, "error": "content_type_required", "message": "درخواست باید JSON باشد."},
             status_code=HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
         ))
-    body = await request.body()
-    if len(body) > MAX_REQUEST_BYTES:
-        return _response_headers(JSONResponse(
-            {"ok": False, "error": "request_too_large", "message": "حجم درخواست بیش از حد مجاز است."},
-            status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-        ))
+    body_parts = []
+    body_size = 0
+    async for chunk in request.stream():
+        body_size += len(chunk)
+        if body_size > MAX_REQUEST_BYTES:
+            return _response_headers(JSONResponse(
+                {"ok": False, "error": "request_too_large", "message": "حجم درخواست بیش از حد مجاز است."},
+                status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+            ))
+        body_parts.append(chunk)
+    body = b"".join(body_parts)
     try:
         payload = json.loads(body)
     except (json.JSONDecodeError, UnicodeDecodeError):
