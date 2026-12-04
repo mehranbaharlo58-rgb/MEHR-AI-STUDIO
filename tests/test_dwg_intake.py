@@ -49,6 +49,11 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     assert result["status"] == "json_structure_validated"
     assert result["inventory"]["dwg_version"] == "AC1027"
     assert result["inventory"]["object_record_count"] == 4
+    assert result["inventory"]["entity_record_count"] == 3
+    assert result["inventory"]["object_record_kind_count"] == 1
+    assert result["inventory"]["unclassified_record_count"] == 0
+    assert result["inventory"]["records_missing_symbolic_type_count"] == 0
+    assert result["inventory"]["declared_insunits_raw"] == 4
     assert result["inventory"]["explicit_type_counts"] == {
         "INSERT": 1,
         "LINE": 1,
@@ -151,3 +156,32 @@ def test_rejects_source_changed_during_staging(tmp_path, monkeypatch):
     monkeypatch.setattr(dwg_intake.shutil, "copyfile", copy_then_mutate)
     with pytest.raises(dwg_intake.DWGAnalysisError, match="changed while"):
         dwg_intake.analyze_dwg_file(source)
+
+
+
+def test_reports_proxy_unknown_and_duplicate_handle_anomalies():
+    payload = {
+        "FILEHEADER": {"version": "AC1032"},
+        "HEADER": {"$INSUNITS": 6},
+        "OBJECTS": [
+            {"entity": "LINE", "type": 19, "handle": "A1"},
+            {"entity": "PROXY_ENTITY", "type": 498, "handle": "A2"},
+            {"object": "PROXY_OBJECT", "type": 499, "handle": "A3"},
+            {"entity": "UNKNOWN_ENT", "type": 500, "handle": "A1"},
+            {"type": 777, "handle": "A4"},
+            None,
+        ],
+    }
+
+    result = dwg_intake._summarize_json(payload)
+
+    assert result["object_record_count"] == 6
+    assert result["malformed_object_record_count"] == 1
+    assert result["entity_record_count"] == 3
+    assert result["object_record_kind_count"] == 1
+    assert result["unclassified_record_count"] == 1
+    assert result["records_missing_symbolic_type_count"] == 1
+    assert result["proxy_record_count"] == 2
+    assert result["unknown_record_count"] == 1
+    assert result["duplicate_handle_count"] == 1
+    assert result["declared_insunits_raw"] == 6
