@@ -91,7 +91,7 @@ The MEHR intake now includes a first-pass, version-aware reference audit in
   representation `[code, size, value]`.
 - Reads R13+ reference arrays as `[code, size, value, absolute_ref]`.
 - Reads the documented R11/R12 form as `[size, r11_idx, absolute_ref]` for
-  file versions AC1002, AC1003 and AC1004.
+  file version AC1009 (the R11/R12 DWG version code).
 - Audits known reference fields only (including `ownerhandle`, `layer`,
   `ltype`, `block_header`, and selected entity/object style references).
   It deliberately does not infer handles from arbitrary numeric arrays.
