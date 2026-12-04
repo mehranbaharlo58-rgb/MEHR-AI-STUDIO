@@ -4,17 +4,17 @@ MEHR AI STUDIO 0.4.1 is currently distributed as a GitHub Actions artifact, not 
 
 ## 1. Download the tested package
 
-1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47312941355).
+1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47313168479).
 2. Download the `mehr-ai-studio-distributions` artifact and extract the ZIP.
 3. Use the `.whl` file inside the extracted folder.
 
 Verified artifact metadata:
-- Artifact ID: `15829393787`
-- SHA-256: `2e233d45f0dce8fbee99e75bcb9f4c976293a7d8aa9c8a5cf0af66ebec7cf8c7`
-- CI run: `47312941355` (run #2235)
-- CI commit: `2767e618fad3a6b35955f78cd510f470a8d1e02e`
-- Size: 123,383 bytes
-- Expires: `2026-12-18 10:07:56 UTC`
+- Artifact ID: `15830270525`
+- SHA-256: `29008d7490aa43fbf1f12c38c04b8f565d8841593a30a3b9e65981d8f2d34763`
+- CI run: `47313168479` (run #2240)
+- CI commit: `242678d240ede53b80be88ccffa8474933d4917b`
+- Size: 123,374 bytes
+- Expires: `2026-12-18 10:09:32 UTC`
 
 After downloading the ZIP, verify its integrity before extracting:
 
@@ -26,7 +26,7 @@ Get-FileHash .\\mehr-ai-studio-distributions.zip -Algorithm SHA256
 sha256sum mehr-ai-studio-distributions.zip
 ```
 
-The computed hash must match the SHA-256 value above.
+The computed hash must match the SHA-256 value above. This is the artifact archive digest reported by GitHub for the current run.
 
 ## 2. Install
 
