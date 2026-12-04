@@ -43,7 +43,7 @@ def test_audits_r11_r12_reference_encoding():
 
     assert result["handle_reference_count"] == 1
     assert result["resolved_handle_reference_count"] == 1
-    assert result["handle_reference_version_mode"] == "R11-R12-three-element"
+    assert result["handle_reference_version_mode"] == "pre-R13b1-three-element"
 
 
 def test_ignores_null_and_malformed_references_and_reports_missing_handles():
@@ -63,3 +63,37 @@ def test_ignores_null_and_malformed_references_and_reports_missing_handles():
     assert result["handle_reference_count"] == 1
     assert result["unresolved_handle_reference_count"] == 1
     assert result["unresolved_handle_references"][0]["target_handle"] == "12"
+
+
+def test_pre_r13b1_beta_versions_use_legacy_reference_encoding():
+    payload = {
+        "FILEHEADER": {"version": "AC1007"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16],
+             "ownerhandle": [7, 3, 32]},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 32]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 1
+    assert result["resolved_handle_reference_count"] == 1
+    assert result["handle_reference_version_mode"] == "pre-R13b1-three-element"
+
+
+def test_unknown_version_does_not_guess_reference_encoding():
+    payload = {
+        "FILEHEADER": {"version": "UNRECOGNIZED"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16],
+             "ownerhandle": [4, 1, 32, 32]},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 32]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 0
+    assert result["unresolved_handle_reference_count"] == 0
+    assert result["handle_reference_version_mode"] == "unknown-version-no-reference-decoding"
