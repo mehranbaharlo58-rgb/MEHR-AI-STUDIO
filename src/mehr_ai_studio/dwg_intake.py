@@ -59,9 +59,16 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
     for record in object_records:
         if not isinstance(record, dict):
             continue
-        # The JSON exporter serializes many entity-specific fields. Keep type
-        # attribution conservative: count only explicit, known type-like fields.
-        raw_type = record.get("type") or record.get("object_type") or record.get("dxfname")
+        # LibreDWG's JSON writer emits the symbolic fixed type as "entity"
+        # for entities and "object" for non-entity objects. Its "type" field
+        # is a numeric DWG type code, not a symbolic entity name.
+        raw_type = (
+            record.get("entity")
+            or record.get("object")
+            or record.get("dxfname")
+            or record.get("object_type")
+            or (record.get("type") if isinstance(record.get("type"), str) else None)
+        )
         if isinstance(raw_type, str) and raw_type.strip():
             type_counts[raw_type.strip()] += 1
 
