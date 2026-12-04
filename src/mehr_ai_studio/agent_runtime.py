@@ -227,16 +227,28 @@ async def execute_local_agent_project(
                 if state is not None else None
             )
             try:
-                wave_task = execute_local_agent_wave(
+                wave_task = asyncio.create_task(execute_local_agent_wave(
                     goal,
                     registry_store=registry_store,
                     wave_number=wave_number,
                     context=accumulated_context,
                     confirmed=True,
-                )
+                ))
                 if heartbeat is None:
                     result = await wave_task
                 else:
+                    done, _ = await asyncio.wait(
+                        {wave_task, heartbeat},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if heartbeat in done:
+                        wave_task.cancel()
+                        try:
+                            await wave_task
+                        except asyncio.CancelledError:
+                            pass
+                        await heartbeat
+                        raise RuntimeError("agent_run_lease_lost")
                     result = await wave_task
             finally:
                 if heartbeat is not None:
