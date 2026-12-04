@@ -46,7 +46,7 @@
  function field(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
  function typeOf(o){return String(o.entity||o.object||o.dxfname||'').toUpperCase()}
  function handleOf(o){const h=o.handle;return Array.isArray(h)?String(h[2]??''):String(h??'')}
- function arcPath(cx,cy,r,a0,a1){let delta=a1-a0;while(delta<0)delta+=Math.PI*2;while(delta>=Math.PI*2)delta-=Math.PI*2;if(delta===0)delta=Math.PI*2;const sx=cx+r*Math.cos(a0),sy=cy-r*Math.sin(a0),ex=cx+r*Math.cos(a1),ey=cy-r*Math.sin(a1);return `M ${sx} ${sy} A ${r} ${r} 0 ${delta>Math.PI?1:0} 0 ${ex} ${ey}`}
+ function arcPath(cx,cy,r,a0,a1){let delta=a1-a0;while(delta<0)delta+=Math.PI*2;while(delta>Math.PI*2)delta-=Math.PI*2;if(delta===0)delta=Math.PI*2;const sx=cx+r*Math.cos(a0),sy=cy-r*Math.sin(a0),ex=cx+r*Math.cos(a1),ey=cy-r*Math.sin(a1);return `M ${sx} ${sy} A ${r} ${r} 0 ${delta>Math.PI?1:0} 0 ${ex} ${ey}`}
  function apply(){scene.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);$('zoomLabel').textContent=Math.round(scale*100)+'%'}
  function clearProps(){selected=null;$('props').classList.add('hidden');$('emptyProps').classList.remove('hidden')}
  function showProps(o,t,index,layer){$('emptyProps').classList.add('hidden');$('props').classList.remove('hidden');$('pType').textContent=t;$('pLayer').textContent=layer||'نامشخص';$('pId').textContent=handleOf(o)||String(index)}
@@ -64,12 +64,12 @@
     if(a&&b){shape=el('line',{x1:a[0],y1:-a[1],x2:b[0],y2:-b[1],stroke:'#68c7ee'});addBounds(a);addBounds(b)}
    } else if(t==='CIRCLE'||t==='ARC'){
     const c=vec(field(o,['center','center_pt'])),r=num(o.radius);
-    if(c&&r!==null&&r>0){if(t==='CIRCLE')shape=el('circle',{cx:c[0],cy:-c[1],r,stroke:'#71d7b4'});else{const a=num(o.start_angle),b=num(o.end_angle);if(a!==null&&b!==null)shape=el('path',{d:arcPath(c[0],-c[1],r,a,-b),stroke:'#e8c46b'})}addBounds([c[0]-r,c[1]-r]);addBounds([c[0]+r,c[1]+r])}
+    if(c&&r!==null&&r>0){if(t==='CIRCLE')shape=el('circle',{cx:c[0],cy:-c[1],r,stroke:'#71d7b4'});else{const a=num(o.start_angle),b=num(o.end_angle);if(a!==null&&b!==null)shape=el('path',{d:arcPath(c[0],-c[1],r,a,b),stroke:'#e8c46b'})}addBounds([c[0]-r,c[1]-r]);addBounds([c[0]+r,c[1]+r])}
    } else if(t==='POINT'){
     const p=vec([o.x,o.y]);if(p){shape=el('circle',{cx:p[0],cy:-p[1],r:Math.max(.01,Math.abs(num(o.thickness)||.04)),stroke:'#f3bd62',fill:'#f3bd62'});addBounds(p)}
    } else if(t==='LWPOLYLINE'){
     const raw=field(o,['points','vertex']);const pts=Array.isArray(raw)?raw.map(point).filter(Boolean):[];
-    const bulges=Array.isArray(o.bulges)?o.bulges:[];
+    const bulges=Array.isArray(o.bulges)?o.bulges:Array(pts.length).fill(0);
     if(pts.length>=2&&bulges.length===pts.length){
       const closed=(Number(o.flag??o.flags??0)&1)!==0,segments=closed?pts.length:pts.length-1;let d='';
       for(let j=0;j<segments;j++){
