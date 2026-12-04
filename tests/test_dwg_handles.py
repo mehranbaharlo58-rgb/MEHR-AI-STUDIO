@@ -13,7 +13,7 @@ def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates
                 "start": [1.0, 2.0, 3.0],
             },
             {"object": "BLOCK_HEADER", "handle": [0, 1, 32]},
-            {"object": "LAYER", "handle": [0, 1, 48]},
+            {"object": "LAYER", "handle": [0, 1, 48], "name": "Walls"},
             {"entity": "INSERT", "handle": [0, 1, 64],
              "block_header": [4, 1, 999, 999]},
         ],
@@ -28,7 +28,7 @@ def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates
     layer_ref = next(item for item in result["handle_references"] if item["field"] == "layer")
     assert layer_ref["resolution_status"] == "resolved"
     assert layer_ref["target_object_kind"] == "LAYER"
-    assert layer_ref["target_name"] if "target_name" in layer_ref else True
+    assert layer_ref["target_name"] == "Walls"
     assert result["unresolved_handle_references"][0]["target_handle"] == "3E7"
     assert result["handle_reference_version_mode"] == "R13b1+-four-element"
 
