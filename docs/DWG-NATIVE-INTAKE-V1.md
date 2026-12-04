@@ -11,7 +11,8 @@ not a geometry engine, BOQ engine, or engineering approval system.
 - Input: one local `.dwg` path.
 - Parser: LibreDWG `dwgread`, resolved from `PATH` or `MEHR_DWGREAD_BIN`.
 - Invocation: argument array; `shell=False`; bounded input size and timeout.
-- Output: temporary JSON file, parsed and summarized, then automatically removed.
+- Input is copied into a private temporary directory; parsing and SHA-256 use that staged copy.
+- The source file is checked for size/mtime changes during staging; the staged input and JSON output are removed automatically.
 - The original drawing is never modified.
 - Parser errors and invalid JSON envelopes fail closed.
 
@@ -49,8 +50,8 @@ engineering use.
 
 DWG files are untrusted binary inputs. Run the parser in a restricted OS account
 or isolated worker with CPU, memory, filesystem, and time limits before exposing
-this operation to remote uploads. The Python wrapper adds an input size limit,
-timeout, temporary output directory, and no-shell process invocation; it is not
-itself a full OS sandbox. The JSON output size is checked after the process
+this operation to remote uploads. The Python wrapper adds an input size limit, staged-copy consistency check,
+timeout, temporary directory, and no-shell process invocation; it is not itself
+a full OS sandbox. The JSON output size is checked after the process
 returns, so OS-level disk quotas remain necessary for hostile or unusually
 large drawings.
