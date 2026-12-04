@@ -4,15 +4,15 @@ This checklist defines the acceptance boundary for the local browser interface.
 
 ## Automated acceptance
 
-- [ ] The home page responds with Persian RTL HTML and does not load remote assets.
-- [ ] The daily-report API returns the same Markdown output as the MCP tool for valid inputs.
-- [ ] Missing required fields and malformed dates return HTTP 400.
-- [ ] Unknown fields are rejected; callers cannot select a tenant or alter server configuration.
-- [ ] Non-JSON requests are rejected with HTTP 415.
-- [ ] Request bodies larger than 64 KiB are rejected while streaming with HTTP 413.
-- [ ] Security headers include nosniff, frame denial, no-referrer, no-store, and a restrictive CSP.
-- [ ] The server refuses non-loopback bind addresses.
-- [ ] Ruff, pytest, package build, clean-wheel installation, and installed self-check all pass.
+- [x] The home page responds with Persian RTL HTML and does not load remote assets.
+- [x] The daily-report API returns the same Markdown output as the MCP tool for valid inputs.
+- [x] Missing required fields and malformed dates return HTTP 400.
+- [x] Unknown fields are rejected; callers cannot select a tenant or alter server configuration.
+- [x] Non-JSON requests are rejected with HTTP 415.
+- [x] Request bodies larger than 64 KiB are rejected while streaming with HTTP 413.
+- [x] Security headers include nosniff, frame denial, no-referrer, no-store, and a restrictive CSP.
+- [x] The server refuses non-loopback bind addresses.
+- [x] Ruff, pytest, package build, clean-wheel installation, and installed self-check all pass.
 
 ## Manual acceptance on the target device
 
