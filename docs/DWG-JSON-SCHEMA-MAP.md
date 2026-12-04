@@ -106,3 +106,24 @@ verify every version-specific field name, and does not resolve nested INSERT
 transforms. The R11/R12 version gate and all reference field fixtures still
 require confirmation against real DWG exports. A real sample is mandatory
 before claiming production compatibility.
+
+
+## LibreDWG pre-R13b1 reference gate correction (2026-12-04)
+
+The upstream JSON writer in `src/out_json.c` uses `FORMAT_HREF11` and
+`ARGS_HREF11` inside `PRE (R_13b1)`, and the four-element
+`FORMAT_HREF` / `ARGS_HREF` representation in `LATER_VERSIONS`.
+The legacy tuple is `[size, r11_idx, absolute_ref]`; the newer tuple is
+`[code, size, value, absolute_ref]`. The upstream `include/dwg.h` version
+enum maps AC1007 and AC1008 to R11 beta releases, AC1009 to R11/R12, and
+AC1010 to R13 beta 1. Therefore AC1009 alone is not a sufficient legacy gate.
+
+MEHR commit `ec3921299db6796d46f138888bef64f20a83a238` now treats the known
+AC1001–AC1009 header codes as pre-R13b1 and recognizes AC1010+ as the newer
+four-element mode. Unknown version strings fail closed: references are not
+interpreted rather than guessed. Tests were added for AC1007 and unknown
+versions in commit `d5850837de8467f0a71d1d8ca0c2c97a1a158ad1`.
+
+This is source-backed version-gate correction, not proof of end-to-end
+reference resolution. The implementation still needs real DWG fixtures and
+validation of all reference fields against actual serializer output.
