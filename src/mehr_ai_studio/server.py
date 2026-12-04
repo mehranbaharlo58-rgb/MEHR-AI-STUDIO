@@ -17,6 +17,7 @@ from .catalog import seed_ai_catalog as seed_catalog_records
 from .config import settings
 from .connectors import build_adapters, smoke_test_adapter
 from .core import assess_text, build_content_brief
+from .dwg_intake import DWGAnalysisError, analyze_dwg_file
 from .provider import ProviderError, ProviderNotConfigured, generate_text
 from .site_daily_report import generate_site_daily_report
 from .store import DEFAULT_TENANT_ID, StudioStore
@@ -191,6 +192,15 @@ def create_site_daily_report(
         next_day_plan=next_day_plan,
         notes=notes,
     )
+
+
+@app.tool()
+def analyze_dwg_drawing(file_path: str) -> dict:
+    """Run bounded, read-only LibreDWG JSON intake for one local DWG file."""
+    try:
+        return analyze_dwg_file(file_path)
+    except DWGAnalysisError as exc:
+        return {"ok": False, "error": "dwg_analysis_failed", "message": str(exc)}
 
 
 @app.tool()
