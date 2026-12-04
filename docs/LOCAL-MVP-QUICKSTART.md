@@ -4,17 +4,17 @@ MEHR AI STUDIO 0.4.1 is currently distributed as a GitHub Actions artifact, not 
 
 ## 1. Download the tested package
 
-1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/45021476184).
+1. Open the [successful CI run for the validated executable commit](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47313168479).
 2. Download the `mehr-ai-studio-distributions` artifact and extract the ZIP.
 3. Use the `.whl` file inside the extracted folder.
 
 Verified artifact metadata:
-- Artifact ID: `14754111037`
-- SHA-256: `a4ffb9b3271bef30454fae52a3eaaf7311dc26549cd955d5cdbff4f5332c1f23`
-- CI run: `45021476184` (run #257)
-- CI commit: `ae8aedc25058d8dc6b94fc24fd9fb64f94338b43`
-- Size: 58,203 bytes
-- Expires: `2026-12-06 12:17:35 UTC`
+- Artifact ID: `15830270525`
+- SHA-256: `29008d7490aa43fbf1f12c38c04b8f565d8841593a30a3b9e65981d8f2d34763`
+- CI run: `47313168479` (run #2240)
+- CI commit: `242678d240ede53b80be88ccffa8474933d4917b`
+- Size: 123,374 bytes
+- Expires: `2026-12-18 10:09:32 UTC`
 
 After downloading the ZIP, verify its integrity before extracting:
 
@@ -26,7 +26,7 @@ Get-FileHash .\\mehr-ai-studio-distributions.zip -Algorithm SHA256
 sha256sum mehr-ai-studio-distributions.zip
 ```
 
-The computed hash must match the SHA-256 value above.
+The computed hash must match the SHA-256 value above. This is the artifact archive digest reported by GitHub for the current run.
 
 ## 2. Install
 
@@ -61,6 +61,16 @@ mehr-ai-studio
 ```
 
 The server uses MCP over stdio. Do not run it in a terminal and expect a chat interface; configure your MCP-compatible client to launch this command as a local stdio server. The exact client configuration format depends on the client.
+
+## 3A. Open the Persian construction report browser UI
+
+For the local construction daily-report MVP, start the browser interface in a second terminal:
+
+```bash
+mehr-ai-studio-site
+```
+
+Open `http://127.0.0.1:8765` on the same computer. This is a local-only, single-user interface. It does not expose a public or LAN service. You can generate a Persian daily report, copy it, or save it as Markdown. It does not yet save report history or create PDF files.
 
 ### MCP client configuration template
 
@@ -123,7 +133,7 @@ Without provider credentials, local storage, brief creation, and structural asse
 
 ## Scope and limitations
 
-- Local, single-user MCP server; no hosted service or browser-based studio UI is included.
+- The MCP server is local and single-user. A local Persian browser interface is included for daily reports; no hosted service or public browser studio is included.
 - SQLite data is stored locally and is not encrypted at rest by this application.
 - Structural assessment does not fact-check, verify originality, or establish legal compliance.
 - A configured external provider receives prompts and any context sent with them.
