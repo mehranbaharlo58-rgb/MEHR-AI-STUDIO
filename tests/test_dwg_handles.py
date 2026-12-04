@@ -26,7 +26,7 @@ def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates
     assert result["resolved_handle_reference_count"] == 2
     assert result["unresolved_handle_reference_count"] == 1
     assert result["unresolved_handle_references"][0]["target_handle"] == "3E7"
-    assert result["handle_reference_version_mode"] == "R13+-four-element-default"
+    assert result["handle_reference_version_mode"] == "R13b1+-four-element"
 
 
 def test_audits_r11_r12_reference_encoding():
@@ -62,7 +62,7 @@ def test_ignores_null_and_malformed_references_and_reports_missing_handles():
     assert result["records_without_object_handle_count"] == 1
     assert result["handle_reference_count"] == 1
     assert result["unresolved_handle_reference_count"] == 1
-    assert result["unresolved_handle_references"][0]["target_handle"] == "12"
+    assert result["unresolved_handle_references"][0]["target_handle"] == "C"
 
 
 def test_pre_r13b1_beta_versions_use_legacy_reference_encoding():
