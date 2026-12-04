@@ -56,32 +56,76 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
     object_records = parsed["OBJECTS"]
     malformed_records = sum(not isinstance(record, dict) for record in object_records)
     type_counts: Counter[str] = Counter()
+    entity_records = 0
+    object_records_count = 0
+    unclassified_records = 0
+    missing_symbolic_type = 0
+    proxy_records = 0
+    unknown_records = 0
+    seen_handles: set[str] = set()
+    duplicate_handles: set[str] = set()
+
     for record in object_records:
         if not isinstance(record, dict):
             continue
         # LibreDWG's JSON writer emits the symbolic fixed type as "entity"
         # for entities and "object" for non-entity objects. Its "type" field
         # is a numeric DWG type code, not a symbolic entity name.
+        entity_name = record.get("entity")
+        object_name = record.get("object")
+        if isinstance(entity_name, str) and entity_name.strip():
+            entity_records += 1
+        elif isinstance(object_name, str) and object_name.strip():
+            object_records_count += 1
+        else:
+            unclassified_records += 1
+
         raw_type = (
-            record.get("entity")
-            or record.get("object")
+            entity_name
+            or object_name
             or record.get("dxfname")
             or record.get("object_type")
             or (record.get("type") if isinstance(record.get("type"), str) else None)
         )
         if isinstance(raw_type, str) and raw_type.strip():
-            type_counts[raw_type.strip()] += 1
+            normalized_type = raw_type.strip()
+            type_counts[normalized_type] += 1
+            if normalized_type in {"PROXY_ENTITY", "PROXY_OBJECT"}:
+                proxy_records += 1
+            if normalized_type.startswith("UNKNOWN_") or normalized_type in {
+                "UNKNOWN_ENT", "UNKNOWN_OBJ"
+            }:
+                unknown_records += 1
+        else:
+            missing_symbolic_type += 1
+
+        raw_handle = record.get("handle")
+        if isinstance(raw_handle, (str, int)) and not isinstance(raw_handle, bool):
+            handle = str(raw_handle).strip().upper()
+            if handle:
+                if handle in seen_handles:
+                    duplicate_handles.add(handle)
+                seen_handles.add(handle)
 
     fileheader = parsed["FILEHEADER"]
     version = fileheader.get("version")
+    header = parsed["HEADER"]
     return {
         "sections_present": sorted(str(key) for key in parsed),
         "dwg_version": version if isinstance(version, str) else None,
         "object_record_count": len(object_records),
         "malformed_object_record_count": malformed_records,
+        "entity_record_count": entity_records,
+        "object_record_kind_count": object_records_count,
+        "unclassified_record_count": unclassified_records,
+        "records_missing_symbolic_type_count": missing_symbolic_type,
+        "proxy_record_count": proxy_records,
+        "unknown_record_count": unknown_records,
+        "duplicate_handle_count": len(duplicate_handles),
         "class_record_count": len(classes or []),
         "explicit_type_counts": dict(sorted(type_counts.items())),
-        "header_variable_count": len(parsed["HEADER"]),
+        "header_variable_count": len(header),
+        "declared_insunits_raw": header.get("$INSUNITS"),
     }
 
 
