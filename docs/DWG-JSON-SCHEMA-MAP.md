@@ -82,31 +82,31 @@ These are diagnostic counts only. A nonzero count is a review signal; a zero cou
 The intake duplicate-handle diagnostic now reads the third element (`value`) from LibreDWG's serialized three-element object-handle array, while retaining scalar fallback for alternate/legacy exports. This is only duplicate detection; it does not yet resolve references. The four-element reference arrays, including their absolute-reference field, still require version-aware parsing and object-index reconciliation before layer, owner, or block relationships can be trusted.
 
 
-## Handle reference audit implementation (2026-12-04)
+## Handle reference audit and first-pass relationship resolution (2026-12-04)
 
-The MEHR intake now includes a first-pass, version-aware reference audit in
+The intake includes a version-aware reference audit in
 `src/mehr_ai_studio/dwg_handles.py`:
 
-- Builds an object-handle index from LibreDWG's three-element object handle
-  representation `[code, size, value]`.
-- Reads R13+ reference arrays as `[code, size, value, absolute_ref]`.
-- Reads the documented R11/R12 form as `[size, r11_idx, absolute_ref]` for
-  file version AC1009 (the R11/R12 DWG version code).
-- Audits known reference fields only (including `ownerhandle`, `layer`,
-  `ltype`, `block_header`, and selected entity/object style references).
-  It deliberately does not infer handles from arbitrary numeric arrays.
-- Reports object index size, records without handles, duplicate handles,
-  total/resolved/unresolved references, and a bounded list of unresolved targets.
-- Null references are ignored. Unrecognized or malformed reference encodings
-  are not counted as resolved.
+- Normalizes serialized object handles to hexadecimal identifiers before
+  indexing, so they compare consistently with absolute reference values.
+- Reads pre-R13b1 references as `[size, r11_idx, absolute_ref]` and
+  R13b1+ references as `[code, size, value, absolute_ref]`.
+- Recognizes the pre-R13b1 version family AC1001–AC1009; AC1010 and later
+  use the four-element form. Unknown version strings fail closed.
+- Audits known reference fields only, including `ownerhandle`, `layer`,
+  `ltype`, `block_header`, and selected style/material references.
+- Emits typed reference edges with source object index, target handle,
+  target object index, target kind, and target name when available.
+- Marks references to duplicate target handles as ambiguous rather than
+  resolving them to an arbitrary record. Unresolved and ambiguous references
+  are reported separately, with bounded diagnostic lists.
 
-This is an audit/index, not yet a full relationship resolver. It does not
-replace reference-specific validation against real serializer output, does not
-verify every version-specific field name, and does not resolve nested INSERT
-transforms. The R11/R12 version gate and all reference field fixtures still
-require confirmation against real DWG exports. A real sample is mandatory
-before claiming production compatibility.
-
+This is a first-pass relationship index, not a complete DWG resolver. It
+does not yet establish all field names and encodings against real DWG
+exports, resolve every owner/modelspace/paperspace relationship, expand
+nested INSERT blocks, apply OCS/WCS transforms, normalize units, or produce
+engineering quantities. A representative real DWG fixture and reconciliation
+against a trusted CAD viewer remain mandatory.
 
 ## LibreDWG pre-R13b1 reference gate correction (2026-12-04)
 
