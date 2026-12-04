@@ -1,0 +1,91 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from mehr_ai_studio import dwg_intake
+
+
+def _source(path: Path) -> Path:
+    path.write_bytes(b"AC1027-test-dwg")
+    return path
+
+
+def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch):
+    source = _source(tmp_path / "sample.dwg")
+    calls = []
+
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        output = Path(command[command.index("--output") + 1])
+        output.write_text(json.dumps({"header": {}, "entities": []}), encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", fake_run)
+
+    result = dwg_intake.analyze_dwg_file(source)
+
+    assert result["ok"] is True
+    assert result["analysis_type"] == "dwg_native_parser_intake"
+    assert result["status"] == "parsed_json_only"
+    assert result["parser"]["root_keys"] == ["entities", "header"]
+    assert result["engineering_readiness"]["boq_available"] is False
+    assert calls[0][1]["shell"] is False
+    assert calls[0][1]["timeout"] == 60
+    assert calls[0][0][1:5] == ["--format", "JSON", "--output", calls[0][0][4]]
+
+
+def test_rejects_non_dwg_and_missing_binary(tmp_path, monkeypatch):
+    source = tmp_path / "drawing.dxf"
+    source.write_bytes(b"not dwg")
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="Only .dwg"):
+        dwg_intake.analyze_dwg_file(source)
+
+    dwg = _source(tmp_path / "drawing.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: None)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="not found"):
+        dwg_intake.analyze_dwg_file(dwg)
+
+
+def test_rejects_parser_failure_and_malformed_json(tmp_path, monkeypatch):
+    source = _source(tmp_path / "drawing.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+
+    monkeypatch.setattr(
+        dwg_intake.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(returncode=2, stdout="", stderr="failure"),
+    )
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="exit code 2"):
+        dwg_intake.analyze_dwg_file(source)
+
+    def malformed(command, **_kwargs):
+        Path(command[command.index("--output") + 1]).write_text("{broken", encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", malformed)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="valid UTF-8 JSON"):
+        dwg_intake.analyze_dwg_file(source)
+
+
+def test_rejects_empty_oversized_and_timed_out_inputs(tmp_path, monkeypatch):
+    empty = tmp_path / "empty.dwg"
+    empty.write_bytes(b"")
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="empty"):
+        dwg_intake.analyze_dwg_file(empty)
+
+    source = _source(tmp_path / "large.dwg")
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="intake limit"):
+        dwg_intake.analyze_dwg_file(source, max_bytes=2)
+
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+
+    def timeout(*_args, **_kwargs):
+        raise dwg_intake.subprocess.TimeoutExpired("dwgread", 1)
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", timeout)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="time limit"):
+        dwg_intake.analyze_dwg_file(source, timeout_seconds=1)
