@@ -62,7 +62,7 @@ def test_ignores_null_and_malformed_references_and_reports_missing_handles():
     assert result["records_without_object_handle_count"] == 1
     assert result["handle_reference_count"] == 1
     assert result["unresolved_handle_reference_count"] == 1
-    assert result["unresolved_handle_references"][0]["target_handle"] == "C"
+    assert result["unresolved_handle_references"][0]["target_handle"] == "12"
 
 
 def test_pre_r13b1_beta_versions_use_legacy_reference_encoding():
