@@ -35,14 +35,24 @@ def _reference_target(value: Any, version: str | None) -> str | None:
     """
     if not isinstance(value, list):
         return None
-    if version == "AC1009":
+    # LibreDWG's JSON writer uses FORMAT_HREF11 under PRE(R_13b1),
+    # and FORMAT_HREF for LATER_VERSIONS. The version enum maps AC1001
+    # through AC1009 to pre-R13b1 releases; AC1010 is R13b1.
+    legacy_pre_r13b1 = isinstance(version, str) and version in {
+        "AC1001", "AC1002", "AC1003", "AC1004", "AC1005",
+        "AC1006", "AC1007", "AC1008", "AC1009",
+    }
+    current_r13b1_or_later = isinstance(version, str) and version.startswith("AC10") and not legacy_pre_r13b1
+    if legacy_pre_r13b1:
         if len(value) != 3:
             return None
         absolute = value[2]
-    else:
+    elif current_r13b1_or_later:
         if len(value) != 4:
             return None
         absolute = value[3]
+    else:
+        return None
     if isinstance(absolute, bool) or not isinstance(absolute, int) or absolute <= 0:
         return None
     return format(absolute, "X")
@@ -114,8 +124,15 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         "unresolved_handle_references": unresolved[:200],
         "unresolved_reference_list_truncated": len(unresolved) > 200,
         "handle_reference_version_mode": (
-            "R11-R12-three-element" if version == "AC1009"
-            else "R13+-four-element" if isinstance(version, str) and version.startswith("AC")
-            else "unknown-version-four-element-default"
+            "pre-R13b1-three-element" if isinstance(version, str) and version in {
+                "AC1001", "AC1002", "AC1003", "AC1004", "AC1005",
+                "AC1006", "AC1007", "AC1008", "AC1009",
+            }
+            else "R13b1+-four-element" if isinstance(version, str) and version.startswith("AC10")
+            and version not in {
+                "AC1001", "AC1002", "AC1003", "AC1004", "AC1005",
+                "AC1006", "AC1007", "AC1008", "AC1009",
+            }
+            else "unknown-version-no-reference-decoding"
         ),
     }
