@@ -109,3 +109,35 @@ def test_blocked_run_can_be_claimed_only_once(tmp_path):
     assert claimed["status"] == "running"
     assert store.claim_blocked_run(run["run_id"]) is None
     assert store.read_run(run["run_id"])["status"] == "running"
+
+
+def test_touch_run_renews_running_lease_and_persists_timestamp(tmp_path):
+    import time
+    from datetime import UTC, datetime
+
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Keep active execution alive")
+    with store._connect() as db:
+        db.execute(
+            "UPDATE agent_runs SET updated_at=? WHERE tenant_id=? AND run_id=?",
+            ("2020-01-01T00:00:00+00:00", "default", run["run_id"]),
+        )
+    assert store.touch_run(run["run_id"]) is True
+    saved = store.read_run(run["run_id"])
+    renewed = datetime.fromisoformat(saved["updated_at"])
+    assert renewed > datetime(2020, 1, 1, tzinfo=UTC)
+    with store._connect() as db:
+        row = db.execute(
+            "SELECT updated_at FROM agent_runs WHERE tenant_id=? AND run_id=?",
+            ("default", run["run_id"]),
+        ).fetchone()
+    assert row["updated_at"] == saved["updated_at"]
+
+
+def test_touch_run_does_not_renew_blocked_or_missing_run(tmp_path):
+    store = AgentRunStore(tmp_path / "studio.sqlite3")
+    run = store.create_run("Only running runs have leases")
+    run["status"] = "blocked"
+    store.save_run(run)
+    assert store.touch_run(run["run_id"]) is False
+    assert store.touch_run("missing-run") is False
