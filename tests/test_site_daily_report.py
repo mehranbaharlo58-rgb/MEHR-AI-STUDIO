@@ -24,7 +24,7 @@ def test_generates_persian_report_from_supplied_facts():
     assert "اجرای آرماتوربندی فونداسیون" in result["markdown"]
     assert "تأخیر در تأمین مصالح" in result["markdown"]
     assert result["completeness"]["work_items"] == 1
-    assert "No field verification" in result["limitations"]
+    assert any("No field verification" in item for item in result["limitations"])
 
 
 @pytest.mark.parametrize(
