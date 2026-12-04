@@ -104,7 +104,7 @@ form.addEventListener('submit',async event=>{
   const response=await fetch('/api/reports/daily',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||'خطا در تولید گزارش');
-  latestReport=data.markdown;output.textContent=latestReport;resultPanel.style.display='block';statusEl.textContent='گزارش با موفقیت تولید شد.';
+  latestReport=data.markdown;output.textContent=latestReport;output.style.display='block';resultPanel.style.display='block';statusEl.textContent='گزارش با موفقیت تولید شد.';
  }catch(error){statusEl.textContent=error.message||'ارتباط با سرویس برقرار نشد.'}
  finally{button.disabled=false}
 });
