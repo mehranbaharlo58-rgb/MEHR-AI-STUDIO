@@ -127,3 +127,38 @@ versions in commit `d5850837de8467f0a71d1d8ca0c2c97a1a158ad1`.
 This is source-backed version-gate correction, not proof of end-to-end
 reference resolution. The implementation still needs real DWG fixtures and
 validation of all reference fields against actual serializer output.
+
+
+## Additional version-gated geometry and INSERT findings (2026-12-04)
+
+A follow-up inspection of the current upstream `src/dwg.spec` and
+`src/insert.spec` confirms several implementation constraints:
+
+- LINE before R10 uses 2D start/end points. R10–R12 may encode 2D points
+  with a shared elevation or 3D points depending on the R11 elevation flag.
+  R13b1–R14 uses 3D bit-double points. R2000b+ JSON emits a
+  `z_is_zero` flag and 3D point fields; the DWG binary encoder uses
+  compact per-coordinate delta/default encodings that must not be mistaken
+  for the JSON representation.
+- CIRCLE and ARC before R13b1 use a 2D center plus radius, with legacy
+  elevation/extrusion behavior. Later versions serialize a 3D center,
+  radius, thickness and extrusion; ARC additionally serializes start/end
+  angles.
+- POINT uses scalar `x`, `y`, and version-dependent `z`, plus
+  extrusion and `x_ang` fields where applicable. It is not guaranteed to
+  use a single `center` or `point` vector field.
+- INSERT before R13b1 has version-dependent insertion point and scale
+  layouts. R13b1+ serializes `ins_pt` as a 3D point and references
+  `block_header`; R2000b+ JSON includes `scale_flag` and the scale
+  components. The scale flag represents equal-to-one, uniform, X=1
+  non-uniform, or fully non-uniform scale cases. A normalizer must retain
+  the raw flag and verify how the JSON writer materializes scale values.
+- INSERT rotation and extrusion are separately serialized, and the block
+  reference's base point is required for a correct transform. Multiplying
+  insertion point by scale or applying rotation around the world origin is
+  not a valid general block transform.
+
+These details were read from the upstream `master` branch on 2026-12-04.
+They remain provisional until the exact LibreDWG binary/parser revision is
+pinned and fixtures are captured from actual DWG files. No OCS/WCS conversion,
+nested block transform, unit conversion, or BOQ calculation is claimed.
