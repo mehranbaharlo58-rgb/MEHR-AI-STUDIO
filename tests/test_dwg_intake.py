@@ -20,7 +20,7 @@ def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch)
 
     def fake_run(command, **kwargs):
         calls.append((command, kwargs))
-        output = Path(command[command.index("--output") + 1])
+        output = Path(command[command.index("-o") + 1])
         output.write_text(json.dumps({"header": {}, "entities": []}), encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
@@ -35,7 +35,7 @@ def test_runs_libredwg_and_returns_bounded_parser_receipt(tmp_path, monkeypatch)
     assert result["engineering_readiness"]["boq_available"] is False
     assert calls[0][1]["shell"] is False
     assert calls[0][1]["timeout"] == 60
-    assert calls[0][0][1:5] == ["--format", "JSON", "--output", calls[0][0][4]]
+    assert calls[0][0][1:4] == ["--format", "JSON", "-o"]
 
 
 def test_rejects_non_dwg_and_missing_binary(tmp_path, monkeypatch):
