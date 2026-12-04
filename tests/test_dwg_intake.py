@@ -20,9 +20,9 @@ def _libredwg_json():
         "HEADER": {"$INSUNITS": 4, "$MEASUREMENT": 1},
         "CLASSES": [{"dxfname": "ACDBPLACEHOLDER"}],
         "OBJECTS": [
-            {"type": "LINE", "handle": "10"},
-            {"type": "LWPOLYLINE", "handle": "11"},
-            {"type": "INSERT", "handle": "12"},
+            {"entity": "LINE", "type": 19, "handle": "10"},
+            {"entity": "LWPOLYLINE", "type": 23, "handle": "11"},
+            {"entity": "INSERT", "type": 7, "handle": "12"},
         ],
     }
 
