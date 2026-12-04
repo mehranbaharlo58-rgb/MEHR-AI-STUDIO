@@ -28,8 +28,9 @@ The implementation follows the upstream JSON writer's envelope:
 `FILEHEADER`, `HEADER`, and `OBJECTS` are required; `CLASSES` is optional
 for older drawing versions. The intake validates these section types and
 reports the DWG version string, number of object records, class record count,
-header-variable count, malformed object-record count, and explicitly tagged
-object-type counts when present.
+header-variable count, malformed object-record count, and symbolic type counts
+from LibreDWG's `entity` (entity records) and `object` (non-entity records)
+fields. The numeric `type` field is not misinterpreted as a symbolic name.
 
 This is a structural inventory only. It does **not** prove that every source
 entity was decoded, nor does it normalize coordinates, units, nested block
