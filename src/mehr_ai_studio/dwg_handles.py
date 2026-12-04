@@ -11,7 +11,11 @@ _REFERENCE_FIELDS = frozenset({
     "ownerhandle", "layer", "ltype", "material", "shadow", "plotstyle",
     "full_visualstyle", "face_visualstyle", "edge_visualstyle",
     "block_header", "xdicobjhandle",
+    "block_entity", "first_entity", "last_entity", "endblk_entity",
+    "layout", "entities", "inserts",
 })
+
+_REFERENCE_COLLECTION_FIELDS = frozenset({"entities", "inserts"})
 
 
 def _object_handle(record: dict[str, Any]) -> str | None:
@@ -110,8 +114,16 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
                 child_path = f"{path}.{key}" if path else str(key)
                 normalized_key = str(key).lower()
                 if normalized_key in _REFERENCE_FIELDS:
-                    target = _reference_target(child, version)
-                    if target is not None:
+                    candidates = (
+                        enumerate(child)
+                        if normalized_key in _REFERENCE_COLLECTION_FIELDS
+                        and isinstance(child, list)
+                        else [(None, child)]
+                    )
+                    for item_index, candidate in candidates:
+                        target = _reference_target(candidate, version)
+                        if target is None:
+                            continue
                         target_index = handle_index.get(target)
                         ambiguous_target = target in duplicate_handles
                         target_record = (
@@ -121,7 +133,10 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
                         )
                         reference = {
                             "source_object_index": owner_index,
-                            "field": child_path,
+                            "field": (
+                                f"{child_path}[{item_index}]"
+                                if item_index is not None else child_path
+                            ),
                             "target_handle": target,
                             "target_object_index": (
                                 target_index if target_record is not None else None
