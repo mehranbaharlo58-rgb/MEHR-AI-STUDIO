@@ -14,7 +14,6 @@ from typing import Any
 
 import ezdxf
 from ezdxf import bbox
-from ezdxf.path import make_path
 
 MAX_DXF_BYTES = 50 * 1024 * 1024
 
@@ -59,6 +58,31 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _arc_length(entity: Any) -> float:
+    radius = float(entity.dxf.radius)
+    sweep = (float(entity.dxf.end_angle) - float(entity.dxf.start_angle)) % 360.0
+    return radius * math.radians(sweep)
+
+
+def _polyline_length(entity: Any) -> float:
+    """Measure virtual LINE/ARC segments, including LWPOLYLINE bulges."""
+    total = 0.0
+    measured_segments = 0
+    for segment in entity.virtual_entities():
+        kind = segment.dxftype().upper()
+        if kind == "LINE":
+            total += segment.dxf.start.distance(segment.dxf.end)
+            measured_segments += 1
+        elif kind == "ARC":
+            total += _arc_length(segment)
+            measured_segments += 1
+        else:
+            raise ValueError(f"unsupported_polyline_segment:{kind}")
+    if not measured_segments and len(entity):
+        raise ValueError("polyline_has_no_measurable_segments")
+    return total
 
 
 def analyze_dxf_file(file_path: str | Path, *, max_bytes: int = MAX_DXF_BYTES) -> dict[str, Any]:
@@ -111,11 +135,9 @@ def analyze_dxf_file(file_path: str | Path, *, max_bytes: int = MAX_DXF_BYTES) -
                 length_totals["circle_circumference"] += 2.0 * math.pi * radius
                 circle_area_total += math.pi * radius * radius
             elif kind == "ARC":
-                radius = float(entity.dxf.radius)
-                sweep = (float(entity.dxf.end_angle) - float(entity.dxf.start_angle)) % 360.0
-                length_totals["arc_length"] += radius * math.radians(sweep)
+                length_totals["arc_length"] += _arc_length(entity)
             elif kind in {"LWPOLYLINE", "POLYLINE"}:
-                length_totals["polyline_length"] += make_path(entity).length()
+                length_totals["polyline_length"] += _polyline_length(entity)
         except (ArithmeticError, AttributeError, TypeError, ValueError) as exc:
             diagnostics.append(f"measurement_unavailable:{kind}:{entity.dxf.get('handle', 'unknown')}:{type(exc).__name__}")
 
