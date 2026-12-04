@@ -15,6 +15,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .dwg_handles import audit_handle_references
+
 MAX_DWG_BYTES = 100 * 1024 * 1024
 MAX_JSON_BYTES = 100 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 60
@@ -230,6 +232,7 @@ def analyze_dwg_file(
             raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
 
     inventory = _summarize_json(parsed)
+    handle_audit = audit_handle_references(parsed)
     return {
         "ok": True,
         "analysis_type": "dwg_native_parser_intake",
@@ -247,6 +250,7 @@ def analyze_dwg_file(
             "exit_code": completed.returncode,
         },
         "inventory": inventory,
+        "handle_audit": handle_audit,
         "engineering_readiness": {
             "geometry_normalized": False,
             "units_verified": False,
