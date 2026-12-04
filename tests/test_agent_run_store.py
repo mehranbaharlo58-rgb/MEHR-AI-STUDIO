@@ -112,7 +112,6 @@ def test_blocked_run_can_be_claimed_only_once(tmp_path):
 
 
 def test_touch_run_renews_running_lease_and_persists_timestamp(tmp_path):
-    import time
     from datetime import UTC, datetime
 
     store = AgentRunStore(tmp_path / "studio.sqlite3")
