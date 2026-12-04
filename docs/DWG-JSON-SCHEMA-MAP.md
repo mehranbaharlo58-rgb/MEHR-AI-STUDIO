@@ -17,6 +17,7 @@ The links point to upstream `master`, not an immutable release commit. The insta
 2. `json_objects_write` iterates the in-memory object array and calls `dwg_json_object` for each record.
 3. `dwg_json_object` dispatches many fixed entity/object types to type-specific serializers. Its switch includes LINE, CIRCLE, ARC, POINT, INSERT, MINSERT, LWPOLYLINE, HATCH, SPLINE, DIMENSION variants, BLOCK_HEADER, LAYER, PROXY_ENTITY and PROXY_OBJECT; unknown/custom classes have a separate fallback path. This dispatch inventory is not proof that every source object is successfully decoded.
 4. Entity common-handle serialization includes layer and owner references, with version/entmode-specific behavior. Treat references as handles to resolve, not as already-resolved names.
+5. The JSON serializer's `FIELD_HANDLE` macro emits a handle reference as a four-element array `[code, size, value, absolute_ref]` for current versions; object handle serialization uses the three-element `[code, size, value]` form. Version gates apply, including a different pre-R13b1 reference encoding.
 
 ## Confirmed geometry field map
 
@@ -74,3 +75,8 @@ The current intake implementation now also reports, without claiming full source
 - raw declared `$INSUNITS` value when that header key is present.
 
 These are diagnostic counts only. A nonzero count is a review signal; a zero count is not proof that LibreDWG decoded every source object. The raw `$INSUNITS` value is not converted into a trusted engineering unit until the header schema/version is confirmed and the drawing is reconciled against CAD.
+
+
+## Handle serialization and intake diagnostics
+
+The intake duplicate-handle diagnostic now reads the third element (`value`) from LibreDWG's serialized three-element object-handle array, while retaining scalar fallback for alternate/legacy exports. This is only duplicate detection; it does not yet resolve references. The four-element reference arrays, including their absolute-reference field, still require version-aware parsing and object-index reconciliation before layer, owner, or block relationships can be trusted.
