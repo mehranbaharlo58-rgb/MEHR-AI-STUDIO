@@ -1,7 +1,7 @@
 """Read-only DWG intake through an installed LibreDWG dwgread executable.
 
-This first DWG milestone validates the native file-to-JSON parser boundary.
-It deliberately does not infer engineering meaning or produce quantities.
+This milestone validates LibreDWG's native JSON structure and inventories the
+exported object records. It does not claim that every source entity was read.
 """
 from __future__ import annotations
 
@@ -11,12 +11,14 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 MAX_DWG_BYTES = 100 * 1024 * 1024
 MAX_JSON_BYTES = 100 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 60
+_REQUIRED_JSON_SECTIONS = ("FILEHEADER", "HEADER", "OBJECTS")
 
 
 class DWGAnalysisError(ValueError):
@@ -29,6 +31,51 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _summarize_json(parsed: Any) -> dict[str, Any]:
+    """Validate the documented LibreDWG JSON envelope without guessing geometry."""
+    if not isinstance(parsed, dict):
+        raise DWGAnalysisError("LibreDWG JSON root must be an object.")
+    missing = [key for key in _REQUIRED_JSON_SECTIONS if key not in parsed]
+    if missing:
+        raise DWGAnalysisError(
+            "LibreDWG JSON is missing required sections: " + ", ".join(missing)
+        )
+    if not isinstance(parsed["FILEHEADER"], dict):
+        raise DWGAnalysisError("LibreDWG FILEHEADER section must be an object.")
+    if not isinstance(parsed["HEADER"], dict):
+        raise DWGAnalysisError("LibreDWG HEADER section must be an object.")
+    if not isinstance(parsed["OBJECTS"], list):
+        raise DWGAnalysisError("LibreDWG OBJECTS section must be an array.")
+
+    classes = parsed.get("CLASSES", [])
+    if classes is not None and not isinstance(classes, list):
+        raise DWGAnalysisError("LibreDWG CLASSES section must be an array when present.")
+
+    object_records = parsed["OBJECTS"]
+    malformed_records = sum(not isinstance(record, dict) for record in object_records)
+    type_counts: Counter[str] = Counter()
+    for record in object_records:
+        if not isinstance(record, dict):
+            continue
+        # The JSON exporter serializes many entity-specific fields. Keep type
+        # attribution conservative: count only explicit, known type-like fields.
+        raw_type = record.get("type") or record.get("object_type") or record.get("dxfname")
+        if isinstance(raw_type, str) and raw_type.strip():
+            type_counts[raw_type.strip()] += 1
+
+    fileheader = parsed["FILEHEADER"]
+    version = fileheader.get("version")
+    return {
+        "sections_present": sorted(str(key) for key in parsed),
+        "dwg_version": version if isinstance(version, str) else None,
+        "object_record_count": len(object_records),
+        "malformed_object_record_count": malformed_records,
+        "class_record_count": len(classes or []),
+        "explicit_type_counts": dict(sorted(type_counts.items())),
+        "header_variable_count": len(parsed["HEADER"]),
+    }
 
 
 def analyze_dwg_file(
@@ -109,14 +156,11 @@ def analyze_dwg_file(
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
 
-    if not isinstance(parsed, (dict, list)):
-        raise DWGAnalysisError("LibreDWG JSON root must be an object or array.")
-
-    root_keys = sorted(str(key) for key in parsed) if isinstance(parsed, dict) else []
+    inventory = _summarize_json(parsed)
     return {
         "ok": True,
         "analysis_type": "dwg_native_parser_intake",
-        "status": "parsed_json_only",
+        "status": "json_structure_validated",
         "source": {
             "file_name": path.name,
             "size_bytes": stat.st_size,
@@ -127,18 +171,18 @@ def analyze_dwg_file(
             "executable": Path(resolved).name,
             "output_format": "JSON",
             "json_size_bytes": output_size,
-            "root_type": "object" if isinstance(parsed, dict) else "array",
-            "root_keys": root_keys,
             "exit_code": completed.returncode,
         },
+        "inventory": inventory,
         "engineering_readiness": {
             "geometry_normalized": False,
             "units_verified": False,
             "blocks_expanded": False,
+            "source_entity_completeness_verified": False,
             "boq_available": False,
         },
         "limitations": [
-            "This milestone proves only that LibreDWG produced valid JSON for the source file.",
+            "The LibreDWG JSON envelope and OBJECTS array were validated; this does not prove every source entity was decoded.",
             "Entity completeness, units, block transforms, dimensions, and geometry are not yet normalized or verified.",
             "No BOQ, reinforcement schedule, material quantity, or structural interpretation is produced.",
             "A representative real DWG must pass review before parser compatibility is accepted.",
