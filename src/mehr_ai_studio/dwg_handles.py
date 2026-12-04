@@ -161,13 +161,8 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         "duplicate_object_handles": sorted(duplicate_handles),
         "handle_reference_count": len(references),
         "resolved_handle_reference_count": sum(item["resolved"] for item in references),
-        "unresolved_handle_reference_count": sum(
-            item["resolution_status"] == "unresolved" for item in references
-        ),
-        "ambiguous_handle_reference_count": sum(
-            item["resolution_status"] == "ambiguous_duplicate_target"
-            for item in references
-        ),
+        "unresolved_handle_reference_count": len(unresolved),
+        "ambiguous_handle_reference_count": len(ambiguous),
         "handle_references": references[:500],
         "handle_reference_list_truncated": len(references) > 500,
         "unresolved_handle_references": unresolved[:200],
