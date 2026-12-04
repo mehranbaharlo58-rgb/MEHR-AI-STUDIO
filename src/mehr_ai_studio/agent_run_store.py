@@ -121,6 +121,35 @@ class AgentRunStore:
                 raise KeyError("agent_run_not_found")
         return payload
 
+    def touch_run(
+        self,
+        run_id: str,
+        tenant_id: str = _DEFAULT_TENANT_ID,
+    ) -> bool:
+        """Renew a running execution lease without changing its checkpoint."""
+        tenant = self._tenant(tenant_id)
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ValueError("run_id is required")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT payload FROM agent_runs
+                   WHERE tenant_id=? AND run_id=? AND status='running'""",
+                (tenant, run_id.strip()),
+            ).fetchone()
+            if row is None:
+                return False
+            run = json.loads(row["payload"])
+            now = datetime.now(UTC).isoformat()
+            run["updated_at"] = now
+            serialized = json.dumps(run, ensure_ascii=False, sort_keys=True)
+            cursor = db.execute(
+                """UPDATE agent_runs SET updated_at=?,payload=?
+                   WHERE tenant_id=? AND run_id=? AND status='running'""",
+                (now, serialized, tenant, run_id.strip()),
+            )
+            return cursor.rowcount == 1
+
     def claim_blocked_run(
         self,
         run_id: str,
