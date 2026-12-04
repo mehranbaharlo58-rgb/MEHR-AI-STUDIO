@@ -107,7 +107,7 @@ def test_local_wave_distributes_tasks_across_registered_local_models(monkeypatch
     assert set(calls) == {model.id for model in models}
     assert all(item["status"] == "completed" for item in result["results"])
     assert all(
-        len(item["output"]["text"]) <= 12000 + 100
+        len(item["output"]["text"]) <= 12000
         for item in result["results"]
     )
     assert all(
