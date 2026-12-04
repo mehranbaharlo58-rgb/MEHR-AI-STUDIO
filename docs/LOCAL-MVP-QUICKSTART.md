@@ -133,7 +133,7 @@ Without provider credentials, local storage, brief creation, and structural asse
 
 ## Scope and limitations
 
-- Local, single-user MCP server; no hosted service or browser-based studio UI is included.
+- The MCP server is local and single-user. A local Persian browser interface is included for daily reports; no hosted service or public browser studio is included.
 - SQLite data is stored locally and is not encrypted at rest by this application.
 - Structural assessment does not fact-check, verify originality, or establish legal compliance.
 - A configured external provider receives prompts and any context sent with them.
