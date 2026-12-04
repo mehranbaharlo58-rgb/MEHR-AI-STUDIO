@@ -5,7 +5,6 @@ arrays (including coordinate arrays) are never guessed to be handles.
 """
 from __future__ import annotations
 
-from collections import Counter
 from typing import Any
 
 _REFERENCE_FIELDS = frozenset({
@@ -36,7 +35,7 @@ def _reference_target(value: Any, version: str | None) -> str | None:
     """
     if not isinstance(value, list):
         return None
-    if version in {"AC1002", "AC1003", "AC1004"}:
+    if version == "AC1009":
         if len(value) != 3:
             return None
         absolute = value[2]
