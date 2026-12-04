@@ -68,6 +68,7 @@ The full-team tool now persists each run in the same local SQLite database used 
 - `list_project_agent_runs` lists recent runs for the local tenant.
 - If a run becomes `blocked`, call `resume_project_agent_team` with that `run_id` and `confirm_local_execution=true`. The store atomically claims the blocked run so a second caller cannot resume it concurrently.
 - Recovery starts from the last fully completed wave. The blocked wave is retried as a whole; successful tasks from a partially failed wave can therefore be repeated as local inference.
+- While a wave is executing, the runtime renews the persisted lease every 60 seconds. If the lease can no longer be renewed, the wave is cancelled and the run is blocked for recovery.
 - A process interruption that leaves a run in `running` state can be reclaimed by `resume_project_agent_team` only after its persisted `updated_at` is at least 30 minutes old. A recently updated running run is not reclaimed, reducing the risk of stealing work from a live worker.
 - Stale-run recovery is an explicit resume action; it is not a background watchdog. Do not manually edit the SQLite database to change run status.
 
