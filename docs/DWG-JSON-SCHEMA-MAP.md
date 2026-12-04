@@ -1,0 +1,64 @@
+# DWG JSON Schema Map — Engineering IR groundwork
+
+## Scope and evidence
+
+This is a source-derived map for the next DWG geometry milestone. It is based on LibreDWG upstream serializer/specification sources inspected on 2026-12-04:
+
+- [src/out_json.c](https://github.com/LibreDWG/libredwg/blob/master/src/out_json.c)
+- [src/dwg.spec](https://github.com/LibreDWG/libredwg/blob/master/src/dwg.spec)
+- [src/insert.spec](https://github.com/LibreDWG/libredwg/blob/master/src/insert.spec)
+- [src/common_entity_handle_data.spec](https://github.com/LibreDWG/libredwg/blob/master/src/common_entity_handle_data.spec)
+
+The links point to upstream `master`, not an immutable release commit. The installed `dwgread --version` and matching source revision must be recorded before this map is treated as an executable parser contract. LibreDWG output is version-dependent.
+
+## Confirmed serialization behavior
+
+1. `dwg_write_json_dat` writes `FILEHEADER`, `HEADER`, optional `CLASSES` (R13b1+), and `OBJECTS`.
+2. `json_objects_write` iterates the in-memory object array and calls `dwg_json_object` for each record.
+3. `dwg_json_object` dispatches many fixed entity/object types to type-specific serializers. Its switch includes LINE, CIRCLE, ARC, POINT, INSERT, MINSERT, LWPOLYLINE, HATCH, SPLINE, DIMENSION variants, BLOCK_HEADER, LAYER, PROXY_ENTITY and PROXY_OBJECT; unknown/custom classes have a separate fallback path. This dispatch inventory is not proof that every source object is successfully decoded.
+4. Entity common-handle serialization includes layer and owner references, with version/entmode-specific behavior. Treat references as handles to resolve, not as already-resolved names.
+
+## Confirmed geometry field map
+
+| Entity | Source fields in LibreDWG specs | Engineering interpretation |
+|---|---|---|
+| LINE | `start`, `end`, optional `thickness`, `extrusion` | Endpoints; version-dependent 2D/3D representation |
+| CIRCLE | `center`, `radius`, `thickness`, `extrusion` | Center/radius; OCS/extrusion handling required |
+| ARC | `center`, `radius`, `start_angle`, `end_angle`, `thickness`, `extrusion` | Arc parameters; angle convention and OCS handling required |
+| POINT | `x`, `y`, `z`, optional `thickness`, `extrusion`, `x_ang` | Point coordinates; legacy versions differ |
+| INSERT | `ins_pt`, `scale`, `rotation`, `extrusion`, `block_header`, `has_attribs`, attribute references | Block reference; requires referenced block resolution and transform composition |
+
+The specs use version gates and compact encodings. In particular, LINE endpoints are represented differently across releases, and INSERT scale may be encoded using `scale_flag` plus scale components. A parser must not assume a single flat JSON shape across all DWG versions.
+
+## Layer and ownership model
+
+- Entity layer membership is represented by a layer handle/reference in common entity handle data.
+- The LAYER table record carries a name, color, linetype reference and state flags. Frozen/off/locked/plot/lineweight behavior is version-sensitive.
+- Owner handles encode containment/ownership relationships. They must be resolved against the object handle index; do not infer modelspace/paperspace or block membership from array order.
+- INSERT references BLOCK_HEADER. The target IR must resolve the referenced block definition, its base point and member entities, then recursively compose insertion transforms. Preserve unresolved references and cycles as explicit diagnostics.
+
+## Required normalized IR (proposed; not yet implemented)
+
+Each source record should retain:
+- source DWG hash, parser name/version, source object handle and raw fixed/symbolic type;
+- source section/index and original raw record for traceability;
+- resolved layer name/handle and owner/block context, including unresolved-reference state;
+- geometry in source coordinates plus explicit coordinate-system/OCS metadata;
+- unit declaration and unit-confidence state, never silently defaulted;
+- INSERT transform components and composed transform provenance;
+- parse status: decoded, partial, unsupported, proxy, malformed, or unresolved.
+
+Unknown/proxy/custom records must remain visible in the completeness report. Do not silently drop them or interpret missing fields as zero.
+
+## Geometry implementation sequence
+
+1. Pin the LibreDWG version and capture a real JSON export from a representative DWG.
+2. Build fixtures from that export (not hand-written approximations) for LINE, LWPOLYLINE, ARC, CIRCLE, INSERT, BLOCK_HEADER, LAYER, DIMENSION, HATCH and SPLINE.
+3. Resolve handles and layer/owner relationships before geometry normalization.
+4. Implement coordinate transforms (OCS/WCS) and nested block insertion transforms with explicit tests.
+5. Compare entity counts, extents, layers, units and selected coordinates against a trusted CAD viewer.
+6. Only after reconciliation, expose normalized geometry to quantity takeoff. Geometry counts alone are not BOQ quantities.
+
+## Explicit non-claims
+
+This document does not establish that the current MEHR intake implementation extracts geometry, resolves handles, expands blocks, verifies units, proves source completeness, or calculates engineering quantities. No representative real DWG has yet been parsed and reconciled.
