@@ -81,7 +81,7 @@ def test_local_wave_distributes_tasks_across_registered_local_models(monkeypatch
             calls.append(model_id)
             await asyncio.sleep(0.04)
             active -= 1
-            return {"text": f"{model_id} completed: {task[:24]}"}
+            return {"text": f"{model_id} completed: {task[:24]}" + "x" * 13000}
         return adapter
 
     def fake_build_adapters(selected_models, **kwargs):
@@ -106,6 +106,14 @@ def test_local_wave_distributes_tasks_across_registered_local_models(monkeypatch
     assert peak >= 2
     assert set(calls) == {model.id for model in models}
     assert all(item["status"] == "completed" for item in result["results"])
+    assert all(
+        len(item["output"]["text"]) <= 12000 + 100
+        for item in result["results"]
+    )
+    assert all(
+        "[Output truncated at 12,000 characters" in item["output"]["text"]
+        for item in result["results"]
+    )
 
 
 def test_full_project_runs_waves_in_order_and_hands_context_forward(monkeypatch):
