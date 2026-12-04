@@ -114,6 +114,19 @@ def analyze_dwg_file(
         )
 
     with tempfile.TemporaryDirectory(prefix="mehr-dwg-") as temp_dir:
+        staged_path = Path(temp_dir) / "source.dwg"
+        try:
+            shutil.copyfile(path, staged_path)
+            staged_stat = staged_path.stat()
+            current_stat = path.stat()
+        except OSError as exc:
+            raise DWGAnalysisError("The DWG file could not be staged for parsing.") from exc
+        if staged_stat.st_size != stat.st_size or (
+            current_stat.st_size != stat.st_size
+            or current_stat.st_mtime_ns != stat.st_mtime_ns
+        ):
+            raise DWGAnalysisError("The DWG file changed while it was being staged.")
+        source_sha256 = _sha256(staged_path)
         output_path = Path(temp_dir) / "drawing.json"
         command = [
             resolved,
@@ -121,7 +134,7 @@ def analyze_dwg_file(
             "JSON",
             "-o",
             str(output_path),
-            str(path.resolve()),
+            str(staged_path),
         ]
         try:
             completed = subprocess.run(
@@ -164,7 +177,7 @@ def analyze_dwg_file(
         "source": {
             "file_name": path.name,
             "size_bytes": stat.st_size,
-            "sha256": _sha256(path),
+            "sha256": source_sha256,
         },
         "parser": {
             "name": "LibreDWG",
