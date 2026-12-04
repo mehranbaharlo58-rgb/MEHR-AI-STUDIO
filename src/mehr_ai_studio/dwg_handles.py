@@ -10,7 +10,7 @@ from typing import Any
 _REFERENCE_FIELDS = frozenset({
     "ownerhandle", "layer", "ltype", "material", "shadow", "plotstyle",
     "full_visualstyle", "face_visualstyle", "edge_visualstyle",
-    "block_header", "xdicobjhandle", "color.handle",
+    "block_header", "xdicobjhandle",
 })
 
 
@@ -114,7 +114,7 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         "unresolved_handle_references": unresolved[:200],
         "unresolved_reference_list_truncated": len(unresolved) > 200,
         "handle_reference_version_mode": (
-            "R11-R12-three-element" if version in {"AC1002", "AC1003", "AC1004"}
+            "R11-R12-three-element" if version == "AC1009"
             else "R13+-four-element" if isinstance(version, str) and version.startswith("AC")
             else "unknown-version-four-element-default"
         ),
