@@ -121,3 +121,24 @@ def test_duplicate_target_handle_is_reported_as_ambiguous():
     assert result["ambiguous_handle_reference_count"] == 1
     assert result["handle_references"][0]["resolution_status"] == "ambiguous_duplicate_target"
     assert result["handle_references"][0]["target_object_index"] is None
+
+
+
+def test_duplicate_target_handle_is_reported_as_ambiguous_not_resolved():
+    payload = {
+        "FILEHEADER": {"version": "AC1032"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16],
+             "layer": [5, 1, 32, 32]},
+            {"object": "LAYER", "handle": [0, 1, 32]},
+            {"object": "LAYER", "handle": [0, 1, 32]},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 1
+    assert result["resolved_handle_reference_count"] == 0
+    assert result["unresolved_handle_reference_count"] == 0
+    assert result["ambiguous_handle_reference_count"] == 1
+    assert result["ambiguous_handle_references"][0]["target_handle"] == "20"
