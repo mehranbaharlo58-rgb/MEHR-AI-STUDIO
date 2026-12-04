@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand">MEHR <span>AI</span> STUDIO</div><div class="file">/ پروژه‌ها / نمونه نقشه معماری.dwg</div><div class="spacer"></div><div class="status">● نمونه نمایشی — موتور DWG متصل نیست</div><button id="openBtn">بازکردن DWG</button><input id="fileInput" type="file" accept=".dwg" hidden></header>
+<header class="top"><div class="brand">MEHR <span>AI</span> STUDIO</div><div class="file" id="file">/ پروژه‌ها / منتظر فایل JSON</div><div class="spacer"></div><div class="status">● نمایشگر JSON خروجی LibreDWG — DWG مستقیم هنوز متصل نیست</div><button id="openBtn">بازکردن JSON نقشه</button><input id="fileInput" type="file" accept=".json,.dwg.json,application/json" hidden></header>
 <nav class="tools"><button class="active">انتخاب</button><button id="zoomIn">＋ بزرگ‌نمایی</button><button id="zoomOut">－ کوچک‌نمایی</button><button id="fit">نمایش کامل</button><button id="measure">اندازه‌گیری</button><button id="pan">جابجایی</button><button id="toggleGrid" class="active">شبکه</button><button id="reset">بازنشانی</button></nav>
 <main class="main">
 <aside class="panel left"><div class="section">مدیریت لایه‌ها</div><div class="tree">
@@ -19,9 +19,9 @@
 <label class="layer"><input type="checkbox" checked data-layer="doors"><i class="swatch" style="background:#e8c46b"></i> A-DOOR درها</label>
 <label class="layer"><input type="checkbox" checked data-layer="windows"><i class="swatch" style="background:#71d7b4"></i> A-WIND پنجره</label>
 <label class="layer"><input type="checkbox" checked data-layer="dims"><i class="swatch" style="background:#a7b3c6"></i> A-DIMS اندازه‌ها</label>
-<label class="layer"><input type="checkbox" checked data-layer="grid"><i class="swatch" style="background:#64748b"></i> GRID محورها</label></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="section">ساختار نقشه</div><div class="muted" style="line-height:2">▾ Model Space<br>　▾ پلان طبقه<br>　　• دیوارها<br>　　• بازشوها<br>　　• اندازه‌گذاری</div><div style="margin-top:20px" class="section">وضعیت ورودی</div><div class="muted">فرمت هدف: Native DWG<br>خواندن فایل: متصل نشده<br>تبدیل هندسه: نمونه SVG</div></aside>
+<label class="layer"><input type="checkbox" checked data-layer="grid"><i class="swatch" style="background:#64748b"></i> GRID محورها</label></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="section">ساختار نقشه</div><div class="muted" style="line-height:2">▾ Model Space<br>　▾ پلان طبقه<br>　　• دیوارها<br>　　• بازشوها<br>　　• اندازه‌گذاری</div><div style="margin-top:20px" class="section">وضعیت ورودی</div><div class="muted">ورودی قابل نمایش: JSON خروجی LibreDWG<br>DWG مستقیم: نیازمند API سرور<br>هندسه پشتیبانی‌شده: LINE / CIRCLE / ARC / POINT / LWPOLYLINE</div></aside>
 <section class="canvas-wrap" id="canvasWrap"><div class="canvas-head"><span class="tag">MODEL SPACE · XY · واحد نمونه: متر</span><span class="tag" id="zoomLabel">100%</span></div>
-<svg class="drawing" id="drawing" viewBox="0 0 1000 720" aria-label="نمونه پلان معماری">
+<svg class="drawing" id="drawing" viewBox="0 0 1000 720" aria-label="نمایش هندسه استخراج‌شده از LibreDWG">
 <g id="scene">
 <g data-layer="grid" opacity=".35"><path class="gridline" d="M100 80V640 M200 80V640 M300 80V640 M400 80V640 M500 80V640 M600 80V640 M700 80V640 M800 80V640 M900 80V640 M80 100H930 M80 200H930 M80 300H930 M80 400H930 M80 500H930 M80 600H930"/></g>
 <g data-layer="walls" stroke="#68c7ee"><path class="entity" d="M210 155H780V555H210Z M245 190V520H745V190Z M245 355H745"/></g>
@@ -30,10 +30,69 @@
 <g data-layer="dims" class="dim"><path d="M210 110H780 M210 100V125 M780 100V125 M190 155V555 M180 155H205 M180 555H205"/><text x="495" y="101" fill="#9fb0c6" stroke="none" text-anchor="middle" font-size="13">11.40 m</text><text x="175" y="360" fill="#9fb0c6" stroke="none" text-anchor="middle" font-size="13" transform="rotate(-90 175 360)">8.00 m</text></g>
 <g fill="#cbd5e1" font-size="15" text-anchor="middle"><text x="490" y="285">فضای اصلی</text><text x="490" y="310" font-size="10" fill="#91a1b8">نمونه نمایشی</text><text x="350" y="450" font-size="12">اتاق ۱</text><text x="650" y="450" font-size="12">اتاق ۲</text></g>
 </g></svg></section>
-<aside class="panel right"><div class="section">ویژگی‌های موجودیت</div><div id="emptyProps" class="muted">برای مشاهده مشخصات، یکی از عناصر نقشه را انتخاب کنید.</div><div id="props" class="hidden"><div class="prop"><div><small>نوع</small><b id="pType">—</b></div><div><small>لایه</small><b id="pLayer">—</b></div><div><small>شناسه نمونه</small><b id="pId">—</b></div><div><small>وضعیت</small><b>هندسه نمایشی</b></div></div></div><div class="ai"><strong>MEHR AI · دستیار مهندسی</strong><p>نقشه را تحلیل کن، لایه‌ها را بررسی کن یا درباره اجزای انتخاب‌شده سؤال بپرس. اتصال تحلیلگر DWG در این نمونه هنوز فعال نیست.</p><input class="prompt" id="question" placeholder="مثلاً: مساحت فضای اصلی چقدر است؟"><button style="margin-top:8px;width:100%" id="ask">ثبت درخواست نمونه</button><p id="aiReply" class="muted">پاسخ واقعی هوش مصنوعی در این نسخه متصل نیست.</p></div></aside>
-</main><footer class="bottom"><span id="coords">X: —  Y: —</span><span class="notice">محیط نمونه — بدون ادعای ویرایش یا ذخیره DWG</span><span>MEHR DWG WORKSPACE · prototype 0.1</span></footer>
+<aside class="panel right"><div class="section">ویژگی‌های موجودیت</div><div id="emptyProps" class="muted">فایل JSON را بارگذاری کنید و یک موجودیت را برای دیدن مشخصات انتخاب کنید.</div><div id="props" class="hidden"><div class="prop"><div><small>نوع</small><b id="pType">—</b></div><div><small>لایه</small><b id="pLayer">—</b></div><div><small>شناسه نمونه</small><b id="pId">—</b></div><div><small>وضعیت</small><b>هندسه نمایشی</b></div></div></div><div class="ai"><strong>MEHR AI · دستیار مهندسی</strong><p>خروجی JSON تولیدشده توسط dwgread را بارگذاری کنید. این نما فقط موجودیت‌های هندسی پشتیبانی‌شده را ترسیم می‌کند؛ تبدیل OCS/WCS و بازکردن INSERTهای تو در تو هنوز تأیید نشده است.</p><input class="prompt" id="question" placeholder="مثلاً: مساحت فضای اصلی چقدر است؟"><button style="margin-top:8px;width:100%" id="ask">ثبت درخواست نمونه</button><p id="aiReply" class="muted">تحلیلگر AI و API هنوز متصل نیست.</p></div></aside>
+</main><footer class="bottom"><span id="coords">X: —  Y: —</span><span class="notice" id="renderStatus">نمونه نمایشی؛ هنوز فایلی بارگذاری نشده</span><span>MEHR DWG WORKSPACE · prototype 0.1</span></footer>
 </div>
 <script>
-(()=>{const svg=document.getElementById('drawing'),scene=document.getElementById('scene'),zoomLabel=document.getElementById('zoomLabel');let scale=1,tx=0,ty=0,selected=null;function apply(){scene.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);zoomLabel.textContent=Math.round(scale*100)+'%'}document.getElementById('zoomIn').onclick=()=>{scale=Math.min(3,scale*1.2);apply()};document.getElementById('zoomOut').onclick=()=>{scale=Math.max(.4,scale/1.2);apply()};document.getElementById('fit').onclick=()=>{scale=1;tx=0;ty=0;apply()};document.getElementById('reset').onclick=()=>{scale=1;tx=0;ty=0;apply();if(selected)selected.classList.remove('selected');selected=null;document.getElementById('props').classList.add('hidden');document.getElementById('emptyProps').classList.remove('hidden')};document.getElementById('toggleGrid').onclick=e=>{const g=scene.querySelector('[data-layer="grid"]');g.classList.toggle('hidden');e.currentTarget.classList.toggle('active')};document.querySelectorAll('[data-layer]').forEach(el=>{if(el.tagName==='INPUT')el.onchange=()=>scene.querySelectorAll('[data-layer="'+el.dataset.layer+'"]').forEach(g=>g.classList.toggle('hidden',!el.checked))});scene.querySelectorAll('.entity').forEach((el,i)=>el.addEventListener('click',()=>{if(selected)selected.classList.remove('selected');selected=el;el.classList.add('selected');document.getElementById('emptyProps').classList.add('hidden');document.getElementById('props').classList.remove('hidden');document.getElementById('pType').textContent=el.tagName.toLowerCase()==='path'?(el.getAttribute('d').includes('A')?'PATH / ARC':'PATH / LINE'):'ENTITY';document.getElementById('pLayer').textContent=el.parentElement.dataset.layer||'—';document.getElementById('pId').textContent='DEMO-'+String(i+1).padStart(3,'0')}));svg.addEventListener('mousemove',e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());document.getElementById('coords').textContent='X: '+((q.x-500)/50).toFixed(2)+'  Y: '+((360-q.y)/50).toFixed(2)});document.getElementById('openBtn').onclick=()=>document.getElementById('fileInput').click();document.getElementById('fileInput').onchange=e=>{const f=e.target.files[0];if(f)alert('فایل انتخاب شد: '+f.name+'\nدر این نمونه، parser و نمایش Native DWG هنوز متصل نیستند.');e.target.value=''};document.getElementById('ask').onclick=()=>{const q=document.getElementById('question').value.trim();document.getElementById('aiReply').textContent=q?'درخواست ثبت شد؛ پاسخ هوشمند پس از اتصال API نمایش داده می‌شود.':'ابتدا درخواست را وارد کنید.'};document.getElementById('measure').onclick=()=>alert('ابزار اندازه‌گیری در این نمونه صرفاً نمایشی است و هنوز به هندسه DWG متصل نشده.');document.getElementById('pan').onclick=()=>alert('جابجایی تعاملی در نسخه بعدی پیاده‌سازی می‌شود.');apply()})();
+(()=> {
+ const $=id=>document.getElementById(id), svg=$('drawing'), scene=$('scene'), wrap=$('canvasWrap');
+ let scale=1,tx=0,ty=0,selected=null,loaded=false;
+ const NS='http://www.w3.org/2000/svg';
+ function el(tag,attrs={}){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n}
+ function point(v){if(Array.isArray(v)&&v.length>=2&&Number.isFinite(+v[0])&&Number.isFinite(+v[1]))return [+v[0],+v[1]];
+  if(v&&typeof v==='object'){const x=v.x??v.X??v[0],y=v.y??v.Y??v[1];if(Number.isFinite(+x)&&Number.isFinite(+y))return [+x,+y]}return null}
+ function vec(v){if(Array.isArray(v)){if(v.length>=3&&typeof v[0]==='number'&&typeof v[1]==='number')return [+v[0],+v[1]];return point(v)}return point(v)}
+ function num(v){return typeof v==='number'&&Number.isFinite(v)?v:null}
+ function field(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
+ function typeOf(o){return String(o.entity||o.object||o.dxfname||'').toUpperCase()}
+ function handleOf(o){const h=o.handle;return Array.isArray(h)?String(h[2]??''):String(h??'')}
+ function arcPath(cx,cy,r,a0,a1){let delta=a1-a0;while(delta<0)delta+=Math.PI*2;while(delta>=Math.PI*2)delta-=Math.PI*2;if(delta===0)delta=Math.PI*2;const sx=cx+r*Math.cos(a0),sy=cy-r*Math.sin(a0),ex=cx+r*Math.cos(a1),ey=cy-r*Math.sin(a1);return `M ${sx} ${sy} A ${r} ${r} 0 ${delta>Math.PI?1:0} 0 ${ex} ${ey}`}
+ function apply(){scene.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);$('zoomLabel').textContent=Math.round(scale*100)+'%'}
+ function clearProps(){selected=null;$('props').classList.add('hidden');$('emptyProps').classList.remove('hidden')}
+ function showProps(o,t,index,layer){$('emptyProps').classList.add('hidden');$('props').classList.remove('hidden');$('pType').textContent=t;$('pLayer').textContent=layer||'نامشخص';$('pId').textContent=handleOf(o)||String(index)}
+ function bindShape(shape,o,t,i,layer){shape.classList.add('entity');shape.dataset.kind=t;shape.addEventListener('click',ev=>{ev.stopPropagation();if(selected)selected.classList.remove('selected');selected=shape;shape.classList.add('selected');showProps(o,t,i,layer)});scene.appendChild(shape)}
+ function render(parsed,name){
+  if(!parsed||!Array.isArray(parsed.OBJECTS))throw new Error('ساختار فایل معتبر نیست: آرایه OBJECTS پیدا نشد');
+  scene.replaceChildren();selected=null;clearProps();
+  const objects=parsed.OBJECTS,counts={},unsupported={},layers={};let rendered=0;const bounds=[];
+  const addBounds=p=>{if(p&&p.every(Number.isFinite))bounds.push(p)};
+  objects.forEach((o,i)=>{
+   if(!o||typeof o!=='object')return;const t=typeOf(o);counts[t||'UNCLASSIFIED']=(counts[t||'UNCLASSIFIED']||0)+1;
+   let shape=null,layer=String(field(o,['layer_name','layername'])||'');
+   if(t==='LINE'){
+    const a=vec(field(o,['start','start_point'])),b=vec(field(o,['end','end_point']));
+    if(a&&b){shape=el('line',{x1:a[0],y1:-a[1],x2:b[0],y2:-b[1],stroke:'#68c7ee'});addBounds(a);addBounds(b)}
+   } else if(t==='CIRCLE'||t==='ARC'){
+    const c=vec(field(o,['center','center_pt'])),r=num(o.radius);
+    if(c&&r!==null&&r>0){if(t==='CIRCLE')shape=el('circle',{cx:c[0],cy:-c[1],r,stroke:'#71d7b4'});else{const a=num(o.start_angle),b=num(o.end_angle);if(a!==null&&b!==null)shape=el('path',{d:arcPath(c[0],-c[1],r,a,-b),stroke:'#e8c46b'})}addBounds([c[0]-r,c[1]-r]);addBounds([c[0]+r,c[1]+r])}
+   } else if(t==='POINT'){
+    const p=vec([o.x,o.y]);if(p){shape=el('circle',{cx:p[0],cy:-p[1],r:Math.max(.01,Math.abs(num(o.thickness)||.04)),stroke:'#f3bd62',fill:'#f3bd62'});addBounds(p)}
+   } else if(t==='LWPOLYLINE'){
+    const raw=field(o,['points','vertex']);const pts=Array.isArray(raw)?raw.map(point).filter(Boolean):[];
+    const bulges=Array.isArray(o.bulges)?o.bulges:[];
+    if(pts.length>=2&&bulges.every(b=>!num(b)||Math.abs(b)<1e-12)){let d=pts.map((p,j)=>(j?'L':'M')+' '+p[0]+' '+(-p[1])).join(' ');if((Number(o.flag??o.flags??0)&1)!==0)d+=' Z';shape=el('path',{d,stroke:'#68c7ee'});pts.forEach(addBounds)}
+   }
+   if(shape){bindShape(shape,o,t,i,layer);rendered++}else unsupported[t||'UNCLASSIFIED']=(unsupported[t||'UNCLASSIFIED']||0)+1;
+  });
+  if(!rendered)throw new Error('هیچ موجودیت هندسی قابل ترسیمی در OBJECTS پیدا نشد. ساختار این نسخه از JSON هنوز پشتیبانی نمی‌شود.');
+  if(bounds.length){const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),pad=Math.max(maxX-minX,maxY-minY)*.06||1;svg.setAttribute('viewBox',`${minX-pad} ${-maxY-pad} ${Math.max(1,maxX-minX+2*pad)} ${Math.max(1,maxY-minY+2*pad)}`)}
+  $('renderStatus').textContent=`فایل: ${name} | ترسیم: ${rendered.toLocaleString('en-US')} | پشتیبانی‌نشده/نامعتبر: ${Object.values(unsupported).reduce((a,b)=>a+b,0).toLocaleString('en-US')}`;
+  $('coords').textContent='LibreDWG JSON · '+objects.length.toLocaleString('en-US')+' records';
+  $('file').textContent='';scale=1;tx=0;ty=0;apply();loaded=true;
+  const report=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+': '+v).join(' · ');
+  $('aiReply').textContent='شمارش خام رکوردها: '+report+(Object.keys(unsupported).length?' | موارد ترسیم‌نشده: '+Object.entries(unsupported).map(([k,v])=>k+': '+v).join(', '):'');
+ }
+ $('zoomIn').onclick=()=>{scale=Math.min(8,scale*1.2);apply()};$('zoomOut').onclick=()=>{scale=Math.max(.05,scale/1.2);apply()};
+ $('fit').onclick=()=>{scale=1;tx=0;ty=0;apply()};$('reset').onclick=()=>{scale=1;tx=0;ty=0;apply();clearProps()};
+ $('toggleGrid').onclick=e=>{const g=scene.querySelector('[data-layer="grid"]');if(g)g.classList.toggle('hidden');e.currentTarget.classList.toggle('active')};
+ document.querySelectorAll('.left input[data-layer]').forEach(x=>x.onchange=()=>scene.querySelectorAll('[data-layer="'+x.dataset.layer+'"]').forEach(g=>g.classList.toggle('hidden',!x.checked)));
+ $('openBtn').onclick=()=>$('fileInput').click();
+ $('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100*1024*1024)throw new Error('حداکثر اندازه فایل JSON برابر ۱۰۰ مگابایت است');const parsed=JSON.parse(await f.text());render(parsed,f.name)}catch(err){alert('بارگذاری انجام نشد: '+err.message)}finally{e.target.value=''}};
+ $('ask').onclick=()=>{const q=$('question').value.trim();$('aiReply').textContent=q?'درخواست ثبت شد؛ پاسخ هوشمند تا اتصال API در دسترس نیست.':'ابتدا درخواست را وارد کنید.'};
+ $('measure').onclick=()=>alert('اندازه‌گیری مهندسی تا زمان پیاده‌سازی هندسه نرمال‌شده و تبدیل OCS/WCS غیرفعال است.');
+ $('pan').onclick=()=>alert('جابجایی با ماوس هنوز پیاده‌سازی نشده است.');
+ svg.addEventListener('mousemove',e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());$('coords').textContent='X: '+q.x.toFixed(3)+'  Y: '+(-q.y).toFixed(3)});
+ apply();
+})();
 </script>
 </body></html>
