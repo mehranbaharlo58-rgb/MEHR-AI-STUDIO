@@ -20,10 +20,10 @@ def _libredwg_json():
         "HEADER": {"$INSUNITS": 4, "$MEASUREMENT": 1},
         "CLASSES": [{"dxfname": "ACDBPLACEHOLDER"}],
         "OBJECTS": [
-            {"entity": "LINE", "type": 19, "handle": "10"},
-            {"entity": "LWPOLYLINE", "type": 23, "handle": "11"},
-            {"entity": "INSERT", "type": 7, "handle": "12"},
-            {"object": "LAYER", "type": 1, "handle": "13"},
+            {"entity": "LINE", "type": 19, "handle": [0, 1, 16]},
+            {"entity": "LWPOLYLINE", "type": 23, "handle": [0, 1, 17]},
+            {"entity": "INSERT", "type": 7, "handle": [0, 1, 18]},
+            {"object": "LAYER", "type": 1, "handle": [0, 1, 19]},
         ],
     }
 
@@ -164,11 +164,11 @@ def test_reports_proxy_unknown_and_duplicate_handle_anomalies():
         "FILEHEADER": {"version": "AC1032"},
         "HEADER": {"$INSUNITS": 6},
         "OBJECTS": [
-            {"entity": "LINE", "type": 19, "handle": "A1"},
-            {"entity": "PROXY_ENTITY", "type": 498, "handle": "A2"},
-            {"object": "PROXY_OBJECT", "type": 499, "handle": "A3"},
-            {"entity": "UNKNOWN_ENT", "type": 500, "handle": "A1"},
-            {"type": 777, "handle": "A4"},
+            {"entity": "LINE", "type": 19, "handle": [0, 1, 161]},
+            {"entity": "PROXY_ENTITY", "type": 498, "handle": [0, 1, 162]},
+            {"object": "PROXY_OBJECT", "type": 499, "handle": [0, 1, 163]},
+            {"entity": "UNKNOWN_ENT", "type": 500, "handle": [0, 1, 161]},
+            {"type": 777, "handle": [0, 1, 164]},
             None,
         ],
     }
