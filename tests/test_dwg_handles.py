@@ -31,7 +31,7 @@ def test_audits_r13_plus_absolute_handle_references_without_guessing_coordinates
 
 def test_audits_r11_r12_reference_encoding():
     payload = {
-        "FILEHEADER": {"version": "AC1004"},
+        "FILEHEADER": {"version": "AC1009"},
         "OBJECTS": [
             {"entity": "LINE", "handle": [0, 1, 16],
              "ownerhandle": [1, 7, 32]},
