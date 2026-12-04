@@ -99,10 +99,17 @@ async def execute_local_agent_wave(
         if not execution["ok"]:
             raise RuntimeError("local_model_execution_failed")
         first = execution["results"][-1]
+        generated_text = first["result"]["text"]
+        max_output_chars = 12000
+        if len(generated_text) > max_output_chars:
+            generated_text = (
+                generated_text[:max_output_chars]
+                + "\\n[Output truncated at 12,000 characters for bounded storage.]"
+            )
         return {
             "model_id": execution["selected_model_id"],
             "fallback_used": execution["fallback_used"],
-            "text": first["result"]["text"],
+            "text": generated_text,
         }
 
     results = await execute_wave(
