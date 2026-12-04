@@ -100,8 +100,17 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
             missing_symbolic_type += 1
 
         raw_handle = record.get("handle")
-        if isinstance(raw_handle, (str, int)) and not isinstance(raw_handle, bool):
-            handle = str(raw_handle).strip().upper()
+        # LibreDWG's JSON writer serializes a Dwg_Handle as
+        # [code, size, value]. Some historical/alternate exports may expose
+        # a scalar, so retain scalar support without guessing other arrays.
+        handle_value = (
+            raw_handle[2]
+            if isinstance(raw_handle, list)
+            and len(raw_handle) >= 3
+            else raw_handle
+        )
+        if isinstance(handle_value, (str, int)) and not isinstance(handle_value, bool):
+            handle = str(handle_value).strip().upper()
             if handle:
                 if handle in seen_handles:
                     duplicate_handles.add(handle)
