@@ -15,6 +15,7 @@ def _sample_dxf(path):
     msp.add_circle((0, 0), 2, dxfattribs={"layer": "STRUCTURE"})
     msp.add_arc((0, 0), 1, 0, 90, dxfattribs={"layer": "STRUCTURE"})
     msp.add_lwpolyline([(0, 0), (3, 0), (3, 4)], dxfattribs={"layer": "STRUCTURE"})
+    msp.add_lwpolyline([(0, 0, 1), (2, 0, 0)], format="xyb", dxfattribs={"layer": "STRUCTURE"})
     doc.saveas(path)
 
 
@@ -27,19 +28,19 @@ def test_analyzes_supported_geometry_without_claiming_boq(tmp_path):
     assert result["ok"] is True
     assert result["analysis_type"] == "dxf_geometry_inventory"
     assert result["units"] == {"code": 6, "name": "meter", "verified": True}
-    assert result["modelspace"]["entity_count"] == 4
+    assert result["modelspace"]["entity_count"] == 5
     assert result["modelspace"]["entity_types"] == {
         "ARC": 1,
         "CIRCLE": 1,
         "LINE": 1,
-        "LWPOLYLINE": 1,
+        "LWPOLYLINE": 2,
     }
     totals = result["geometry_totals"]
     assert totals["line_length"] == 5.0
     assert totals["circle_circumference"] == pytest.approx(4 * math.pi, abs=1e-6)
     assert totals["circle_area"] == pytest.approx(4 * math.pi, abs=1e-6)
     assert totals["arc_length"] == pytest.approx(math.pi / 2, abs=1e-6)
-    assert totals["polyline_length"] == 7.0
+    assert totals["polyline_length"] == pytest.approx(7.0 + math.pi, abs=1e-6)
     assert result["status"] == "inventory_complete"
     assert any("not a construction quantity takeoff" in item for item in result["limitations"])
     assert result["source"]["sha256"]
