@@ -22,8 +22,18 @@ def _object_handle(record: dict[str, Any]) -> str | None:
         value = raw
     else:
         return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return format(value, "X") if value >= 0 else None
     text = str(value).strip().upper()
-    return text or None
+    if not text:
+        return None
+    # String handles in LibreDWG JSON are hexadecimal identifiers.
+    try:
+        return format(int(text, 16), "X")
+    except ValueError:
+        return None
 
 
 def _reference_target(value: Any, version: str | None) -> str | None:
@@ -44,16 +54,20 @@ def _reference_target(value: Any, version: str | None) -> str | None:
     }
     current_r13b1_or_later = isinstance(version, str) and version.startswith("AC10") and not legacy_pre_r13b1
     if legacy_pre_r13b1:
-        if len(value) != 3:
+        if len(value) != 3 or any(
+            isinstance(part, bool) or not isinstance(part, int) for part in value
+        ):
             return None
         absolute = value[2]
     elif current_r13b1_or_later:
-        if len(value) != 4:
+        if len(value) != 4 or any(
+            isinstance(part, bool) or not isinstance(part, int) for part in value
+        ):
             return None
         absolute = value[3]
     else:
         return None
-    if isinstance(absolute, bool) or not isinstance(absolute, int) or absolute <= 0:
+    if absolute <= 0:
         return None
     return format(absolute, "X")
 
