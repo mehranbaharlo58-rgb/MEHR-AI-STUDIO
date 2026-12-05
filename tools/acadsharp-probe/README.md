@@ -24,6 +24,22 @@ The original DWG path is an operator-supplied association; the recommended
 workflow is to generate the LibreDWG JSON export from that same DWG immediately
 before running the audit.
 
+## One-command Windows validation
+
+From the repository root, run:
+
+```powershell
+.\scripts\compare-dwg-parsers.ps1 -DwgPath "C:\drawings\sample.dwg"
+```
+
+The wrapper exports JSON from the supplied DWG with `dwgread`, records the
+same original DWG fingerprint in the audit report, runs ACadSharp against that
+same binary, then compares the reports. It requires LibreDWG's `dwgread` on
+PATH, .NET 10, and the project's Python dependencies installed (or Python on
+PATH). It refuses to overwrite existing report files in the selected output
+directory. The wrapper has not yet been executed on the operator's Windows
+machine.
+
 ## Interpretation limits
 
 - Block entity occurrences are grouped by block definition; they are not a
