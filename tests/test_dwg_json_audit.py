@@ -1,0 +1,89 @@
+import json
+
+import pytest
+
+from mehr_ai_studio.dwg_json_audit import audit_dwg_json_file
+
+
+def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {"$INSUNITS": 4},
+        "OBJECTS": [
+            {
+                "entity": "LINE",
+                "handle": [0, 1, 16],
+                "layer": [5, 1, 20, 20],
+                "start": [0.0, 0.0, 0.0],
+                "end": [3.0, 4.0, 0.0],
+            },
+            {
+                "entity": "LWPOLYLINE",
+                "handle": [0, 1, 17],
+                "points": [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]],
+                "bulges": [0.0, 0.5],
+                "flag": 512,
+                "elevation": 0.0,
+                "extrusion": [0.0, 0.0, 1.0],
+                "num_points": 3,
+                "num_bulges": 2,
+            },
+            {"object": "LAYER", "handle": [0, 1, 20], "name": "WALLS"},
+        ],
+    }
+    source = tmp_path / "drawing.json"
+    original = json.dumps(payload).encode("utf-8")
+    source.write_bytes(original)
+
+    report = audit_dwg_json_file(source)
+
+    assert source.read_bytes() == original
+    assert report["ok"] is True
+    assert report["source"]["size_bytes"] == len(original)
+    assert report["inventory"]["dwg_version"] == "AC1027"
+    assert report["geometry_inventory"]["extracted_record_count"] == 2
+    assert report["lwpolyline_bulge_status_counts"] == {
+        "count_differs_from_vertices_unverified": 1,
+    }
+    assert report["supported_field_shapes"]["points"] == {"array:nested": 1}
+    assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
+    assert len(report["geometry_previews"]) == 2
+    assert report["handle_audit"]["unresolved_handle_reference_count"] == 0
+    assert "handle_references" not in report["handle_audit"]
+    assert report["limitations"]
+
+
+def test_audit_rejects_missing_empty_invalid_and_bad_preview_limit(tmp_path):
+    with pytest.raises(ValueError, match="existing file"):
+        audit_dwg_json_file(tmp_path / "missing.json")
+
+    empty = tmp_path / "empty.json"
+    empty.write_bytes(b"")
+    with pytest.raises(ValueError, match="empty"):
+        audit_dwg_json_file(empty)
+
+    invalid = tmp_path / "invalid.json"
+    invalid.write_bytes(b"{broken")
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
+        audit_dwg_json_file(invalid)
+
+    valid = tmp_path / "valid.json"
+    valid.write_text(json.dumps({
+        "FILEHEADER": {}, "HEADER": {}, "OBJECTS": [],
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="preview_limit"):
+        audit_dwg_json_file(valid, preview_limit=21)
+
+
+def test_audit_preview_limit_is_bounded(tmp_path):
+    source = tmp_path / "many.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {}, "HEADER": {},
+        "OBJECTS": [
+            {"entity": "POINT", "x": index, "y": index}
+            for index in range(10)
+        ],
+    }), encoding="utf-8")
+    report = audit_dwg_json_file(source, preview_limit=2)
+    assert len(report["geometry_previews"]) == 2
+    assert report["geometry_inventory"]["extracted_record_count"] == 10
