@@ -123,3 +123,13 @@ This command is a local parser receipt, not the full offline JSON audit. Use
 `mehr-ai-studio-dwg-json-audit` on the JSON export when the full handle,
 layer, block graph, nested transform, and primitive field-shape report is
 required.
+
+
+## Bounded geometry previews
+
+Primitive extraction keeps complete aggregate counts and LWPOLYLINE bulge-status
+counts, but retains only a bounded preview of extracted geometry records. The
+native DWG intake keeps at most five records; the offline JSON audit follows its
+explicit `--preview-limit` (0–20). The report marks when the preview is
+truncated. This prevents a large drawing from duplicating every extracted
+primitive in the audit result while preserving whole-file counts.
