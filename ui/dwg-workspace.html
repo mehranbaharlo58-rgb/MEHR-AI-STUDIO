@@ -46,6 +46,7 @@
  function field(o,keys){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null}
  function typeOf(o){return String(o.entity||o.object||o.dxfname||'').toUpperCase()}
  function handleOf(o){const h=o.handle;return Array.isArray(h)?String(h[2]??''):String(h??'')}
+ function layerNameOf(o,layerMap){const raw=o.layer;if(Array.isArray(raw)&&raw.length>2){const name=layerMap.get(String(raw[2]));if(name)return name}if(typeof raw==='string'&&layerMap.has(raw))return layerMap.get(raw);return String(field(o,['layer_name','layername'])||'نامشخص')}
  function arcPath(cx,cy,r,a0,a1){let delta=a1-a0;while(delta<0)delta+=Math.PI*2;while(delta>Math.PI*2)delta-=Math.PI*2;if(delta===0)delta=Math.PI*2;const sx=cx+r*Math.cos(a0),sy=cy-r*Math.sin(a0),ex=cx+r*Math.cos(a1),ey=cy-r*Math.sin(a1);return `M ${sx} ${sy} A ${r} ${r} 0 ${delta>Math.PI?1:0} 0 ${ex} ${ey}`}
  function apply(){scene.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);$('zoomLabel').textContent=Math.round(scale*100)+'%'}
  function clearProps(){selected=null;selectedSummary=null;$('props').classList.add('hidden');$('emptyProps').classList.remove('hidden')}
@@ -54,44 +55,31 @@
  function render(parsed,name){
   if(!parsed||!Array.isArray(parsed.OBJECTS))throw new Error('ساختار فایل معتبر نیست: آرایه OBJECTS پیدا نشد');
   scene.replaceChildren();selected=null;clearProps();
-  const objects=parsed.OBJECTS,counts={},unsupported={},layers={};let rendered=0;const bounds=[];
-  const addBounds=p=>{if(p&&p.every(Number.isFinite))bounds.push(p)};
-  objects.forEach((o,i)=>{
-   if(!o||typeof o!=='object')return;const t=typeOf(o);counts[t||'UNCLASSIFIED']=(counts[t||'UNCLASSIFIED']||0)+1;
-   let shape=null,layer=String(field(o,['layer_name','layername'])||'');
-   if(t==='LINE'){
-    const a=vec(field(o,['start','start_point'])),b=vec(field(o,['end','end_point']));
-    if(a&&b){shape=el('line',{x1:a[0],y1:-a[1],x2:b[0],y2:-b[1],stroke:'#68c7ee'});addBounds(a);addBounds(b)}
-   } else if(t==='CIRCLE'||t==='ARC'){
-    const c=vec(field(o,['center','center_pt'])),r=num(o.radius);
-    if(c&&r!==null&&r>0){if(t==='CIRCLE')shape=el('circle',{cx:c[0],cy:-c[1],r,stroke:'#71d7b4'});else{const a=num(o.start_angle),b=num(o.end_angle);if(a!==null&&b!==null)shape=el('path',{d:arcPath(c[0],-c[1],r,a,b),stroke:'#e8c46b'})}addBounds([c[0]-r,c[1]-r]);addBounds([c[0]+r,c[1]+r])}
-   } else if(t==='POINT'){
-    const p=vec([o.x,o.y]);if(p){shape=el('circle',{cx:p[0],cy:-p[1],r:Math.max(.01,Math.abs(num(o.thickness)||.04)),stroke:'#f3bd62',fill:'#f3bd62'});addBounds(p)}
-   } else if(t==='LWPOLYLINE'){
-    const raw=field(o,['points','vertex']);const pts=Array.isArray(raw)?raw.map(point).filter(Boolean):[];
-    const bulges=Array.isArray(o.bulges)?o.bulges:Array(pts.length).fill(0);
-    if(pts.length>=2&&bulges.length===pts.length){
-      const closed=(Number(o.flag??o.flags??0)&1)!==0,segments=closed?pts.length:pts.length-1;let d='';
-      for(let j=0;j<segments;j++){
-       const p0=pts[j],p1=pts[(j+1)%pts.length],bulge=num(bulges[j])||0;
-       d+=(j?' ':'')+(j?'':'M ')+p0[0]+' '+(-p0[1])+' ';
-       if(Math.abs(bulge)<1e-12)d+='L '+p1[0]+' '+(-p1[1]);
-       else {const dx=p1[0]-p0[0],dy=p1[1]-p0[1],chord=Math.hypot(dx,dy),theta=4*Math.atan(bulge),radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge));if(chord>0&&Number.isFinite(radius)){const large=Math.abs(theta)>Math.PI?1:0,sweep=bulge>0?0:1;d+='A '+radius+' '+radius+' 0 '+large+' '+sweep+' '+p1[0]+' '+(-p1[1])}else d+='L '+p1[0]+' '+(-p1[1]);
-       }
-      }
-      if(closed)d+=' Z';shape=el('path',{d,stroke:'#68c7ee'});pts.forEach(addBounds)
-    }
-   }
-   if(shape){bindShape(shape,o,t,i,layer);rendered++}else unsupported[t||'UNCLASSIFIED']=(unsupported[t||'UNCLASSIFIED']||0)+1;
-  });
-  if(!rendered)throw new Error('هیچ موجودیت هندسی قابل ترسیمی در OBJECTS پیدا نشد. ساختار این نسخه از JSON هنوز پشتیبانی نمی‌شود.');
-  if(bounds.length){const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),pad=Math.max(maxX-minX,maxY-minY)*.06||1;svg.setAttribute('viewBox',`${minX-pad} ${-maxY-pad} ${Math.max(1,maxX-minX+2*pad)} ${Math.max(1,maxY-minY+2*pad)}`)}
-  drawingContext={file:name,object_count:objects.length,entity_counts:counts,rendered_count:rendered,unsupported_counts:unsupported};
-  $('renderStatus').textContent=`فایل: ${name} | ترسیم: ${rendered.toLocaleString('en-US')} | پشتیبانی‌نشده/نامعتبر: ${Object.values(unsupported).reduce((a,b)=>a+b,0).toLocaleString('en-US')}`;
-  $('coords').textContent='LibreDWG JSON · '+objects.length.toLocaleString('en-US')+' records';
-  $('file').textContent='';scale=1;tx=0;ty=0;apply();loaded=true;
-  const report=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+': '+v).join(' · ');
-  $('aiReply').textContent='شمارش خام رکوردها: '+report+(Object.keys(unsupported).length?' | موارد ترسیم‌نشده: '+Object.entries(unsupported).map(([k,v])=>k+': '+v).join(', '):'');
+  const objects=parsed.OBJECTS,counts={},unsupported={},structuralCounts={},layerMap=new Map();let rendered=0;const bounds=[];
+   objects.forEach(o=>{if(o&&typeof o==='object'&&String(o.object||'').toUpperCase()==='LAYER'){const h=handleOf(o);if(h)layerMap.set(h,String(o.name||h))}});
+   const addBounds=p=>{if(p&&p.every(Number.isFinite))bounds.push(p)};
+   objects.forEach((o,i)=>{
+    if(!o||typeof o!=='object')return;
+    const entity=String(o.entity||'').toUpperCase();
+    const t=entity||String(o.object||o.dxfname||'UNCLASSIFIED').toUpperCase();
+    if(!entity){structuralCounts[t]=(structuralCounts[t]||0)+1;return}
+    counts[t]=(counts[t]||0)+1;
+    let shape=null,layer=layerNameOf(o,layerMap);
+    if(t==='LINE'){const p=vec(field(o,['start','start_point'])),q=vec(field(o,['end','end_point']));if(p&&q){shape=el('line',{x1:p[0],y1:-p[1],x2:q[0],y2:-q[1],stroke:'#68c7ee'});addBounds(p);addBounds(q)}}
+    else if(t==='CIRCLE'||t==='ARC'){const p=vec(field(o,['center','center_pt'])),r=num(o.radius);if(p&&r!==null&&r>0){if(t==='CIRCLE')shape=el('circle',{cx:p[0],cy:-p[1],r,stroke:'#71d7b4'});else{const x=num(o.start_angle),y=num(o.end_angle);if(x!==null&&y!==null)shape=el('path',{d:arcPath(p[0],-p[1],r,x,y),stroke:'#e8c46b'})}addBounds([p[0]-r,p[1]-r]);addBounds([p[0]+r,p[1]+r])}}
+    else if(t==='POINT'){const p=vec([o.x,o.y]);if(p){shape=el('circle',{cx:p[0],cy:-p[1],r:Math.max(.01,Math.abs(num(o.thickness)||.04)),stroke:'#f3bd62',fill:'#f3bd62'});addBounds(p)}}
+    else if(t==='LWPOLYLINE'){const raw=field(o,['points','vertex']),pts=Array.isArray(raw)?raw.map(point).filter(Boolean):[],bulges=Array.isArray(o.bulges)?o.bulges:Array(pts.length).fill(0);if(pts.length>=2&&bulges.length===pts.length){const closed=(Number(o.flag??o.flags??0)&1)!==0,n=closed?pts.length:pts.length-1;let d='';for(let k=0;k<n;k++){const p=pts[k],q=pts[(k+1)%pts.length],v=num(bulges[k])||0;d+=(k?' ':'')+(k?'':'M ')+p[0]+' '+(-p[1])+' ';if(Math.abs(v)<1e-12)d+='L '+q[0]+' '+(-q[1]);else{const dx=q[0]-p[0],dy=q[1]-p[1],chord=Math.hypot(dx,dy),radius=chord*(1+v*v)/(4*Math.abs(v));if(chord>0&&Number.isFinite(radius)){const large=Math.abs(4*Math.atan(v))>Math.PI?1:0,sweep=v>0?0:1;d+='A '+radius+' '+radius+' 0 '+large+' '+sweep+' '+q[0]+' '+(-q[1])}else d+='L '+q[0]+' '+(-q[1])}}if(closed)d+=' Z';shape=el('path',{d,stroke:'#68c7ee'});pts.forEach(addBounds)}}
+    if(shape){bindShape(shape,o,t,i,layer);rendered++}else unsupported[t]=(unsupported[t]||0)+1;
+   });
+   if(!rendered)throw new Error('هیچ موجودیت هندسی قابل ترسیمی در OBJECTS پیدا نشد.');
+   if(bounds.length){const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),pad=Math.max(maxX-minX,maxY-minY)*.06||1;svg.setAttribute('viewBox',`${minX-pad} ${-maxY-pad} ${Math.max(1,maxX-minX+2*pad)} ${Math.max(1,maxY-minY+2*pad)}`)}
+   drawingContext={file:name,object_count:objects.length,entity_counts:counts,structural_counts:structuralCounts,layer_count:layerMap.size,rendered_count:rendered,unsupported_counts:unsupported};
+   $('renderStatus').textContent=`فایل: ${name} | ترسیم: ${rendered.toLocaleString('en-US')} | موجودیت پشتیبانی‌نشده/نامعتبر: ${Object.values(unsupported).reduce((a,b)=>a+b,0).toLocaleString('en-US')} | لایه‌ها: ${layerMap.size}`;
+   $('coords').textContent='LibreDWG JSON · '+objects.length.toLocaleString('en-US')+' records';
+   $('file').textContent='';scale=1;tx=0;ty=0;apply();loaded=true;
+   const report=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+': '+v).join(' · ');
+   const structuralTotal=Object.values(structuralCounts).reduce((a,b)=>a+b,0);
+   $('aiReply').textContent='موجودیت‌های ترسیمی: '+report+' | رکوردهای ساختاریِ جداشده: '+structuralTotal.toLocaleString('en-US')+' | لایه‌های شناسایی‌شده: '+layerMap.size+(Object.keys(unsupported).length?' | موجودیت‌های ترسیم‌نشده: '+Object.entries(unsupported).map(([k,v])=>k+': '+v).join(', '):'');
  }
  $('zoomIn').onclick=()=>{scale=Math.min(8,scale*1.2);apply()};$('zoomOut').onclick=()=>{scale=Math.max(.05,scale/1.2);apply()};
  $('fit').onclick=()=>{scale=1;tx=0;ty=0;apply()};$('reset').onclick=()=>{scale=1;tx=0;ty=0;apply();clearProps()};
