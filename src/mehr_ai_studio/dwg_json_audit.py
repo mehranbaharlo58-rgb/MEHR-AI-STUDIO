@@ -28,6 +28,7 @@ _FIELD_NAMES = (
     "flag", "elevation", "extrusion", "thickness", "const_width",
     "widths", "vertexids", "num_points", "num_bulges",
     "ins_pt", "scale", "rotation", "base_pt",
+    "num_cols", "num_rows", "col_spacing", "row_spacing",
 )
 
 
