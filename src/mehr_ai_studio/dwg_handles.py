@@ -106,84 +106,117 @@ def audit_handle_references(parsed: dict[str, Any]) -> dict[str, Any]:
         else:
             handle_index[handle] = index
 
-    references: list[dict[str, Any]] = []
+    reference_count = 0
+    resolved_count = 0
+    unresolved_count = 0
+    ambiguous_count = 0
+    reference_preview: list[dict[str, Any]] = []
+    unresolved_preview: list[dict[str, Any]] = []
+    ambiguous_preview: list[dict[str, Any]] = []
 
-    def walk(value: Any, path: str, owner_index: int) -> None:
-        if isinstance(value, dict):
-            for key, child in value.items():
+    def record_reference(candidate: Any, path: str, owner_index: int) -> None:
+        nonlocal reference_count, resolved_count, unresolved_count, ambiguous_count
+        target = _reference_target(candidate, version)
+        if target is None:
+            return
+        target_index = handle_index.get(target)
+        ambiguous_target = target in duplicate_handles
+        target_record = (
+            objects[target_index]
+            if target_index is not None and not ambiguous_target
+            else None
+        )
+        status = (
+            "ambiguous_duplicate_target" if ambiguous_target
+            else "resolved" if target_record is not None
+            else "unresolved"
+        )
+        reference = {
+            "source_object_index": owner_index,
+            "field": path,
+            "target_handle": target,
+            "target_object_index": target_index if target_record is not None else None,
+            "resolved": target_record is not None,
+            "resolution_status": status,
+        }
+        if isinstance(target_record, dict):
+            target_kind = target_record.get("object") or target_record.get("entity")
+            target_name = target_record.get("name")
+            if isinstance(target_kind, str):
+                reference["target_object_kind"] = target_kind
+            if isinstance(target_name, str):
+                reference["target_name"] = target_name
+        reference_count += 1
+        if target_record is not None:
+            resolved_count += 1
+        elif ambiguous_target:
+            ambiguous_count += 1
+            if len(ambiguous_preview) < 200:
+                ambiguous_preview.append(reference)
+        else:
+            unresolved_count += 1
+            if len(unresolved_preview) < 200:
+                unresolved_preview.append(reference)
+        if len(reference_preview) < 500:
+            reference_preview.append(reference)
+
+    # Explicit iterator stack avoids Python recursion on deeply nested JSON.
+    # Only previews are retained; total references are counted without
+    # materializing a second unbounded list of every reference.
+    for owner_index, record in enumerate(objects):
+        if not isinstance(record, dict):
+            continue
+        stack: list[tuple[str, Any, str]] = [
+            ("dict", iter(record.items()), "")
+        ]
+        while stack:
+            kind, iterator, path = stack[-1]
+            try:
+                item = next(iterator)
+            except StopIteration:
+                stack.pop()
+                continue
+            if kind == "dict":
+                key, child = item
                 child_path = f"{path}.{key}" if path else str(key)
                 normalized_key = str(key).lower()
                 if normalized_key in _REFERENCE_FIELDS:
-                    candidates = (
-                        enumerate(child)
-                        if normalized_key in _REFERENCE_COLLECTION_FIELDS
+                    if (
+                        normalized_key in _REFERENCE_COLLECTION_FIELDS
                         and isinstance(child, list)
-                        else [(None, child)]
-                    )
-                    for item_index, candidate in candidates:
-                        target = _reference_target(candidate, version)
-                        if target is None:
-                            continue
-                        target_index = handle_index.get(target)
-                        ambiguous_target = target in duplicate_handles
-                        target_record = (
-                            objects[target_index]
-                            if target_index is not None and not ambiguous_target
-                            else None
-                        )
-                        reference = {
-                            "source_object_index": owner_index,
-                            "field": (
-                                f"{child_path}[{item_index}]"
-                                if item_index is not None else child_path
-                            ),
-                            "target_handle": target,
-                            "target_object_index": (
-                                target_index if target_record is not None else None
-                            ),
-                            "resolved": target_record is not None,
-                            "resolution_status": (
-                                "ambiguous_duplicate_target" if ambiguous_target
-                                else "resolved" if target_record is not None
-                                else "unresolved"
-                            ),
-                        }
-                        if isinstance(target_record, dict):
-                            target_kind = target_record.get("object") or target_record.get("entity")
-                            target_name = target_record.get("name")
-                            if isinstance(target_kind, str):
-                                reference["target_object_kind"] = target_kind
-                            if isinstance(target_name, str):
-                                reference["target_name"] = target_name
-                        references.append(reference)
-                walk(child, child_path, owner_index)
-        elif isinstance(value, list):
-            for index, child in enumerate(value):
-                walk(child, f"{path}[{index}]", owner_index)
+                    ):
+                        for item_index, candidate in enumerate(child):
+                            record_reference(
+                                candidate, f"{child_path}[{item_index}]", owner_index
+                            )
+                    else:
+                        record_reference(child, child_path, owner_index)
+                if isinstance(child, dict):
+                    stack.append(("dict", iter(child.items()), child_path))
+                elif isinstance(child, list):
+                    stack.append(("list", iter(enumerate(child)), child_path))
+            else:
+                item_index, child = item
+                child_path = f"{path}[{item_index}]"
+                if isinstance(child, dict):
+                    stack.append(("dict", iter(child.items()), child_path))
+                elif isinstance(child, list):
+                    stack.append(("list", iter(enumerate(child)), child_path))
 
-    for index, record in enumerate(objects):
-        if isinstance(record, dict):
-            walk(record, "", index)
-
-    unresolved = [item for item in references if item["resolution_status"] == "unresolved"]
-    ambiguous = [
-        item for item in references
-        if item["resolution_status"] == "ambiguous_duplicate_target"
-    ]
     return {
         "object_handle_index_count": len(handle_index),
         "records_without_object_handle_count": records_without_handle,
         "duplicate_object_handles": sorted(duplicate_handles),
-        "handle_reference_count": len(references),
-        "resolved_handle_reference_count": sum(item["resolved"] for item in references),
-        "unresolved_handle_reference_count": len(unresolved),
-        "ambiguous_handle_reference_count": len(ambiguous),
-        "handle_references": references[:500],
-        "handle_reference_list_truncated": len(references) > 500,
-        "unresolved_handle_references": unresolved[:200],
-        "unresolved_reference_list_truncated": len(unresolved) > 200,
-        "ambiguous_handle_references": ambiguous[:200],
-        "ambiguous_reference_list_truncated": len(ambiguous) > 200,
+        "handle_reference_count": reference_count,
+        "resolved_handle_reference_count": resolved_count,
+        "unresolved_handle_reference_count": unresolved_count,
+        "ambiguous_handle_reference_count": ambiguous_count,
+        "handle_references": reference_preview,
+        "handle_reference_list_truncated": reference_count > len(reference_preview),
+        "unresolved_handle_references": unresolved_preview,
+        "unresolved_reference_list_truncated": unresolved_count > len(unresolved_preview),
+        "ambiguous_handle_references": ambiguous_preview,
+        "ambiguous_reference_list_truncated": ambiguous_count > len(ambiguous_preview),
         "handle_reference_version_mode": (
             "pre-R13b1-three-element" if isinstance(version, str) and version in {
                 "AC1001", "AC1002", "AC1003", "AC1004", "AC1005",
