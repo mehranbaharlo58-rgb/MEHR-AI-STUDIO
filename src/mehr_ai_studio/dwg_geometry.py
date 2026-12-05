@@ -17,7 +17,10 @@ class GeometryRecordError(ValueError):
 def _number(value: Any, field: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GeometryRecordError(f"{field} must be a number")
-    result = float(value)
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise GeometryRecordError(f"{field} is outside the finite numeric range") from exc
     if not math.isfinite(result):
         raise GeometryRecordError(f"{field} must be finite")
     return result
@@ -142,7 +145,7 @@ def extract_geometry_records(
     transformed coordinates, or engineering quantities.
     """
     if not isinstance(objects, list):
-        raise ValueError("objects must be a list")
+        raise TypeError("objects must be a list")
     if (
         isinstance(diagnostic_limit, bool)
         or not isinstance(diagnostic_limit, int)
