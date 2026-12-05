@@ -186,3 +186,17 @@ def test_minsert_missing_array_metadata_does_not_infer_cell_spacing():
     assert item["array_transform_status"] == "missing_array_fields"
     assert "array_cell_transform_preview" not in item
     assert "array_cell_count" not in item
+
+
+def test_diagnostic_storage_is_bounded_while_total_errors_are_counted():
+    data = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [{"entity": "INSERT"} for _ in range(25)],
+    }
+
+    result = audit_insert_transforms(data, preview_limit=3)
+
+    assert result["insert_count"] == 25
+    assert result["transform_error_count"] == 25
+    assert len(result["diagnostics"]) == 3
+    assert result["diagnostics_truncated"] is True
