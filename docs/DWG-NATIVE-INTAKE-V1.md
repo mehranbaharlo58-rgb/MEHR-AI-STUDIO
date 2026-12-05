@@ -102,3 +102,24 @@ The wrapper defaults to
 `PYTHONPATH` to this repository's `src` directory, invokes the standard-library
 audit module, and restores the prior environment variable in a `finally`
 block. It writes the report beside the source JSON and prints the key counts.
+
+
+## Native DWG intake command
+
+The package exposes `mehr-ai-studio-dwg-intake` for direct, read-only
+processing of a local `.dwg` file through the installed LibreDWG executable.
+It emits the intake receipt as JSON to stdout, or writes it to a separate path
+with `--output`. The output path is checked so it cannot overwrite the source
+DWG. This command requires LibreDWG on the local machine and does not upload
+the drawing to Cloudflare.
+
+Example:
+
+```powershell
+mehr-ai-studio-dwg-intake "C:\MEHR-DWG-AI-PREVIEW\1401-04-09.dwg" --output "C:\MEHR-DWG-AI-PREVIEW\1401-04-09.intake.json"
+```
+
+This command is a local parser receipt, not the full offline JSON audit. Use
+`mehr-ai-studio-dwg-json-audit` on the JSON export when the full handle,
+layer, block graph, nested transform, and primitive field-shape report is
+required.
