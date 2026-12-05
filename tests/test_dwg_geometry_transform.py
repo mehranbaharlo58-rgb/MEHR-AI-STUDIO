@@ -1,11 +1,11 @@
+import importlib
 import math
 
 import pytest
 
-from mehr_ai_studio.dwg_geometry_transform import (
-    GeometryTransformError,
-    transform_primitive_record,
-)
+geometry_transform = importlib.import_module("mehr_ai_studio.dwg_geometry_transform")
+GeometryTransformError = geometry_transform.GeometryTransformError
+transform_primitive_record = geometry_transform.transform_primitive_record
 
 
 IDENTITY = [
