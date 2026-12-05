@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .dwg_coordinates import CoordinateTransformError, _finite_vector, ocs_basis, ocs_to_wcs
+from .dwg_coordinates import (\n    CoordinateTransformError,\n    _finite_vector,\n    ocs_basis,\n    ocs_to_wcs,\n)
 
 Matrix4 = list[list[float]]
 
