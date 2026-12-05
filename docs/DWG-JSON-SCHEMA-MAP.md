@@ -515,5 +515,7 @@ The audit discovers serializer field names dynamically from all records with a
 string-valued `entity` field and from `BLOCK_HEADER` records, in addition to
 its curated field catalogue. This avoids silently missing version- or
 entity-specific fields. The output catalogue is capped at 512 names; the
-report's `omitted_field_shape_name_count` reports names excluded by that cap.
+report's `omitted_field_shape_name_occurrences` counts excluded field-name occurrences. The
+catalogue is filled in deterministic source order and does not retain an
+unbounded set of omitted names.
 Field-shape discovery is diagnostic only and does not imply semantic support.
