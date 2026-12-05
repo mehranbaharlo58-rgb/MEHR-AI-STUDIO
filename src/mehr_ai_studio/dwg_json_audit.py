@@ -135,7 +135,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         "limitations": [
             "This audits an existing JSON export; it does not prove source DWG entity completeness.",
             "Coordinates, angle units, OCS/WCS, block transforms, and drawing units remain unverified.",
-            "Bulge counts are reported only; no missing values are aligned or inferred.",
+            "Bulge arrays are never padded, aligned, or inferred; planar segments are derived only when vertex, bulge, and closed-flag metadata are complete.",
             "No lengths, areas, volumes, BOQ, or engineering conclusions are calculated.",
         ],
     }
