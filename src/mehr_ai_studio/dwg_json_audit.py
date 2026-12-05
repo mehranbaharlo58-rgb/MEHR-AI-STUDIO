@@ -175,7 +175,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     insert_transforms = audit_insert_transforms(parsed, preview_limit=preview_limit)
     nested_transforms = audit_nested_insert_transforms(parsed)
     nested_line_geometry = audit_nested_line_geometry(parsed)
-    field_shapes, omitted_field_shape_name_count = _field_shapes(objects)
+    field_shapes, omitted_field_shape_name_occurrences = _field_shapes(objects)
     return {
         "ok": True,
         "audit_type": "existing_libredwg_json_export",
@@ -200,7 +200,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         },
         "lwpolyline_bulge_status_counts": geometry["lwpolyline_bulge_status_counts"],
         "supported_field_shapes": field_shapes,
-        "omitted_field_shape_name_occurrences": omitted_field_shape_name_count,
+        "omitted_field_shape_name_occurrences": omitted_field_shape_name_occurrences,
         "geometry_previews": geometry["records"],
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
