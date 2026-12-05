@@ -154,6 +154,7 @@ def audit_nested_insert_transforms(
     instances: list[dict[str, Any]] = []
     depth_limit_hits: list[dict[str, Any]] = []
     cycle_paths: list[list[str]] = []
+    recorded_cycles: set[tuple[str, ...]] = set()
     visited_paths = 0
     traversed_blocks: set[str] = set()
     orphan_component_roots: list[str] = []
@@ -177,7 +178,12 @@ def audit_nested_insert_transforms(
         for insert_handle, child_handle, local_matrix, entity_type in adjacency.get(current, []):
             if child_handle in block_path:
                 start = block_path.index(child_handle)
-                cycle_paths.append(block_path[start:] + [child_handle])
+                ring = block_path[start:]
+                rotations = [tuple(ring[index:] + ring[:index]) for index in range(len(ring))]
+                canonical = min(rotations) if rotations else ()
+                if canonical and canonical not in recorded_cycles:
+                    recorded_cycles.add(canonical)
+                    cycle_paths.append(list(canonical) + [canonical[0]])
                 continue
             try:
                 composed = compose_affine(parent_matrix, local_matrix)
