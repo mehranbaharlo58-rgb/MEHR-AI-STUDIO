@@ -223,3 +223,36 @@ The user ran the native parser on a real drawing on a Windows workstation. This 
 The successful JSON export proves that this particular file was accepted by this installed LibreDWG build and produced a parseable JSON document. The handle figures prove only that the audited references point to an indexed handle under the current version-aware parser rules. They do **not** prove that every source entity was decoded, that each reference resolves to the semantically correct target, that owner/modelspace relationships are complete, or that coordinates are correctly transformed.
 
 The following acceptance flags remain false: normalized geometry, verified units, expanded nested blocks, source entity completeness, and BOQ availability. The next local validation is to load this exact JSON into the updated workspace, inspect layer-name resolution and entity rendering, then reconcile selected counts/extents/control points against a trusted CAD application. OCS/WCS, nested INSERT, MINSERT, dimensions, HATCH, text fidelity, and engineering quantities remain gated.
+
+
+## Primitive geometry extraction scaffold (2026-12-05)
+
+The first conservative extraction module is
+`src/mehr_ai_studio/dwg_geometry.py`. It recognizes only LINE, CIRCLE, ARC,
+POINT, and LWPOLYLINE records. It reads serialized coordinate fields and
+returns typed source records with the original object index, handle, entity
+type, and layer reference. LWPOLYLINE vertices and bulges are retained as
+separate arrays; a missing bulge array is explicitly marked as partial curve
+metadata, while a cardinality mismatch is rejected as malformed.
+
+This is deliberately **not** a normalized Engineering IR yet:
+
+- Coordinates are labelled `source_serialized_coordinates_unverified`.
+- No OCS/WCS conversion, elevation projection, unit conversion, INSERT
+  expansion, or transform composition is applied.
+- No lengths, areas, angles, volumes, or quantities are calculated.
+- Unsupported entity types and malformed supported records are counted and
+  surfaced through bounded diagnostics.
+- The DWG intake receipt includes aggregate geometry counts and at most five
+  preview records; it does not return the full drawing geometry payload.
+
+The LWPOLYLINE closed flag currently uses the LibreDWG drawing utility's
+observed `flag & 512` convention. This flag mapping and the JSON field
+shapes must be checked against the exact installed LibreDWG revision and
+representative real-DWG fixtures before being treated as a stable parser
+contract. See the upstream [dwg2SVG LWPOLYLINE implementation](https://github.com/LibreDWG/libredwg/blob/master/programs/dwg2SVG.c).
+
+**Gate status:** synthetic contract tests cover the supported shapes and
+fail-closed behavior. The updated extraction path has not yet been executed
+against the operator's 1401-04-09 real JSON export, and no independent CAD
+comparison has been performed.
