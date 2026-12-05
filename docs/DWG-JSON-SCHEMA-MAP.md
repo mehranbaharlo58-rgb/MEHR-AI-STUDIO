@@ -62,7 +62,7 @@ Unknown/proxy/custom records must remain visible in the completeness report. Do 
 
 ## Explicit non-claims
 
-This document does not establish that the current MEHR intake implementation extracts geometry, resolves handles, expands blocks, verifies units, proves source completeness, or calculates engineering quantities. No representative real DWG has yet been parsed and reconciled.
+This document does not establish that the current MEHR intake implementation extracts or normalizes engineering geometry, expands blocks, verifies units, proves source-entity completeness, or calculates engineering quantities. A representative real DWG has been parsed by the installed LibreDWG executable and its JSON structure and selected handle relationships have been audited; it has **not** been reconciled against an independent trusted CAD viewer. Therefore parser execution and structural/relationship observations are evidenced, while engineering geometry, completeness, units, and BOQ remain unverified.
 
 ## Intake anomaly inventory added in MEHR
 
@@ -204,3 +204,22 @@ The resolver must emit provenance for every transform edge (INSERT handle, targe
 
 **Gate status:** nested INSERT expansion, general OCS/WCS conversion, and trusted-CAD reconciliation remain NOT VERIFIED. The evidence above narrows the next data-collection step but does not close the gate.
 
+
+
+## Real drawing intake baseline — observed local evidence (2026-12-05)
+
+The user ran the native parser on a real drawing on a Windows workstation. This is a captured operator result, not a CI fixture:
+
+- Source file: `1401-04-09.dwg`; size **945,741 bytes**; SHA-256 `3ebf3f528c3b24b28cdc437d061be5f1705e75f3fbbd4950215cabffa535b8bd`.
+- Parser package used: LibreDWG Windows archive `0.15.9511`; executable `dwgread.exe`. The archive name identifies the package build; an exact executable `--version` transcript and matching source commit were not captured in this evidence set.
+- Native JSON export completed successfully. `FILEHEADER.version = AC1027`; output size **23,872,755 bytes**; `OBJECTS` contains **20,854** records.
+- Symbolic entity records: **19,964**. Non-entity structural object records: **890**. Those 890 are not to be classified as missing graphical entities: they include BLOCK/LAYER/style/control/dictionary and other DWG database objects. The JSON `type` field is numeric; symbolic names are carried by `entity` or `object`.
+- The local handle audit reported **34,905** known references, **34,905** resolved against the indexed handles, **0** unresolved, **0** ambiguous, and **0** duplicate handles for the audited reference-field set and this export.
+- The observed entity inventory included LINE 8,186; ARC 4,430; LWPOLYLINE 2,541; INSERT 1,177; POINT 1,024; MTEXT 569; TEXT 516; BLOCK 401; ENDBLK 401; CIRCLE 241; DIMENSION_LINEAR 213; HATCH 149; VERTEX_2D 68; POLYLINE_2D 9, plus other entity types.
+- LWPOLYLINE audit: 2,541 records, no empty point arrays, 93 records with non-zero bulges, and no observed bulge/vertex cardinality mismatch. POLYLINE_2D is composite and requires ordered VERTEX_2D/SEQEND handling; flattening it to a straight polyline would lose curve data.
+
+### Interpretation boundary
+
+The successful JSON export proves that this particular file was accepted by this installed LibreDWG build and produced a parseable JSON document. The handle figures prove only that the audited references point to an indexed handle under the current version-aware parser rules. They do **not** prove that every source entity was decoded, that each reference resolves to the semantically correct target, that owner/modelspace relationships are complete, or that coordinates are correctly transformed.
+
+The following acceptance flags remain false: normalized geometry, verified units, expanded nested blocks, source entity completeness, and BOQ availability. The next local validation is to load this exact JSON into the updated workspace, inspect layer-name resolution and entity rendering, then reconcile selected counts/extents/control points against a trusted CAD application. OCS/WCS, nested INSERT, MINSERT, dimensions, HATCH, text fidelity, and engineering quantities remain gated.
