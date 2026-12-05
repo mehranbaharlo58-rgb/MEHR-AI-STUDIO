@@ -278,7 +278,7 @@ def analyze_dwg_file(
                 object_pairs_hook=_unique_object_pairs,
             )
         except (ValueError, RecursionError) as exc:
-            raise DWGAnalysisError(f"LibreDWG output failed strict JSON validation: {exc}") from exc
+            raise DWGAnalysisError(f"LibreDWG output is not valid UTF-8 JSON (strict JSON validation): {exc}") from exc
 
     inventory = _summarize_json(parsed)
     handle_audit = audit_handle_references(parsed)
