@@ -107,3 +107,32 @@ def test_non_ac10_or_unknown_version_does_not_guess_references():
 
     assert result["resolved_insert_target_count"] == 0
     assert result["unresolved_insert_targets"][0]["status"] == "missing_or_malformed"
+
+
+def test_bounds_extreme_nested_graph_depth():
+    objects = []
+    first_block = 0x100
+    depth = 260
+    for offset in range(depth):
+        block_handle = first_block + offset
+        members = [href(format(0x1000 + offset, "X"))] if offset < depth - 1 else []
+        objects.append({
+            "object": "BLOCK_HEADER",
+            "handle": [0, 1, block_handle],
+            "entities": members,
+        })
+        if offset < depth - 1:
+            objects.append({
+                "entity": "INSERT",
+                "handle": [0, 1, 0x1000 + offset],
+                "block_header": href(format(block_handle + 1, "X")),
+            })
+
+    result = audit_block_insert_graph({
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": objects,
+    })
+
+    assert result["graph_depth_limit"] == 256
+    assert result["depth_limit_hits"]
+    assert result["geometry_expansion_performed"] is False
