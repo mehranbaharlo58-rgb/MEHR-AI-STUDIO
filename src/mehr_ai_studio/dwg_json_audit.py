@@ -62,10 +62,13 @@ def _field_shapes(objects: list[Any]) -> dict[str, dict[str, int]]:
             continue
         entity = record.get("entity")
         object_kind = record.get("object")
-        if not (
-            entity in {"LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE", "INSERT", "MINSERT"}
-            or object_kind == "BLOCK_HEADER"
-        ):
+        # JSON input is untrusted: guard types before set membership because
+        # malformed list/dict values are unhashable.
+        supported_entity = isinstance(entity, str) and entity in {
+            "LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE", "INSERT", "MINSERT"
+        }
+        is_block_header = isinstance(object_kind, str) and object_kind == "BLOCK_HEADER"
+        if not (supported_entity or is_block_header):
             continue
         for name in _FIELD_NAMES:
             if name in record:
