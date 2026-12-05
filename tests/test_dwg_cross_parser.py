@@ -10,7 +10,8 @@ def _reports(libredwg_count=5, acadsharp_count=5, *, left_sha=SHA, right_sha=SHA
         {
             "ok": True,
             "audit_type": "existing_libredwg_json_export",
-            "source": {"sha256": left_sha},
+            "source": {"sha256": "c" * 64},
+            "original_dwg": {"sha256": left_sha},
             "inventory": {"entity_record_count": libredwg_count},
         },
         {
@@ -29,6 +30,8 @@ def test_cross_parser_comparison_matches_total_entity_counts():
 
     assert report["ok"] is True
     assert report["source"]["identity_verified"] is True
+    assert report["source"]["dwg_sha256"] == SHA
+    assert report["source"]["libredwg_json_sha256"] == "c" * 64
     assert report["summary"]["counts_match"] is True
     assert report["summary"]["libredwg_entity_count"] == 5
     assert report["summary"]["acadsharp_entity_occurrence_count"] == 5
@@ -79,4 +82,13 @@ def test_cross_parser_comparison_rejects_unverified_libredwg_report():
     left["ok"] = False
 
     with pytest.raises(ValueError, match="not marked ok"):
+        compare_parser_inventories(left, right)
+
+
+
+def test_cross_parser_comparison_requires_original_dwg_fingerprint():
+    left, right = _reports()
+    left.pop("original_dwg")
+
+    with pytest.raises(ValueError, match="LibreDWG report is missing a valid source SHA-256"):
         compare_parser_inventories(left, right)
