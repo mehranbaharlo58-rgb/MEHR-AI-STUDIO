@@ -68,6 +68,10 @@ For installation from the tested GitHub Actions wheel artifact and local MCP set
 
 Run the offline installation check with `python -m mehr_ai_studio.selfcheck`. It verifies SQLite write/read, content-brief creation, and structural assessment without an API key or network connection. A successful offline check does not claim that a live AI provider or hosted HTTP authentication has been tested.
 
+### Approval-gated local execution (proposal)
+
+An opt-in local task runner is available through `mehr-ai-studio-local-agent`. It exposes only fixed, reviewed tasks; it does not accept arbitrary shell commands, does not start a network listener, and requires an exact interactive confirmation for every run. It is intended for local development checks only. It does not yet provide remote ChatGPT-to-Windows connectivity; that requires a separately reviewed relay and authentication design. See [Local Execution Agent Security](docs/LOCAL-EXECUTION-AGENT-SECURITY.md).
+
 ## AI provider configuration
 Copy `.env.example` to `.env`, then set:
 - `AI_BASE_URL`: provider API base URL, normally ending in `/v1`.
