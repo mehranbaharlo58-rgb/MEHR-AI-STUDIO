@@ -87,3 +87,16 @@ def test_audit_preview_limit_is_bounded(tmp_path):
     report = audit_dwg_json_file(source, preview_limit=2)
     assert len(report["geometry_previews"]) == 2
     assert report["geometry_inventory"]["extracted_record_count"] == 10
+
+
+
+def test_audit_enforces_configured_input_size_cap(tmp_path, monkeypatch):
+    from mehr_ai_studio import dwg_json_audit
+
+    source = tmp_path / "too-large.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {}, "HEADER": {}, "OBJECTS": [],
+    }), encoding="utf-8")
+    monkeypatch.setattr(dwg_json_audit, "MAX_JSON_AUDIT_BYTES", 1)
+    with pytest.raises(ValueError, match="audit limit"):
+        audit_dwg_json_file(source)
