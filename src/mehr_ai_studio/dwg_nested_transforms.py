@@ -56,6 +56,13 @@ def audit_nested_insert_transforms(
         if handle not in duplicates and record.get("object") == "BLOCK_HEADER"
     }
     diagnostics: list[dict[str, Any]] = []
+    diagnostic_count = 0
+
+    def add_diagnostic(item: dict[str, Any]) -> None:
+        nonlocal diagnostic_count
+        diagnostic_count += 1
+        if len(diagnostics) < max_instances:
+            diagnostics.append(item)
     adjacency: dict[str, list[tuple[str, str, list[list[float]], str]]] = {
         handle: [] for handle in blocks
     }
@@ -68,14 +75,14 @@ def audit_nested_insert_transforms(
         for member_index, raw_member in enumerate(members):
             insert_handle = _reference_target(raw_member, version)
             if insert_handle is None:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "member_index": member_index,
                     "status": "malformed_member_reference",
                 })
                 continue
             if insert_handle in duplicates:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "status": "ambiguous_duplicate_insert_handle",
@@ -87,14 +94,14 @@ def audit_nested_insert_transforms(
                 continue
             target = _reference_target(insert.get("block_header"), version)
             if target is None:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "status": "missing_or_malformed_block_header_reference",
                 })
                 continue
             if target in duplicates:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "target_block_handle": target,
@@ -103,7 +110,7 @@ def audit_nested_insert_transforms(
                 continue
             child = blocks.get(target)
             if child is None:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "target_block_handle": target,
@@ -113,7 +120,7 @@ def audit_nested_insert_transforms(
             required = ("ins_pt", "scale", "rotation")
             missing = [field for field in required if field not in insert]
             if missing:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "target_block_handle": target,
@@ -122,7 +129,7 @@ def audit_nested_insert_transforms(
                 })
                 continue
             if "base_pt" not in child:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "target_block_handle": target,
@@ -138,7 +145,7 @@ def audit_nested_insert_transforms(
                     extrusion=insert.get("extrusion"),
                 )
             except (TypeError, ValueError, OverflowError) as exc:
-                diagnostics.append({
+                add_diagnostic({
                     "parent_block_handle": parent_handle,
                     "insert_handle": insert_handle,
                     "target_block_handle": target,
@@ -189,7 +196,7 @@ def audit_nested_insert_transforms(
             try:
                 composed = compose_affine(parent_matrix, local_matrix)
             except (TypeError, ValueError, OverflowError) as exc:
-                diagnostics.append({
+                add_diagnostic({
                     "root_block_handle": root,
                     "insert_handle": insert_handle,
                     "status": "matrix_composition_failed",
@@ -241,9 +248,9 @@ def audit_nested_insert_transforms(
         "orphan_component_roots": orphan_component_roots,
         "nested_instance_count": len(instances),
         "instances": instances,
-        "diagnostic_count": len(diagnostics),
+        "diagnostic_count": diagnostic_count,
         "diagnostics": diagnostics[:max_instances],
-        "diagnostics_truncated": len(diagnostics) > max_instances,
+        "diagnostics_truncated": diagnostic_count > len(diagnostics),
         "cycle_paths": cycle_paths[:max_instances],
         "depth_limit": max_depth,
         "depth_limit_hits": depth_limit_hits[:max_instances],
