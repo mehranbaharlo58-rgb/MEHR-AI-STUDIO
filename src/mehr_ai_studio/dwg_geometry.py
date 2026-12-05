@@ -33,10 +33,9 @@ def _vector(value: Any, field: str, dimensions: tuple[int, ...] = (2, 3)) -> lis
 
 
 def _handle(record: dict[str, Any]) -> Any:
-    raw = record.get("handle")
-    if isinstance(raw, list) and len(raw) == 3:
-        return raw[2]
-    return raw
+    # Preserve LibreDWG's serialized handle representation without guessing
+    # which tuple member is the canonical handle value.
+    return record.get("handle")
 
 
 def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any] | None:
@@ -51,14 +50,24 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
         end = _vector(record.get("end"), "end")
         if len(start) != len(end):
             raise GeometryRecordError("LINE start/end dimensions differ")
-        geometry = {"start": start, "end": end}
+        geometry = {
+            "start": start,
+            "end": end,
+            "raw_thickness": record.get("thickness"),
+            "raw_extrusion": record.get("extrusion"),
+        }
 
     elif entity == "CIRCLE":
         center = _vector(record.get("center"), "center")
         radius = _number(record.get("radius"), "radius")
         if radius <= 0:
             raise GeometryRecordError("CIRCLE radius must be positive")
-        geometry = {"center": center, "radius": radius}
+        geometry = {
+            "center": center,
+            "radius": radius,
+            "raw_thickness": record.get("thickness"),
+            "raw_extrusion": record.get("extrusion"),
+        }
 
     elif entity == "ARC":
         center = _vector(record.get("center"), "center")
@@ -72,6 +81,8 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             "radius": radius,
             "start_angle": start_angle,
             "end_angle": end_angle,
+            "raw_thickness": record.get("thickness"),
+            "raw_extrusion": record.get("extrusion"),
         }
 
     elif entity == "POINT":
@@ -80,7 +91,11 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
         point = [x, y]
         if "z" in record:
             point.append(_number(record["z"], "z"))
-        geometry = {"point": point}
+        geometry = {
+            "point": point,
+            "raw_thickness": record.get("thickness"),
+            "raw_extrusion": record.get("extrusion"),
+        }
 
     elif entity == "LWPOLYLINE":
         raw_points = record.get("points")
@@ -96,13 +111,13 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             status = "partial_curve_metadata"
         elif not isinstance(raw_bulges, list):
             raise GeometryRecordError("LWPOLYLINE bulges must be an array when present")
-        elif len(raw_bulges) != len(points):
-            raise GeometryRecordError("LWPOLYLINE bulge/vertex cardinality mismatch")
         else:
             bulges = [
                 _number(value, f"bulges[{index}]")
                 for index, value in enumerate(raw_bulges)
             ]
+            if len(bulges) != len(points):
+                status = "partial_curve_metadata"
         raw_flag = record.get("flag")
         closed = (
             bool(raw_flag & 512)
@@ -116,6 +131,17 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             "raw_flag": raw_flag,
             "raw_elevation": record.get("elevation"),
             "raw_extrusion": record.get("extrusion"),
+            "raw_thickness": record.get("thickness"),
+            "raw_constant_width": record.get("const_width"),
+            "raw_widths": record.get("widths"),
+            "raw_vertexids": record.get("vertexids"),
+            "raw_num_points": record.get("num_points"),
+            "raw_num_bulges": record.get("num_bulges"),
+            "bulge_alignment_status": (
+                "unavailable" if bulges is None
+                else "count_matches_vertices" if len(bulges) == len(points)
+                else "count_differs_from_vertices_unverified"
+            ),
         }
 
     else:
