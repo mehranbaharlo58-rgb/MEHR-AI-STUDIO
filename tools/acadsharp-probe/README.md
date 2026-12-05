@@ -14,7 +14,11 @@ mehr-ai-studio-dwg-cross-parser libredwg-audit.json acadsharp-report.json
 ```
 
 The ACadSharp report includes the input DWG SHA-256 and parser assembly
-version. The LibreDWG audit report separately records the JSON export SHA-256
+version. Schema v2 also emits bounded (10,000 maximum) raw parser-native geometry
+samples for LINE, ARC, and CIRCLE entities, with block, handle, and layer metadata.
+These coordinates are explicitly marked OCS/WCS and drawing-unit unverified; they
+are not normalized engineering coordinates. Non-finite geometry is excluded and
+counted. The LibreDWG audit report separately records the JSON export SHA-256
 and, when `--source-dwg` is supplied, the original DWG SHA-256. The comparison
 command requires that original-DWG fingerprint and rejects reports whose
 source-DWG SHA-256 values differ. The JSON export hash is never compared to the
