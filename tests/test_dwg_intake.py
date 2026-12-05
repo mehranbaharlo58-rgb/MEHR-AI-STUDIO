@@ -65,6 +65,8 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
         "LAYER": 1,
     }
     assert result["geometry_inventory"]["extracted_record_count"] == 2
+    assert result["geometry_inventory"]["record_preview_limit"] == 5
+    assert result["geometry_inventory"]["record_preview_truncated"] is False
     assert result["geometry_inventory"]["extracted_type_counts"] == {
         "LINE": 1, "LWPOLYLINE": 1,
     }
