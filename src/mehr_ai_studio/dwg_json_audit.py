@@ -85,31 +85,43 @@ def _shape(value: Any) -> str:
     return type(value).__name__
 
 
-def _field_shapes(objects: list[Any]) -> dict[str, dict[str, int]]:
-    counts: dict[str, Counter[str]] = {
-        name: Counter() for name in _FIELD_NAMES
-    }
+def _field_shapes(objects: list[Any]) -> tuple[dict[str, dict[str, int]], int]:
+    """Inventory observed serializer fields with a bounded name catalogue."""
+    field_names = set(_FIELD_NAMES)
+    eligible_records: list[dict[str, Any]] = []
     for record in objects:
         if not isinstance(record, dict):
             continue
         entity = record.get("entity")
         object_kind = record.get("object")
-        # JSON input is untrusted: guard types before set membership because
-        # malformed list/dict values are unhashable.
         has_entity_type = isinstance(entity, str)
-        is_block_header = isinstance(object_kind, str) and object_kind == "BLOCK_HEADER"
-        # Include unsupported entity types: this inventory helps map their
-        # actual serializer field shapes before geometry support is added.
+        is_block_header = (
+            isinstance(object_kind, str) and object_kind == "BLOCK_HEADER"
+        )
         if not (has_entity_type or is_block_header):
             continue
-        for name in _FIELD_NAMES:
+        eligible_records.append(record)
+        field_names.update(
+            name for name in record
+            if isinstance(name, str) and 0 < len(name) <= 128
+        )
+
+    ordered_names = sorted(field_names)
+    omitted_field_name_count = max(0, len(ordered_names) - 512)
+    selected_names = ordered_names[:512]
+    counts: dict[str, Counter[str]] = {
+        name: Counter() for name in selected_names
+    }
+    for record in eligible_records:
+        for name in selected_names:
             if name in record:
                 counts[name][_shape(record[name])] += 1
-    return {
+    shapes = {
         name: dict(sorted(counter.items()))
         for name, counter in counts.items()
         if counter
     }
+    return shapes, omitted_field_name_count
 
 
 def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str, Any]:
@@ -159,6 +171,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     insert_transforms = audit_insert_transforms(parsed, preview_limit=preview_limit)
     nested_transforms = audit_nested_insert_transforms(parsed)
     nested_line_geometry = audit_nested_line_geometry(parsed)
+    field_shapes, omitted_field_shape_name_count = _field_shapes(objects)
     return {
         "ok": True,
         "audit_type": "existing_libredwg_json_export",
@@ -182,7 +195,8 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
             if key not in {"records", "diagnostics"}
         },
         "lwpolyline_bulge_status_counts": geometry["lwpolyline_bulge_status_counts"],
-        "supported_field_shapes": _field_shapes(objects),
+        "supported_field_shapes": field_shapes,
+        "omitted_field_shape_name_count": omitted_field_shape_name_count,
         "geometry_previews": geometry["records"],
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
