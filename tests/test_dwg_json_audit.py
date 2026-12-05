@@ -153,3 +153,48 @@ def test_audit_detects_same_size_source_change_during_read(tmp_path, monkeypatch
 
     with pytest.raises(ValueError, match="changed while it was being read"):
         audit_dwg_json_file(source)
+
+
+
+def test_audit_includes_block_insert_graph_topology_without_geometry_expansion(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 90],
+                "entities": [[3, 1, 107, 107]],
+            },
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 100],
+                "entities": [[3, 1, 108, 108]],
+            },
+            {
+                "entity": "INSERT",
+                "handle": [0, 1, 107],
+                "block_header": [4, 1, 100, 100],
+            },
+            {
+                "entity": "INSERT",
+                "handle": [0, 1, 108],
+                "block_header": [4, 1, 90, 90],
+            },
+        ],
+    }
+    source = tmp_path / "nested-blocks.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+    graph = report["block_insert_graph_audit"]
+
+    assert graph["status"] == "ok"
+    assert graph["block_header_count"] == 2
+    assert graph["insert_count"] == 2
+    assert graph["resolved_insert_target_count"] == 2
+    assert graph["nested_insert_edge_count"] == 2
+    assert graph["cycle_paths"] == [["5A", "64", "5A"]]
+    assert graph["geometry_expansion_performed"] is False
+    assert graph["transforms_applied"] is False
+    assert graph["coordinate_space"] == "not_computed"
