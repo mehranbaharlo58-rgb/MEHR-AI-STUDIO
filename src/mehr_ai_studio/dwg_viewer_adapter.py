@@ -99,8 +99,11 @@ def _viewer_record(entity: dict[str, Any]) -> tuple[dict[str, Any] | None, int]:
                 points.append(_polyline_xy(item))
             record["points"] = points
         if isinstance(entity.get("closed"), bool):
-            # LibreDWG raw JSON's closed bit is 512, not DXF group-code 70 bit 1.
+            # This flag is synthesized from viewer metadata, not copied from
+            # LibreDWG's raw DWG flag word. Keep that provenance explicit so
+            # the geometry extractor does not infer absent bulges from it.
             record["flag"] = 512 if entity["closed"] else 0
+            record["flag_is_synthetic"] = True
     else:
         # Keep the symbolic type so the shared geometry inventory counts it
         # as unsupported rather than silently dropping it.
