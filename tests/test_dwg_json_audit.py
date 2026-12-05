@@ -50,7 +50,7 @@ def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_pat
         "count_differs_from_vertices_unverified": 1,
     }
     assert report["supported_field_shapes"]["points"] == {"array:nested": 1}
-    assert report["supported_field_shapes"] == {}
+    assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
     assert len(report["geometry_previews"]) == 2
     assert report["handle_audit"]["unresolved_handle_reference_count"] == 0
     assert report["layer_audit"]["layer_record_count"] == 1
@@ -294,4 +294,4 @@ def test_field_shape_audit_ignores_malformed_unhashable_type_values(tmp_path, ba
     report = audit_dwg_json_file(source)
 
     assert report["ok"] is True
-    assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
+    assert report["supported_field_shapes"] == {}
