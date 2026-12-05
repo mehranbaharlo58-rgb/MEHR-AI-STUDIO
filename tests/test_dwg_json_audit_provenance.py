@@ -69,3 +69,36 @@ def test_audit_cli_rejects_non_dwg_source_fingerprint_path(
     else:
         raise AssertionError("non-DWG source fingerprint path was accepted")
     assert "must use the .dwg extension" in capsys.readouterr().err
+
+
+def test_audit_cli_refuses_to_overwrite_original_dwg(tmp_path, monkeypatch, capsys):
+    source_json = tmp_path / "libredwg-export.json"
+    source_dwg = tmp_path / "drawing.dwg"
+    original_dwg = b"preserve-original-dwg-bytes"
+    source_json.write_text(
+        json.dumps({"FILEHEADER": {}, "HEADER": {}, "OBJECTS": []}),
+        encoding="utf-8",
+    )
+    source_dwg.write_bytes(original_dwg)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mehr-ai-studio-dwg-json-audit",
+            str(source_json),
+            "--source-dwg",
+            str(source_dwg),
+            "--output",
+            str(source_dwg),
+        ],
+    )
+
+    try:
+        main()
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("audit output overwrote the original DWG")
+
+    assert "must not overwrite" in capsys.readouterr().err
+    assert source_dwg.read_bytes() == original_dwg
