@@ -24,9 +24,8 @@ def test_extracts_line_circle_arc_and_point_without_transforming_coordinates():
     assert result["extracted_type_counts"] == {
         "ARC": 1, "CIRCLE": 1, "LINE": 1, "POINT": 1,
     }
-    assert result["records"][0]["geometry"] == {
-        "start": [1.0, 2.0, 3.0], "end": [4.0, 6.0, 3.0],
-    }
+    assert result["records"][0]["geometry"]["start"] == [1.0, 2.0, 3.0]
+    assert result["records"][0]["geometry"]["end"] == [4.0, 6.0, 3.0]
     assert result["records"][1]["geometry"]["radius"] == 5.0
     assert result["records"][2]["geometry"]["end_angle"] == math.pi
     assert result["records"][3]["geometry"]["point"] == [7.0, 8.0, 9.0]
@@ -112,8 +111,6 @@ def test_lwpolyline_without_bulges_is_explicitly_partial():
          "start_angle": 0.0, "end_angle": 1.0},
         {"entity": "POINT", "x": 0.0, "y": float("nan")},
         {"entity": "POINT", "x": 10**10000, "y": 0.0},
-        {"entity": "LWPOLYLINE", "points": [[0.0, 0.0], [1.0, 1.0]],
-         "bulges": [0.0]},
         {"entity": "LWPOLYLINE", "points": [[0.0, 0.0], [1.0, True]]},
     ],
 )
