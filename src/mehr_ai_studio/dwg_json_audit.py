@@ -129,7 +129,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
             parse_constant=_reject_json_constant,
             object_pairs_hook=_unique_object_pairs,
         )
-    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+    except (UnicodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"JSON export is not valid UTF-8 JSON (strict validation): {exc}") from exc
     inventory = _summarize_json(parsed)
     objects = parsed["OBJECTS"]
