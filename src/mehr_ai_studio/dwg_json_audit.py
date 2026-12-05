@@ -231,6 +231,8 @@ def main() -> int:
         if args.source_dwg:
             dwg_path = Path(args.source_dwg)
             before = dwg_path.stat()
+            if dwg_path.suffix.lower() != ".dwg":
+                raise ValueError("source DWG path must use the .dwg extension")
             if not dwg_path.is_file() or before.st_size <= 0 or before.st_size > 100 * 1024 * 1024:
                 raise ValueError("source DWG must be a non-empty file no larger than 100 MiB")
             digest = hashlib.sha256()
