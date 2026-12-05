@@ -34,6 +34,19 @@ _FIELD_NAMES = (
 )
 
 
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant is not allowed: {value}")
+
+
+def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def _shape(value: Any) -> str:
     if value is None:
         return "null"
@@ -111,9 +124,13 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     if identity_before != identity_after or len(raw) != size:
         raise ValueError("JSON export changed while it was being read")
     try:
-        parsed = json.loads(raw.decode("utf-8"))
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError("JSON export is not valid UTF-8 JSON") from exc
+        parsed = json.loads(
+            raw.decode("utf-8"),
+            parse_constant=_reject_json_constant,
+            object_pairs_hook=_unique_object_pairs,
+        )
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"JSON export is not valid strict UTF-8 JSON: {exc}") from exc
     inventory = _summarize_json(parsed)
     objects = parsed["OBJECTS"]
     geometry = extract_geometry_records(objects)
