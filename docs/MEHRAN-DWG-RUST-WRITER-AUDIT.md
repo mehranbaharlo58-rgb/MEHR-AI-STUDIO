@@ -23,7 +23,7 @@ The Rust/WASM bridge uses `acadrust = { version = "0.6.8", default-features = fa
 - `dxf_to_dwg`: parses DXF, writes DWG with `DwgWriter::write_to_vec`, reopens the bytes with `DwgReader`, and compares total entity counts.
 - `validate_dwg`: checks the AC10 prefix and minimum length, then parses the file with the same library and returns validity plus entity count/version/byte length.
 
-The test fixture contains exactly one LINE. It verifies the AC10 prefix, a minimum output length, and that the same acadrust reader can reopen the output with one entity.
+The MEHRAN-DWG test fixture contains exactly one LINE. It verifies the AC10 prefix, a minimum output length, and that the same acadrust reader can reopen the output with one entity. The exact upstream `v0.6.8` tag also contains broader same-library regression tests (including dynamic-block/class preservation, table structure and cell text, and deterministic output across several DWG versions). These are useful writer regression tests, but the inspected tests still use acadrust to read its own output; they do not establish independent CAD interoperability.
 
 ## Critical validation boundary
 
@@ -63,9 +63,10 @@ Safe reuse now:
 Required acceptance gate:
 1. Pin dependency and lockfile; record exact Rust/toolchain/WASM build versions.
 2. Expand fixtures to cover every advertised entity and important properties, including bulges, Z/elevation, OCS, layers, text, dimensions, INSERT/block references, and unsupported/proxy entities.
-3. Compare source DXF -> generated DWG -> reopened document semantically, not only by count.
-4. Open generated DWG files in at least one independent CAD implementation and compare geometry/properties against the source.
-5. Preserve source files; write only to a new output path and report unsupported/lossy fields explicitly.
-6. Re-run the suite on representative real-world drawings and record hashes, versions, diagnostics, and independent-reader results.
+3. Reuse/extend upstream v0.6.8 regression cases for dynamic blocks, tables, classes and deterministic output; add fixtures for the entity types and engineering properties the product claims to support.
+4. Compare source DXF -> generated DWG -> reopened document semantically, not only by count.
+5. Open generated DWG files in at least one independent CAD implementation and compare geometry/properties against the source.
+6. Preserve source files; write only to a new output path and report unsupported/lossy fields explicitly.
+7. Re-run the suite on representative real-world drawings and record hashes, versions, diagnostics, and independent-reader results.
 
 Until all gates pass, native DWG write and engineering quantity features remain disabled.
