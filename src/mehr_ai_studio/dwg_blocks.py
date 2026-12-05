@@ -133,11 +133,17 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
 
     # Detect directed cycles without expanding geometry or applying transforms.
     cycle_paths: list[list[str]] = []
+    depth_limit_hits: list[str] = []
+    graph_depth_limit = 256
     state: dict[str, int] = {}
     stack: list[str] = []
     recorded: set[tuple[str, ...]] = set()
 
     def visit(node: str) -> None:
+        if len(stack) >= graph_depth_limit:
+            depth_limit_hits.append(node)
+            state[node] = 2
+            return
         state[node] = 1
         stack.append(node)
         for child in adjacency.get(node, []):
@@ -173,6 +179,8 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
         "nested_insert_edges": nested_edges,
         "unresolved_block_members": unresolved_members,
         "cycle_paths": cycle_paths,
+        "graph_depth_limit": graph_depth_limit,
+        "depth_limit_hits": depth_limit_hits,
         "geometry_expansion_performed": False,
         "transforms_applied": False,
         "coordinate_space": "not_computed",
