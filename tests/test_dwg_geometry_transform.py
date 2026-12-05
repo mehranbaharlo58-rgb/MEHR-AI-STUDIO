@@ -1,6 +1,8 @@
+import math
+
 import pytest
 
-from mehr_ai_studio.dwg_geometry_transform import GeometryTransformError, transform_primitive_record
+from mehr_ai_studio.dwg_geometry_transform import (\n    GeometryTransformError,\n    transform_primitive_record,\n)
 
 
 IDENTITY = [
@@ -62,7 +64,7 @@ def test_rejects_non_line_entities_until_entity_specific_adapters_exist():
     [
         {"entity": "LINE", "start": [0, 0], "end": [1, 1, 1]},
         {"entity": "LINE", "start": [0, 0, 0], "end": [1, True, 1]},
-        {"entity": "LINE", "start": [0, 0, float("nan")], "end": [1, 1, 1]},
+        {"entity": "LINE", "start": [0, 0, math.nan], "end": [1, 1, 1]},
     ],
 )
 def test_rejects_malformed_line_coordinates(record):
