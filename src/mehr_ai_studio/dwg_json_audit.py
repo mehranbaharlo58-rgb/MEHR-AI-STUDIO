@@ -18,6 +18,7 @@ from .dwg_geometry import extract_geometry_records
 from .dwg_handles import audit_handle_references
 from .dwg_intake import _summarize_json
 from .dwg_layers import audit_layer_references
+from .dwg_insert_audit import audit_insert_transforms
 
 MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024
 
@@ -26,6 +27,7 @@ _FIELD_NAMES = (
     "start_angle", "end_angle", "x", "y", "z", "points", "bulges",
     "flag", "elevation", "extrusion", "thickness", "const_width",
     "widths", "vertexids", "num_points", "num_bulges",
+    "ins_pt", "scale", "rotation", "base_pt",
 )
 
 
@@ -108,6 +110,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     handles = audit_handle_references(parsed)
     block_graph = audit_block_insert_graph(parsed)
     layers = audit_layer_references(parsed)
+    insert_transforms = audit_insert_transforms(parsed, preview_limit=preview_limit)
     polylines = [
         item for item in geometry["records"]
         if item["entity_type"] == "LWPOLYLINE"
@@ -125,6 +128,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         },
         "inventory": inventory,
         "block_insert_graph_audit": block_graph,
+        "insert_transform_audit": insert_transforms,
         "layer_audit": layers,
         "handle_audit": {
             key: value for key, value in handles.items()
@@ -140,7 +144,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
             "This audits an existing JSON export; it does not prove source DWG entity completeness.",
-            "Coordinates, angle units, OCS/WCS, block transforms, and drawing units remain unverified.",
+            "Entity coordinate semantics and drawing units remain unverified; INSERT transform matrices are reported separately and geometry is not expanded.",
             "Bulge arrays are never padded, aligned, or inferred; planar segments are derived only when vertex, bulge, and closed-flag metadata are complete.",
             "No lengths, areas, volumes, BOQ, or engineering conclusions are calculated.",
         ],
