@@ -85,9 +85,9 @@ def ocs_to_wcs(point: Any, extrusion: Any = None) -> list[float]:
 
 def wcs_to_ocs(point: Any, extrusion: Any = None) -> list[float]:
     """Transform a 2D/3D WCS point to OCS; a 2D point has WCS z=0."""
-    x, y, z = _point3(point, "point")
+    values = _point3(point, "point")
     basis = ocs_basis(extrusion)
     return [
-        x * basis["x_axis"][i] + y * basis["x_axis"][i] + z * basis["z_axis"][i]
-        for i in range(3)
+        sum(values[i] * basis[axis][i] for i in range(3))
+        for axis in ("x_axis", "y_axis", "z_axis")
     ]
