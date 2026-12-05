@@ -15,6 +15,7 @@ not a geometry engine, BOQ engine, or engineering approval system.
 - The source file is checked for size/mtime changes during staging; the staged input and JSON output are removed automatically.
 - The original drawing is never modified.
 - Parser errors and invalid JSON envelopes fail closed.
+- The parser's standard output/error streams are discarded rather than buffered; handle-reference traversal is iterative and retains only bounded diagnostic previews.
 - JSON decoding rejects duplicate object keys, non-standard constants (`NaN`, `Infinity`, and `-Infinity`), and excessively nested documents; the original parse error remains available in the diagnostic.
 
 Install LibreDWG separately and verify `dwgread --version` before using the tool.
