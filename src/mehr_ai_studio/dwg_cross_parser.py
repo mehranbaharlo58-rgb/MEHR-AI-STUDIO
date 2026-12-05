@@ -44,8 +44,12 @@ def _load_report(path: str | Path) -> dict[str, Any]:
     return parsed
 
 
-def _source_sha256(report: dict[str, Any], parser_name: str) -> str:
-    source = report.get("source")
+def _source_sha256(
+    report: dict[str, Any],
+    parser_name: str,
+    identity_field: str,
+) -> str:
+    source = report.get(identity_field)
     digest = source.get("sha256") if isinstance(source, dict) else None
     if not isinstance(digest, str) or len(digest) != 64:
         raise ValueError(f"{parser_name} report is missing a valid source SHA-256")
@@ -74,8 +78,12 @@ def compare_parser_inventories(
     if acadsharp_report.get("schema") != "mehr-acadsharp-probe-v1":
         raise ValueError("ACadSharp report schema is not supported")
 
-    libredwg_sha = _source_sha256(libredwg_report, "LibreDWG")
-    acadsharp_sha = _source_sha256(acadsharp_report, "ACadSharp")
+    libredwg_sha = _source_sha256(
+        libredwg_report, "LibreDWG", "original_dwg"
+    )
+    acadsharp_sha = _source_sha256(
+        acadsharp_report, "ACadSharp", "source"
+    )
     if libredwg_sha != acadsharp_sha:
         raise ValueError("parser reports refer to different source DWG SHA-256 values")
 
@@ -94,7 +102,15 @@ def compare_parser_inventories(
     return {
         "ok": True,
         "comparison_type": "cross_parser_total_entity_occurrence_count",
-        "source": {"sha256": libredwg_sha, "identity_verified": True},
+        "source": {
+            "dwg_sha256": libredwg_sha,
+            "libredwg_json_sha256": (
+                libredwg_report.get("source", {}).get("sha256")
+                if isinstance(libredwg_report.get("source"), dict)
+                else None
+            ),
+            "identity_verified": True,
+        },
         "parsers": {
             "libredwg": "existing LibreDWG JSON audit report",
             "acadsharp": acadsharp_report.get("parserVersion", "unknown"),
