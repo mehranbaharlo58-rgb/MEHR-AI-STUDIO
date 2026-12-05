@@ -113,9 +113,9 @@ def _field_shapes(objects: list[Any]) -> tuple[dict[str, dict[str, int]], int]:
         name: Counter() for name in selected_names
     }
     for record in eligible_records:
-        for name in selected_names:
-            if name in record:
-                counts[name][_shape(record[name])] += 1
+        for name, value in record.items():
+            if name in counts:
+                counts[name][_shape(value)] += 1
     shapes = {
         name: dict(sorted(counter.items()))
         for name, counter in counts.items()
