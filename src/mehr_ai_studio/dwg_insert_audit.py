@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from .dwg_handles import _object_handle, _reference_target
-from .dwg_insert_transform import build_insert_matrix
+from .dwg_insert_transform import build_insert_matrix, build_minsert_cell_matrix
 
 
 def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) -> dict[str, Any]:
@@ -121,6 +121,51 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
                     field: record.get(field) for field in array_fields
                 }
                 item["array_expansion_performed"] = False
+                array_required = ("num_cols", "num_rows", "col_spacing", "row_spacing")
+                missing_array = [field for field in array_required if field not in record]
+                if missing_array:
+                    item["array_transform_status"] = "missing_array_fields"
+                    item["missing_array_fields"] = missing_array
+                else:
+                    try:
+                        raw_cols, raw_rows = record["num_cols"], record["num_rows"]
+                        if any(
+                            isinstance(value, bool) or not isinstance(value, int) or value < 0
+                            for value in (raw_cols, raw_rows)
+                        ):
+                            raise ValueError("MINSERT row/column counts must be non-negative integers")
+                        cols = raw_cols or 1
+                        rows = raw_rows or 1
+                        item["array_cell_count"] = rows * cols
+                        item["array_transform_status"] = "ok"
+                        cell_preview = []
+                        for cell_row in range(min(rows, 4)):
+                            for cell_column in range(min(cols, 4)):
+                                if len(cell_preview) >= 4:
+                                    break
+                                cell_matrix = build_minsert_cell_matrix(
+                                    insertion_point=record["ins_pt"],
+                                    scale=record["scale"],
+                                    rotation_rad=record["rotation"],
+                                    block_base_point=block["base_pt"],
+                                    row=cell_row,
+                                    column=cell_column,
+                                    row_spacing=record["row_spacing"],
+                                    column_spacing=record["col_spacing"],
+                                    extrusion=record.get("extrusion"),
+                                )
+                                cell_preview.append({
+                                    "row": cell_row,
+                                    "column": cell_column,
+                                    "matrix_4x4": cell_matrix,
+                                })
+                            if len(cell_preview) >= 4:
+                                break
+                        item["array_cell_transform_preview"] = cell_preview
+                        item["array_cell_preview_truncated"] = item["array_cell_count"] > len(cell_preview)
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        item["array_transform_status"] = "invalid_array_fields"
+                        item["array_transform_error"] = str(exc)[:240]
             transforms.append(item)
 
     return {
