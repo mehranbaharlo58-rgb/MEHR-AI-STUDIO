@@ -1,8 +1,10 @@
 import json
+import sys
 
 import pytest
 
-from mehr_ai_studio.dwg_json_audit import audit_dwg_json_file
+from mehr_ai_studio import dwg_json_audit
+from mehr_ai_studio.dwg_json_audit import audit_dwg_json_file, main
 
 
 def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_path):
@@ -91,8 +93,6 @@ def test_audit_preview_limit_is_bounded(tmp_path):
 
 
 def test_audit_enforces_configured_input_size_cap(tmp_path, monkeypatch):
-    from mehr_ai_studio import dwg_json_audit
-
     source = tmp_path / "too-large.json"
     source.write_text(json.dumps({
         "FILEHEADER": {}, "HEADER": {}, "OBJECTS": [],
@@ -104,10 +104,6 @@ def test_audit_enforces_configured_input_size_cap(tmp_path, monkeypatch):
 
 
 def test_audit_cli_writes_separate_report_and_prints_json(tmp_path, monkeypatch, capsys):
-    import sys
-
-    from mehr_ai_studio.dwg_json_audit import main
-
     source = tmp_path / "drawing.json"
     output = tmp_path / "audit-report.json"
     source.write_text(json.dumps({
