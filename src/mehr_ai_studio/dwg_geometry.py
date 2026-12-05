@@ -241,6 +241,7 @@ def extract_geometry_records(
     objects: list[Any],
     *,
     diagnostic_limit: int = 100,
+    record_limit: int = 20,
 ) -> dict[str, Any]:
     """Extract supported primitive fields and report unsupported/malformed rows.
 
@@ -255,8 +256,15 @@ def extract_geometry_records(
         or diagnostic_limit < 0
     ):
         raise ValueError("diagnostic_limit must be a non-negative integer")
+    if (
+        isinstance(record_limit, bool)
+        or not isinstance(record_limit, int)
+        or record_limit < 0
+    ):
+        raise ValueError("record_limit must be a non-negative integer")
 
     records: list[dict[str, Any]] = []
+    bulge_status_counts: Counter[str] = Counter()
     diagnostics: list[dict[str, Any]] = []
     unsupported: Counter[str] = Counter()
     malformed: Counter[str] = Counter()
@@ -292,17 +300,25 @@ def extract_geometry_records(
                 })
             continue
         if extracted_record is not None:
-            records.append(extracted_record)
             extracted[entity] += 1
+            if entity == "LWPOLYLINE":
+                status = extracted_record["geometry"]["bulge_alignment_status"]
+                bulge_status_counts[status] += 1
+            if len(records) < record_limit:
+                records.append(extracted_record)
 
+    extracted_count = sum(extracted.values())
     return {
         "coordinate_space": "source_serialized_coordinates_unverified",
         "transforms_applied": False,
         "units_verified": False,
         "quantity_calculations_performed": False,
         "supported_entity_types": sorted(supported),
-        "extracted_record_count": len(records),
+        "extracted_record_count": extracted_count,
         "extracted_type_counts": dict(sorted(extracted.items())),
+        "record_preview_limit": record_limit,
+        "record_preview_truncated": extracted_count > len(records),
+        "lwpolyline_bulge_status_counts": dict(sorted(bulge_status_counts.items())),
         "malformed_type_counts": dict(sorted(malformed.items())),
         "unsupported_type_counts": dict(sorted(unsupported.items())),
         "diagnostic_count": sum(malformed.values()) + sum(unsupported.values()),
