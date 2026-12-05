@@ -89,6 +89,7 @@ def _field_shapes(objects: list[Any]) -> tuple[dict[str, dict[str, int]], int]:
     """Inventory observed serializer fields with a bounded name catalogue."""
     field_names = set(_FIELD_NAMES)
     eligible_records: list[dict[str, Any]] = []
+    omitted_field_name_occurrences = 0
     for record in objects:
         if not isinstance(record, dict):
             continue
@@ -101,14 +102,17 @@ def _field_shapes(objects: list[Any]) -> tuple[dict[str, dict[str, int]], int]:
         if not (has_entity_type or is_block_header):
             continue
         eligible_records.append(record)
-        field_names.update(
-            name for name in record
-            if isinstance(name, str) and 0 < len(name) <= 128
-        )
+        for name in record:
+            if not isinstance(name, str) or not 0 < len(name) <= 128:
+                continue
+            if name in field_names:
+                continue
+            if len(field_names) < 512:
+                field_names.add(name)
+            else:
+                omitted_field_name_occurrences += 1
 
-    ordered_names = sorted(field_names)
-    omitted_field_name_count = max(0, len(ordered_names) - 512)
-    selected_names = ordered_names[:512]
+    selected_names = sorted(field_names)
     counts: dict[str, Counter[str]] = {
         name: Counter() for name in selected_names
     }
@@ -121,7 +125,7 @@ def _field_shapes(objects: list[Any]) -> tuple[dict[str, dict[str, int]], int]:
         for name, counter in counts.items()
         if counter
     }
-    return shapes, omitted_field_name_count
+    return shapes, omitted_field_name_occurrences
 
 
 def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str, Any]:
@@ -196,7 +200,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         },
         "lwpolyline_bulge_status_counts": geometry["lwpolyline_bulge_status_counts"],
         "supported_field_shapes": field_shapes,
-        "omitted_field_shape_name_count": omitted_field_shape_name_count,
+        "omitted_field_shape_name_occurrences": omitted_field_shape_name_count,
         "geometry_previews": geometry["records"],
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
