@@ -73,6 +73,27 @@ def test_lwpolyline_expands_negative_bulge_to_clockwise_arc():
     assert arc["length"] == pytest.approx(5.0 * math.pi)
 
 
+def test_libredwg_raw_lwpolyline_closed_flag_is_not_dxf_group_70_flag():
+    cases = [
+        (0, False),
+        (1, False),
+        (128, False),
+        (512, True),
+        (528, True),
+    ]
+
+    for raw_flag, expected_closed in cases:
+        result = extract_geometry_records([{
+            "entity": "LWPOLYLINE",
+            "points": [[0.0, 0.0], [1.0, 0.0]],
+            "bulges": [0.0, 0.0],
+            "flag": raw_flag,
+        }])
+        geometry = result["records"][0]["geometry"]
+        assert geometry["closed"] is expected_closed
+        assert geometry["segment_count"] == (2 if expected_closed else 1)
+
+
 def test_closed_lwpolyline_includes_last_to_first_segment():
     result = extract_geometry_records([{
         "entity": "LWPOLYLINE",
