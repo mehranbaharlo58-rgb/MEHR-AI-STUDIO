@@ -106,3 +106,24 @@ def test_probe_rejects_invalid_preview_limit(tmp_path):
     source.write_bytes(b"DXF-test-payload")
     with pytest.raises(ValueError, match="preview_limit"):
         dxf_probe.probe_dxf_file(source, preview_limit=-1)
+
+
+
+def test_probe_reads_real_dxf_with_installed_ezdxf(tmp_path):
+    ezdxf = pytest.importorskip("ezdxf")
+    document = ezdxf.new("R2018")
+    modelspace = document.modelspace()
+    modelspace.add_line((0, 0), (3, 4))
+    modelspace.add_circle((5, 5), radius=2)
+    document.header["$INSUNITS"] = 4
+    source = tmp_path / "integration.dxf"
+    document.saveas(source)
+
+    result = dxf_probe.probe_dxf_file(source)
+
+    assert result["ok"] is True
+    assert result["parser"] == "ezdxf"
+    assert result["dxf_version"] == "AC1032"
+    assert result["declared_insunits_raw"] == 4
+    assert result["modelspace_entity_count"] == 2
+    assert result["modelspace_entity_type_counts"] == {"CIRCLE": 1, "LINE": 1}
