@@ -490,3 +490,15 @@ These values must not be interchanged. Synthetic tests now cover raw flags
 0, 1, 128, 512 and 528. This validates the adapter's flag interpretation;
 it does not replace checking the installed LibreDWG serializer and a real
 DWG export.
+
+
+## Unsupported-entity schema discovery
+
+The offline JSON audit's field-shape inventory now includes records for every
+string-valued entity type, not only the currently supported geometry types.
+It tracks a bounded curated set of serializer fields relevant to common
+unsupported geometry such as SPLINE and HATCH (control/fit points, knots,
+weights, degree, boundary paths, normals and related metadata). These fields
+are schema evidence only; they do not enable geometry extraction or quantity
+calculations. This allows real JSON exports to guide the next entity adapters
+without guessing their serialized layouts.
