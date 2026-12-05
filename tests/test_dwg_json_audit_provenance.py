@@ -4,6 +4,7 @@ import sys
 
 from mehr_ai_studio.dwg_json_audit import main
 
+
 def test_audit_cli_records_original_dwg_sha256_for_cross_parser_identity(
     tmp_path, monkeypatch, capsys
 ):
