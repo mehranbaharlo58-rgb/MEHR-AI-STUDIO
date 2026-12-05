@@ -1,6 +1,6 @@
 """Audit and calculate explicitly serialized LibreDWG INSERT transforms.
 
-Only INSERT fields ins_pt, scale, rotation, extrusion and target
+Only INSERT/MINSERT fields ins_pt, scale, rotation, extrusion and target
 BLOCK_HEADER.base_pt are consumed. Missing/malformed fields are reported;
 there is no identity fallback for missing INSERT values. Rotation is the
 LibreDWG internal radian value. This module does not expand geometry.
@@ -14,7 +14,7 @@ from .dwg_insert_transform import build_insert_matrix
 
 
 def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) -> dict[str, Any]:
-    """Build bounded block-local-to-parent transforms for resolvable INSERTs."""
+    """Build bounded block-local-to-parent transforms for INSERT/MINSERT records."""
     if isinstance(preview_limit, bool) or not isinstance(preview_limit, int) or not 0 <= preview_limit <= 100:
         raise ValueError("preview_limit must be between 0 and 100")
     fileheader = parsed.get("FILEHEADER")
