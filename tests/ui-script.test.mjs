@@ -36,10 +36,10 @@ const liveStart = liveHtml.indexOf("<script>");
 const liveEnd = liveHtml.indexOf("</script>", liveStart);
 const liveScript = liveHtml.slice(liveStart + 8, liveEnd);
 
-test("dashboard links to Live Room and defaults to the deployed Worker URL", () => {
+test("dashboard links to Live Room and defaults to the current environment", () => {
   assert.ok(html.includes('id="liveRoomNav"'));
   assert.ok(html.includes('window.location.href="./live-room.html"'));
-  assert.ok(html.includes('https://mehr-ai-studio.mehran-baharlo58.workers.dev'));
+  assert.ok(html.includes('window.location.origin'));
 });
 
 test("Live Room sends text prompts through the authenticated Worker API", () => {

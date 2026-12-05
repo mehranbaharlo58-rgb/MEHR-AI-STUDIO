@@ -39,9 +39,38 @@ python -m build
 
 Run the MCP server with `python -m mehr_ai_studio` or the installed `mehr-ai-studio` command. It uses stdio by default.
 
+### Experimental Native DWG intake
+
+The local MCP server exposes `analyze_dwg_drawing(file_path)` for a read-only
+first-pass intake of a local `.dwg` file. It requires a separately installed
+LibreDWG `dwgread` executable available on `PATH`, or an explicit
+`MEHR_DWGREAD_BIN` environment variable pointing to that executable.
+The wrapper validates the JSON envelope, records the source SHA-256, inventories
+symbolic entity/object types, audits selected handle references, reports the
+header's declared `$INSUNITS` value when recognized, and extracts a bounded
+raw-geometry inventory for LINE, CIRCLE, ARC, POINT, and LWPOLYLINE records.
+The receipt includes aggregate counts and at most five primitive previews.
+Raw handles and entity-specific metadata are retained where present. LWPOLYLINE
+vertices are retained even when bulge metadata is missing or has a different
+count; such records are explicitly marked as partial and must not be used for
+arc reconstruction until the vertex/bulge relationship is verified.
+
+This is **not** a normalized geometry or quantity-takeoff engine. OCS/WCS,
+block expansion, verified coordinate units, source-entity completeness, CAD
+reconciliation, and BOQ remain unverified. Coordinates are labelled as
+unverified source-serialized values; no measurements are calculated. Run the parser in an isolated OS account or sandbox
+with resource limits before processing untrusted files. LibreDWG's GPL-3.0-or-later
+license and beta status require a distribution review before bundling it.
+See [DWG Native Intake v1](docs/DWG-NATIVE-INTAKE-V1.md) for the runtime contract
+and acceptance gates.
+
 For installation from the tested GitHub Actions wheel artifact and local MCP setup, see [Local MVP Quick Start](docs/LOCAL-MVP-QUICKSTART.md).
 
 Run the offline installation check with `python -m mehr_ai_studio.selfcheck`. It verifies SQLite write/read, content-brief creation, and structural assessment without an API key or network connection. A successful offline check does not claim that a live AI provider or hosted HTTP authentication has been tested.
+
+### Approval-gated local execution (proposal)
+
+An opt-in local task runner is available through `mehr-ai-studio-local-agent`. It exposes only fixed, reviewed tasks; it does not accept arbitrary shell commands, does not start a network listener, and requires an exact interactive confirmation for every run. It is intended for local development checks only. It does not yet provide remote ChatGPT-to-Windows connectivity; that requires a separately reviewed relay and authentication design. See [Local Execution Agent Security](docs/LOCAL-EXECUTION-AGENT-SECURITY.md).
 
 ## AI provider configuration
 Copy `.env.example` to `.env`, then set:
@@ -91,3 +120,33 @@ No open-source license has been selected. All rights remain with the project own
 The OpenAI-compatible adapter retries transient transport failures and HTTP `408`, `409`, `425`, `429`, `500`, `502`, `503`, and `504` responses. Retries are bounded and use exponential backoff. Configure `AI_MAX_ATTEMPTS` (1–5, default 3) and `AI_RETRY_BACKOFF_SECONDS` (0–10 seconds, default 0.5). Permanent client errors and malformed provider responses are not retried. Provider response bodies and API credentials are not included in raised error messages.
 
 Each content workflow run records the content prompt version (`content-v1`) and configured/actual model identifier in its persisted run snapshot. Increment the prompt version when changing the production prompt template so historical runs remain attributable.
+
+
+### Audit an existing real LibreDWG JSON export
+
+If a DWG has already been exported with LibreDWG, audit that exact JSON file
+without running the parser again:
+
+```powershell
+mehr-ai-studio-dwg-json-audit "C:\path\to\drawing.json" --output ".\dwg-audit-report.json"
+```
+
+The report includes the source SHA-256, structural and handle inventories,
+primitive extraction counts, observed field shapes, LWPOLYLINE bulge-count
+status, and a bounded preview. The input is read-only and limited to 100 MiB.
+This command does not normalize coordinates or calculate engineering quantities.
+
+
+On Windows, run the included PowerShell wrapper from the repository root:
+
+```powershell
+.\scripts\audit-real-dwg-json.ps1
+```
+
+It defaults to the previously exported
+`C:\MEHR-DWG-AI-PREVIEW\1401-04-09.json` and writes a sibling
+`1401-04-09.json.audit.json` report. Override the paths when needed:
+
+```powershell
+.\scripts\audit-real-dwg-json.ps1 -JsonPath "D:\Drawings\sample.json" -OutputPath "D:\Drawings\sample.audit.json"
+```
