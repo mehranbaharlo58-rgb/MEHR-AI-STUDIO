@@ -175,3 +175,37 @@ test("handles model errors without exposing provider details", async () => {
   assert.equal(body.error, "provider_unavailable");
   assert.equal(JSON.stringify(body).includes("secret provider diagnostics"), false);
 });
+
+
+test("direct root navigation without Origin returns an API descriptor", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/"), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.status, "online");
+  assert.equal(body.endpoints.generate, "POST /api/generate (owner token required)");
+});
+
+test("requests without Origin bypass CORS but still require authentication", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/health"), env);
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.error, "unauthorized");
+});
+
+test("approved preflight receives explicit CORS permission", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/generate", {
+    method: "OPTIONS",
+    headers: { Origin: env.ALLOWED_ORIGIN, "Access-Control-Request-Method": "POST" },
+  }), env);
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), env.ALLOWED_ORIGIN);
+});
+
+test("unapproved preflight is rejected", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/generate", {
+    method: "OPTIONS",
+    headers: { Origin: "https://attacker.test", "Access-Control-Request-Method": "POST" },
+  }), env);
+  assert.equal(response.status, 403);
+});
