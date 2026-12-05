@@ -46,12 +46,15 @@ first-pass intake of a local `.dwg` file. It requires a separately installed
 LibreDWG `dwgread` executable available on `PATH`, or an explicit
 `MEHR_DWGREAD_BIN` environment variable pointing to that executable.
 The wrapper validates the JSON envelope, records the source SHA-256, inventories
-symbolic entity/object types, audits selected handle references, and reports
-the header's declared `$INSUNITS` value when recognized.
+symbolic entity/object types, audits selected handle references, reports the
+header's declared `$INSUNITS` value when recognized, and extracts a bounded
+raw-geometry inventory for LINE, CIRCLE, ARC, POINT, and LWPOLYLINE records.
+The receipt includes aggregate counts and at most five primitive previews.
 
-This is **not** a geometry or quantity-takeoff engine. OCS/WCS, block expansion,
-verified coordinate units, source-entity completeness, CAD reconciliation,
-and BOQ remain unverified. Run the parser in an isolated OS account or sandbox
+This is **not** a normalized geometry or quantity-takeoff engine. OCS/WCS,
+block expansion, verified coordinate units, source-entity completeness, CAD
+reconciliation, and BOQ remain unverified. Coordinates are labelled as
+unverified source-serialized values; no measurements are calculated. Run the parser in an isolated OS account or sandbox
 with resource limits before processing untrusted files. LibreDWG's GPL-3.0-or-later
 license and beta status require a distribution review before bundling it.
 See [DWG Native Intake v1](docs/DWG-NATIVE-INTAKE-V1.md) for the runtime contract
