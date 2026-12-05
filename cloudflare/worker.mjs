@@ -141,7 +141,8 @@ export default {
           health: "GET /api/health (owner token required)",
           generate: "POST /api/generate (owner token required)",
         },
-        web_app: "https://mehranbaharlo58-rgb.github.io/",
+        web_app: null,
+        web_app_status: "not_configured_or_verified",
       }, 200, cors);
     }
 
