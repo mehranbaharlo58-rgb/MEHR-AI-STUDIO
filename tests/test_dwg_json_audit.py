@@ -389,3 +389,40 @@ def test_audit_bounds_geometry_previews_but_counts_all_records_and_bulges(tmp_pa
         "count_matches_vertices": 40,
         "unavailable": 1,
     }
+
+
+
+def test_field_shape_inventory_includes_unsupported_entity_types(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {
+                "entity": "SPLINE",
+                "control_points": [[0.0, 0.0, 0.0], [1.0, 2.0, 0.0]],
+                "fit_points": [],
+                "knots": [0.0, 0.5, 1.0],
+                "weights": [1.0, 1.0],
+                "degree": 3,
+                "num_control_points": 2,
+            },
+            {
+                "entity": "HATCH",
+                "boundary_paths": [{"edges": []}],
+                "normal": [0.0, 0.0, 1.0],
+            },
+        ],
+    }
+    source = tmp_path / "unsupported-shapes.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+
+    assert report["geometry_inventory"]["unsupported_type_counts"] == {
+        "HATCH": 1,
+        "SPLINE": 1,
+    }
+    assert report["supported_field_shapes"]["control_points"] == {"array:nested": 1}
+    assert report["supported_field_shapes"]["knots"] == {"array:float": 1}
+    assert report["supported_field_shapes"]["boundary_paths"] == {"array:objects": 1}
+    assert report["supported_field_shapes"]["normal"] == {"array:float": 1}
