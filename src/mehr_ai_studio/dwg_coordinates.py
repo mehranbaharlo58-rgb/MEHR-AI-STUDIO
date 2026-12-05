@@ -77,17 +77,23 @@ def ocs_to_wcs(point: Any, extrusion: Any = None) -> list[float]:
     """Transform a 2D/3D OCS point to WCS; a 2D point has OCS z=0."""
     x, y, z = _point3(point, "point")
     basis = ocs_basis(extrusion)
-    return [
+    result = [
         x * basis["x_axis"][i] + y * basis["y_axis"][i] + z * basis["z_axis"][i]
         for i in range(3)
     ]
+    if not all(math.isfinite(value) for value in result):
+        raise CoordinateTransformError("transformed WCS point is not finite")
+    return result
 
 
 def wcs_to_ocs(point: Any, extrusion: Any = None) -> list[float]:
     """Transform a 2D/3D WCS point to OCS; a 2D point has WCS z=0."""
     values = _point3(point, "point")
     basis = ocs_basis(extrusion)
-    return [
+    result = [
         sum(values[i] * basis[axis][i] for i in range(3))
         for axis in ("x_axis", "y_axis", "z_axis")
     ]
+    if not all(math.isfinite(value) for value in result):
+        raise CoordinateTransformError("transformed OCS point is not finite")
+    return result
