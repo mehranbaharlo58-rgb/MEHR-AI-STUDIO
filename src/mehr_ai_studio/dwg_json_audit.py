@@ -18,7 +18,7 @@ from .dwg_handles import audit_handle_references
 from .dwg_intake import _summarize_json
 
 
-_FIELD_NAMES = (
+MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024\n\n_FIELD_NAMES = (
     "handle", "layer", "start", "end", "center", "radius",
     "start_angle", "end_angle", "x", "y", "z", "points", "bulges",
     "flag", "elevation", "extrusion", "thickness", "const_width",
