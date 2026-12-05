@@ -88,3 +88,15 @@ def test_rejects_invalid_points(point):
         ocs_to_wcs(point)
     with pytest.raises(CoordinateTransformError):
         wcs_to_ocs(point)
+
+
+@pytest.mark.parametrize(
+    ("transform", "point"),
+    [
+        (ocs_to_wcs, [1.7e308, 1.7e308, 1.7e308]),
+        (wcs_to_ocs, [1.7e308, 1.7e308, 1.7e308]),
+    ],
+)
+def test_rejects_non_finite_transformed_coordinates(transform, point):
+    with pytest.raises(CoordinateTransformError, match="transformed"):
+        transform(point, [1.0, 1.0, 1.0])
