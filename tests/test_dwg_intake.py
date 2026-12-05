@@ -54,6 +54,8 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     assert result["inventory"]["unclassified_record_count"] == 0
     assert result["inventory"]["records_missing_symbolic_type_count"] == 0
     assert result["inventory"]["declared_insunits_raw"] == 4
+    assert result["inventory"]["declared_insunits_name"] == "millimeters"
+    assert result["inventory"]["declared_insunits_status"] == "declared_not_verified"
     assert result["inventory"]["explicit_type_counts"] == {
         "INSERT": 1,
         "LINE": 1,
