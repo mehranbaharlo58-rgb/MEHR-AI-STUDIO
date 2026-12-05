@@ -133,20 +133,13 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         raise ValueError(f"JSON export is not valid UTF-8 JSON (strict validation): {exc}") from exc
     inventory = _summarize_json(parsed)
     objects = parsed["OBJECTS"]
-    geometry = extract_geometry_records(objects)
+    geometry = extract_geometry_records(objects, record_limit=preview_limit)
     handles = audit_handle_references(parsed)
     block_graph = audit_block_insert_graph(parsed)
     layers = audit_layer_references(parsed)
     insert_transforms = audit_insert_transforms(parsed, preview_limit=preview_limit)
     nested_transforms = audit_nested_insert_transforms(parsed)
     nested_line_geometry = audit_nested_line_geometry(parsed)
-    polylines = [
-        item for item in geometry["records"]
-        if item["entity_type"] == "LWPOLYLINE"
-    ]
-    bulge_status = Counter(
-        item["geometry"]["bulge_alignment_status"] for item in polylines
-    )
     return {
         "ok": True,
         "audit_type": "existing_libredwg_json_export",
@@ -169,9 +162,9 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
             key: value for key, value in geometry.items()
             if key not in {"records", "diagnostics"}
         },
-        "lwpolyline_bulge_status_counts": dict(sorted(bulge_status.items())),
+        "lwpolyline_bulge_status_counts": geometry["lwpolyline_bulge_status_counts"],
         "supported_field_shapes": _field_shapes(objects),
-        "geometry_previews": geometry["records"][:preview_limit],
+        "geometry_previews": geometry["records"],
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
             "This audits an existing JSON export; it does not prove source DWG entity completeness.",
