@@ -279,3 +279,43 @@ def test_rejects_excessively_nested_libredwg_json(tmp_path, monkeypatch):
     monkeypatch.setattr(dwg_intake.subprocess, "run", emit_deep_json)
     with pytest.raises(dwg_intake.DWGAnalysisError, match="strict JSON validation"):
         dwg_intake.analyze_dwg_file(source)
+
+
+def test_native_dwg_intake_cli_writes_json_receipt(tmp_path, monkeypatch, capsys):
+    source = _source(tmp_path / "drawing.dwg")
+    output = tmp_path / "drawing.intake.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["mehr-ai-studio-dwg-intake", str(source), "--output", str(output)],
+    )
+    monkeypatch.setattr(
+        dwg_intake,
+        "analyze_dwg_file",
+        lambda path: {"ok": True, "source": {"file_name": Path(path).name}},
+    )
+
+    assert dwg_intake.main() == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["ok"] is True
+    assert report["source"]["file_name"] == source.name
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def test_native_dwg_intake_cli_refuses_to_overwrite_source(tmp_path, monkeypatch):
+    source = _source(tmp_path / "drawing.dwg")
+    original = source.read_bytes()
+    monkeypatch.setattr(
+        "sys.argv",
+        ["mehr-ai-studio-dwg-intake", str(source), "--output", str(source)],
+    )
+    monkeypatch.setattr(
+        dwg_intake,
+        "analyze_dwg_file",
+        lambda _path: {"ok": True},
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        dwg_intake.main()
+
+    assert exc.value.code == 2
+    assert source.read_bytes() == original
