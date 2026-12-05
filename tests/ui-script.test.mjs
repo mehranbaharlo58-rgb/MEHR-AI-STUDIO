@@ -56,3 +56,24 @@ test("Live Room script parses and stops local media on page exit", () => {
   assert.ok(liveScript.includes('window.addEventListener("pagehide",stopMedia)'));
   assert.ok(liveScript.includes('getTracks().forEach(t=>t.stop())'));
 });
+
+const dwgHtml = readFileSync(new URL("../ui/dwg-workspace.html", import.meta.url), "utf8");
+const dwgStart = dwgHtml.indexOf("<script>");
+const dwgEnd = dwgHtml.indexOf("</script>", dwgStart);
+const dwgScript = dwgHtml.slice(dwgStart + 8, dwgEnd);
+
+test("DWG workspace inline script parses and resolves LibreDWG layer handles", () => {
+  assert.notEqual(dwgStart, -1);
+  assert.notEqual(dwgEnd, -1);
+  assert.doesNotThrow(() => new vm.Script(dwgScript));
+  assert.ok(dwgScript.includes("function layerNameOf(o,layerMap)"));
+  assert.ok(dwgScript.includes("layerMap.set(h,String(o.name||h))"));
+  assert.ok(dwgScript.includes("String(raw[2])"));
+});
+
+test("DWG workspace separates structural objects from graphical entities", () => {
+  assert.ok(dwgScript.includes("structuralCounts[t]=(structuralCounts[t]||0)+1;return"));
+  assert.ok(dwgScript.includes("entity_counts:counts,structural_counts:structuralCounts"));
+  assert.ok(dwgScript.includes("موجودیت‌های ترسیمی: "));
+  assert.ok(!dwgScript.includes("شمارش خام رکوردها: "));
+});
