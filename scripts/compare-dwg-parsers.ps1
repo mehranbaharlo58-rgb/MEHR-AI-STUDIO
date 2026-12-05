@@ -70,7 +70,7 @@ try {
         throw "ACadSharp probe failed (exit code: $LASTEXITCODE)."
     }
     $acadText = [string]::Join([Environment]::NewLine, $acadOutput)
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
     [System.IO.File]::WriteAllText($acadReport, $acadText + [Environment]::NewLine, $utf8NoBom)
 
     Write-Output "4/4 Comparing entity counts with source-DWG hash verification..."
