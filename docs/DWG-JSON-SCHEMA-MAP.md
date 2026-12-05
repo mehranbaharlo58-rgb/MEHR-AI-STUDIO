@@ -273,3 +273,38 @@ discards the polyline vertices. The record remains available with
 `bulge_alignment_status`. The extractor does not align, interpolate, or
 invent missing bulges. Consumers must not calculate segment arcs from a
 partial bulge list.
+
+
+## Planar LWPOLYLINE bulge-derived segment geometry (2026-12-05)
+
+The primitive geometry extractor now derives segment geometry for an
+LWPOLYLINE only when the vertex list, bulge list, and closed/open flag are
+all present and internally aligned.
+
+- A zero bulge produces a planar XY line segment; a non-zero bulge produces
+  an arc segment.
+- The signed included angle is `4 * atan(bulge)`; positive bulges are
+  labelled counterclockwise and negative bulges clockwise.
+- Arc output includes the XY center, radius, signed included angle, direction,
+  and arc length. The closing segment is included only when the serialized
+  closed flag is recognized.
+- A zero-length chord with zero bulge is retained as a degenerate segment;
+  a non-zero bulge on coincident vertices is rejected as malformed.
+- Missing bulges, a bulge/vertex count mismatch, or an unavailable closed
+  flag leaves segment derivation unavailable and marks the geometry partial.
+  The extractor does not invent or align missing values.
+- Numeric inputs and derived values must remain finite; invalid or overflowing
+  geometry is reported through the malformed-record diagnostics.
+
+This is a planar XY derivation from serialized LWPOLYLINE data only. It does
+not apply elevation, extrusion/OCS, WCS conversion, non-planar geometry,
+unit conversion, or block transforms. Segment lengths are geometric values
+in unverified source units and must not be used as engineering quantities
+until coordinate and unit semantics are independently validated.
+
+The implementation is covered by synthetic tests for positive and negative
+bulges, closed-polyline closure, partial metadata, coincident vertices, and
+non-finite/invalid values. The new derived segment output has not yet been
+run against the operator's real JSON export or reconciled against an
+independent CAD viewer.
+
