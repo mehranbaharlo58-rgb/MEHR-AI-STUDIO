@@ -67,3 +67,22 @@ extraction only: coordinates remain unverified source-serialized values,
 transforms and unit conversion are not applied, and no measurements or BOQ
 quantities are calculated. The full geometry records are not included in the
 intake receipt.
+
+
+## Offline audit of an existing JSON export
+
+The package exposes `mehr-ai-studio-dwg-json-audit` for inspecting an existing
+LibreDWG JSON export on the target Windows machine. It reads the JSON file
+without modifying it or invoking `dwgread`, enforces a 100 MiB input cap, and
+writes a bounded report containing:
+- source filename, byte size, and SHA-256;
+- JSON inventory and known-handle reference audit;
+- extracted/malformed/unsupported primitive counts;
+- observed serialized field shapes for supported primitives;
+- LWPOLYLINE vertex/bulge count status and bounded source previews.
+
+This is the next local validation bridge for the previously exported
+`1401-04-09.json`. Its report must be reviewed before claiming that the new
+primitive extractor matches the actual LibreDWG 0.15.9511 JSON schema. The
+command intentionally does not calculate lengths, areas, angles, volumes, or
+BOQ quantities.
