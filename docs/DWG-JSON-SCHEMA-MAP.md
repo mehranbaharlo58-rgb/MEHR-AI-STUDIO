@@ -502,3 +502,10 @@ weights, degree, boundary paths, normals and related metadata). These fields
 are schema evidence only; they do not enable geometry extraction or quantity
 calculations. This allows real JSON exports to guide the next entity adapters
 without guessing their serialized layouts.
+
+
+The field-shape inventory also distinguishes homogeneous arrays from mixed
+arrays. For example, a serializer field containing both nested coordinate
+arrays and strings is reported as `array:mixed[nested,str]`, rather than being
+classified only from its first element. This is diagnostic schema evidence;
+it does not coerce, repair, or accept malformed geometry values.
