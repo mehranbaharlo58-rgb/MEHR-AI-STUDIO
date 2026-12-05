@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -227,8 +228,15 @@ def main() -> int:
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         output_path = Path(args.output)
+        source_path = Path(args.json_file)
         try:
-            if output_path.resolve() == Path(args.json_file).resolve():
+            same_resolved_path = output_path.resolve() == source_path.resolve()
+            same_file = (
+                output_path.exists()
+                and source_path.exists()
+                and os.path.samefile(output_path, source_path)
+            )
+            if same_resolved_path or same_file:
                 parser.error("--output must not overwrite the source JSON export")
         except OSError as exc:
             parser.error(f"could not validate output path: {exc}")
