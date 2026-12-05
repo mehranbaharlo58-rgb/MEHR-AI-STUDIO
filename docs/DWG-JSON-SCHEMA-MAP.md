@@ -367,3 +367,20 @@ fields; `num_cols`, `num_rows`, `col_spacing`, and
 geometry replication are not expanded. Duplicate INSERT handles are rejected
 as ambiguous. These outputs remain bounded transform diagnostics, not
 engineering geometry.
+
+
+## Nested INSERT transform-path audit (2026-12-05)
+
+The JSON audit now composes child-block-to-parent-block INSERT matrices along
+bounded nested block paths. Each result includes the root block, ordered block
+and INSERT handles, and the composed 4x4 matrix mapping the leaf block's local
+coordinates into the root block's coordinate frame. Cycles, ambiguous handles,
+missing transform fields, and unresolved targets are reported. Cyclic
+components without a root are also traversed from a deterministic component
+root for cycle diagnostics.
+
+MINSERT base transforms are included, but array-cell replication is not
+performed in this nested-path audit. Primitive entities are not transformed or
+expanded. These matrices still require reconciliation against an actual DWG
+and independent CAD output before engineering use; coordinate semantics and
+drawing units remain unverified.
