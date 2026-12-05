@@ -58,6 +58,37 @@ def test_extracts_lwpolyline_vertices_bulges_and_closed_flag():
     assert geometry["closed"] is True
     assert geometry["raw_elevation"] == 2.0
     assert geometry["raw_extrusion"] == [0.0, 0.0, 1.0]
+    assert geometry["bulge_alignment_status"] == "count_matches_vertices"
+    assert geometry["raw_num_points"] is None
+
+
+def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "handle": [0, 1, 33, 33],
+        "points": [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]],
+        "bulges": [0.25],
+        "const_width": 0.3,
+        "thickness": 0.1,
+        "num_points": 3,
+        "num_bulges": 1,
+        "widths": [{"start": 0.1, "end": 0.2}],
+        "vertexids": [4, 5, 6],
+    }])
+
+    record = result["records"][0]
+    geometry = record["geometry"]
+    assert record["source_handle"] == [0, 1, 33, 33]
+    assert geometry["points"] == [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]]
+    assert geometry["bulges"] == [0.25]
+    assert record["geometry_status"] == "partial_curve_metadata"
+    assert geometry["bulge_alignment_status"] == "count_differs_from_vertices_unverified"
+    assert geometry["raw_constant_width"] == 0.3
+    assert geometry["raw_thickness"] == 0.1
+    assert geometry["raw_num_points"] == 3
+    assert geometry["raw_num_bulges"] == 1
+    assert geometry["raw_widths"] == [{"start": 0.1, "end": 0.2}]
+    assert geometry["raw_vertexids"] == [4, 5, 6]
 
 
 def test_lwpolyline_without_bulges_is_explicitly_partial():
@@ -67,6 +98,7 @@ def test_lwpolyline_without_bulges_is_explicitly_partial():
     }])
 
     assert result["records"][0]["geometry"]["bulges"] is None
+    assert result["records"][0]["geometry"]["bulge_alignment_status"] == "unavailable"
     assert result["records"][0]["geometry_status"] == "partial_curve_metadata"
 
 
