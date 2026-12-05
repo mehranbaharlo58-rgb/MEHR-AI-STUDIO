@@ -20,6 +20,25 @@ from .dwg_handles import audit_handle_references
 MAX_DWG_BYTES = 100 * 1024 * 1024
 MAX_JSON_BYTES = 100 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 60
+
+# AutoCAD $INSUNITS enum; declaration only, not verified coordinate units.
+_INSUNITS_NAMES = {
+    0: "unitless", 1: "inches", 2: "feet", 3: "miles",
+    4: "millimeters", 5: "centimeters", 6: "meters", 7: "kilometers",
+    8: "microinches", 9: "mils", 10: "yards", 11: "angstroms",
+    12: "nanometers", 13: "micrometers", 14: "decimeters",
+    15: "decameters", 16: "hectometers", 17: "gigameters",
+    18: "astronomical_units", 19: "light_years", 20: "parsecs",
+    21: "us_survey_feet", 22: "us_survey_inches",
+    23: "us_survey_yards", 24: "us_survey_miles",
+}
+
+
+def _declared_insunits_name(raw_value: Any) -> str | None:
+    """Map a scalar AutoCAD $INSUNITS enum without coercing unknown shapes."""
+    if isinstance(raw_value, bool) or not isinstance(raw_value, int):
+        return None
+    return _INSUNITS_NAMES.get(raw_value)
 _REQUIRED_JSON_SECTIONS = ("FILEHEADER", "HEADER", "OBJECTS")
 
 
@@ -137,6 +156,12 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
         "explicit_type_counts": dict(sorted(type_counts.items())),
         "header_variable_count": len(header),
         "declared_insunits_raw": header.get("$INSUNITS"),
+        "declared_insunits_name": _declared_insunits_name(header.get("$INSUNITS")),
+        "declared_insunits_status": (
+            "declared_not_verified"
+            if _declared_insunits_name(header.get("$INSUNITS")) is not None
+            else "unknown_or_unavailable"
+        ),
     }
 
 
