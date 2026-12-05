@@ -474,3 +474,19 @@ until the installed LibreDWG version, representative real JSON records and
 independent CAD coordinates have been reconciled. Only LINE is supported;
 other primitives, top-level model-space geometry, MINSERT array replication,
 units and quantities remain out of scope.
+
+
+## LibreDWG raw LWPOLYLINE closed-flag semantics (2026-12-05)
+
+The native JSON geometry adapter reads LibreDWG's internal raw DWG flag,
+not DXF group code 70 after DXF translation. LibreDWG defines
+`FLAG_LWPOLYLINE_CLOSED = 512` (0x200); its own discussion and decoder
+examples confirm that bit for raw DWG LWPOLYLINE records:
+[LibreDWG issue #658](https://github.com/LibreDWG/libredwg/issues/658).
+The DXF interchange representation instead documents group-code 70 bit 1
+as Closed:
+[Autodesk LWPOLYLINE DXF reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-748FC305-F3F2-4F74-825A-61F04D757A50.htm).
+These values must not be interchanged. Synthetic tests now cover raw flags
+0, 1, 128, 512 and 528. This validates the adapter's flag interpretation;
+it does not replace checking the installed LibreDWG serializer and a real
+DWG export.
