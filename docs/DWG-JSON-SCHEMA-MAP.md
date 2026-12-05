@@ -271,8 +271,9 @@ A missing bulge array or a bulge-count/vertex-count difference no longer
 discards the polyline vertices. The record remains available with
 `geometry_status = partial_curve_metadata` and an explicit
 `bulge_alignment_status`. The extractor does not align, interpolate, or
-invent missing bulges. Consumers must not calculate segment arcs from a
-partial bulge list.
+invent missing bulges. Planar segments are derived only when the vertex,
+bulge, and closed-flag metadata are complete; consumers must not calculate
+segment arcs from a partial bulge list.
 
 
 ## Planar LWPOLYLINE bulge-derived segment geometry (2026-12-05)
