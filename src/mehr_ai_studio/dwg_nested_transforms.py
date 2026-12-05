@@ -225,7 +225,9 @@ def audit_nested_insert_transforms(
     ]
     for root in roots:
         walk(root, root, identity, [root], [])
-    for component_root in sorted(set(blocks) - traversed_blocks):
+    for component_root in sorted(blocks):
+        if component_root in traversed_blocks:
+            continue
         orphan_component_roots.append(component_root)
         walk(component_root, component_root, identity, [component_root], [])
 
