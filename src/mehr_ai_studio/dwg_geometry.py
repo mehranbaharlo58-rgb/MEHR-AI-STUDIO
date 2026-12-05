@@ -56,7 +56,7 @@ def _polyline_segments(
         bulge = bulges[index]
         dx = end[0] - start[0]
         dy = end[1] - start[1]
-        chord = math.hypot(dx, dy)
+        chord = _finite(math.hypot(dx, dy), f"segments[{index}].chord")
         if chord == 0:
             if bulge != 0:
                 raise GeometryRecordError(
@@ -80,8 +80,8 @@ def _polyline_segments(
             (chord / 4.0) * (abs_bulge + 1.0 / abs_bulge),
             f"segments[{index}].radius",
         )
-        midpoint_x = (start[0] + end[0]) / 2.0
-        midpoint_y = (start[1] + end[1]) / 2.0
+        midpoint_x = start[0] + dx / 2.0
+        midpoint_y = start[1] + dy / 2.0
         center_offset = _finite(
             (chord / 4.0) * (1.0 / bulge - bulge),
             f"segments[{index}].center_offset",
