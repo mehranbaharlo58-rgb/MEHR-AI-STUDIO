@@ -295,3 +295,30 @@ def test_field_shape_audit_ignores_malformed_unhashable_type_values(tmp_path, ba
 
     assert report["ok"] is True
     assert report["supported_field_shapes"] == {}
+
+
+@pytest.mark.parametrize(
+    "raw_json, expected",
+    [
+        (
+            b'{"FILEHEADER":{},"HEADER":{},"OBJECTS":[],"extra":NaN}',
+            "non-standard JSON constant",
+        ),
+        (
+            b'{"FILEHEADER":{},"HEADER":{},"OBJECTS":[],"HEADER":{}}',
+            "duplicate JSON object key",
+        ),
+        (
+            b'{"FILEHEADER":{},"HEADER":{},"OBJECTS":[{"entity":"POINT","x":Infinity}]}',
+            "non-standard JSON constant",
+        ),
+    ],
+)
+def test_audit_rejects_nonstandard_constants_and_duplicate_keys(
+    tmp_path, raw_json, expected
+):
+    source = tmp_path / "non-strict.json"
+    source.write_bytes(raw_json)
+
+    with pytest.raises(ValueError, match=expected):
+        audit_dwg_json_file(source)
