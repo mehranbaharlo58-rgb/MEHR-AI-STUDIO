@@ -69,7 +69,9 @@ try {
     Write-Host ("Handle references: {0}" -f $report.handle_audit.handle_reference_count)
     Write-Host ("Unresolved handles: {0}" -f $report.handle_audit.unresolved_handle_reference_count)
     Write-Host ("Extracted primitives: {0}" -f $report.geometry_inventory.extracted_record_count)
-    Write-Host ("Malformed primitives: {0}" -f $report.geometry_inventory.diagnostic_count)
+    Write-Host ("Malformed + unsupported diagnostics: {0}" -f $report.geometry_inventory.diagnostic_count)
+    Write-Host "Malformed primitive types:"
+    $report.geometry_inventory.malformed_type_counts | Format-List
     Write-Host ("LWPOLYLINE bulge status: {0}" -f ($report.lwpolyline_bulge_status_counts | ConvertTo-Json -Compress))
     Write-Host "Unsupported entity types:"
     $report.geometry_inventory.unsupported_type_counts | Format-List
