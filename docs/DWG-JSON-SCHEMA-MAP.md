@@ -455,3 +455,22 @@ remain unsupported. No production geometry expansion, MINSERT cell expansion,
 units, lengths, areas, volumes or BOQ are enabled. Actual AC1027 export and
 independent CAD reconciliation remain mandatory before the caller may assert
 the coordinate-semantic gate.
+
+
+## Opt-in nested LINE geometry audit — 2026-12-05
+
+Added `audit_nested_line_geometry` and exposed its default-disabled report in
+the offline JSON audit. It resolves block membership, follows the already
+bounded nested INSERT instance paths, and can transform LINE endpoints into
+the containing root-block frame. The operation requires an explicit
+`coordinate_semantics="block_local_wcs"` assertion and is limited by
+`max_lines`. Unsupported or ambiguous member references are diagnosed.
+The default audit does not transform geometry and reports
+`disabled_pending_coordinate_validation`.
+
+The opt-in path is a controlled capability, not evidence that the current
+real-world DWG meets its semantic precondition. Do not enable it for production
+until the installed LibreDWG version, representative real JSON records and
+independent CAD coordinates have been reconciled. Only LINE is supported;
+other primitives, top-level model-space geometry, MINSERT array replication,
+units and quantities remain out of scope.
