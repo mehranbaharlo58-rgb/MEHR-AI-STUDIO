@@ -256,3 +256,22 @@ def test_rejects_non_strict_libredwg_json_output(
     monkeypatch.setattr(dwg_intake.subprocess, "run", emit_non_strict)
     with pytest.raises(dwg_intake.DWGAnalysisError, match=detail):
         dwg_intake.analyze_dwg_file(source)
+
+
+def test_rejects_excessively_nested_libredwg_json(tmp_path, monkeypatch):
+    source = _source(tmp_path / "nested-json.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+    nested = "[" * 1500 + "0" + "]" * 1500
+    raw_json = (
+        '{"FILEHEADER":{"version":"AC1027"},"HEADER":{},"OBJECTS":[],"extra":'
+        + nested
+        + "}"
+    )
+
+    def emit_deep_json(command, **_kwargs):
+        Path(command[command.index("-o") + 1]).write_text(raw_json, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", emit_deep_json)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match="strict JSON validation"):
+        dwg_intake.analyze_dwg_file(source)
