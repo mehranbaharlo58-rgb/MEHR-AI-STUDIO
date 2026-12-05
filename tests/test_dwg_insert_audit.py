@@ -135,3 +135,31 @@ def test_diagnostics_and_transform_previews_are_bounded():
 def test_invalid_preview_limit_is_rejected():
     with pytest.raises(ValueError):
         audit_insert_transforms({"OBJECTS": []}, preview_limit=101)
+
+
+
+def test_audits_minsert_base_transform_and_preserves_array_metadata():
+    data = payload(
+        {
+            "entity": "MINSERT",
+            "block_header": href("200"),
+            "ins_pt": [5.0, 7.0, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+            "rotation": 0.0,
+            "num_cols": 3,
+            "num_rows": 2,
+            "col_spacing": 4.5,
+            "row_spacing": 6.0,
+        },
+        {"base_pt": [0.0, 0.0, 0.0]},
+    )
+    result = audit_insert_transforms(data)
+    assert result["insert_entity_type_counts"] == {"MINSERT": 1}
+    assert result["transform_ready_count"] == 1
+    assert result["transforms"][0]["array_metadata"] == {
+        "num_cols": 3,
+        "num_rows": 2,
+        "col_spacing": 4.5,
+        "row_spacing": 6.0,
+    }
+    assert result["transforms"][0]["array_expansion_performed"] is False
