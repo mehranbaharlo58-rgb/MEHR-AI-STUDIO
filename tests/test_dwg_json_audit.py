@@ -322,3 +322,24 @@ def test_audit_rejects_nonstandard_constants_and_duplicate_keys(
 
     with pytest.raises(ValueError, match=expected):
         audit_dwg_json_file(source)
+
+
+def test_audit_cli_refuses_to_overwrite_source_json(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "drawing.json"
+    original = json.dumps({
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [{"entity": "POINT", "x": 1.0, "y": 2.0}],
+    }).encode("utf-8")
+    source.write_bytes(original)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["mehr-ai-studio-dwg-json-audit", str(source), "--output", str(source)],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 2
+    assert "must not overwrite" in capsys.readouterr().err
+    assert source.read_bytes() == original
