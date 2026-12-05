@@ -22,6 +22,7 @@ mehr-ai-studio-dwg-json-audit = "mehr_ai_studio.dwg_json_audit:main"
 mehr-ai-studio-dwg-intake = "mehr_ai_studio.dwg_intake:main"
 mehr-ai-studio-dxf-probe = "mehr_ai_studio.dxf_probe:main"
 mehr-ai-studio-dwg-cross-parser = "mehr_ai_studio.dwg_cross_parser:main"
+mehr-ai-studio-local-agent = "mehr_ai_studio.local_agent:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
