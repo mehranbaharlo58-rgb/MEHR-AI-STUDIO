@@ -31,6 +31,11 @@ _FIELD_NAMES = (
     "widths", "vertexids", "num_points", "num_bulges",
     "ins_pt", "scale", "rotation", "base_pt",
     "num_cols", "num_rows", "col_spacing", "row_spacing",
+    "control_points", "fit_points", "knots", "weights", "vertices",
+    "major_axis", "minor_axis", "start_point", "end_point", "normal",
+    "boundary_paths", "loops", "text", "text_height", "style",
+    "num_control_points", "num_fit_points", "num_knots", "degree",
+    "start_width", "end_width", "bulge", "flags",
 )
 
 
@@ -77,11 +82,11 @@ def _field_shapes(objects: list[Any]) -> dict[str, dict[str, int]]:
         object_kind = record.get("object")
         # JSON input is untrusted: guard types before set membership because
         # malformed list/dict values are unhashable.
-        supported_entity = isinstance(entity, str) and entity in {
-            "LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE", "INSERT", "MINSERT"
-        }
+        has_entity_type = isinstance(entity, str)
         is_block_header = isinstance(object_kind, str) and object_kind == "BLOCK_HEADER"
-        if not (supported_entity or is_block_header):
+        # Include unsupported entity types: this inventory helps map their
+        # actual serializer field shapes before geometry support is added.
+        if not (has_entity_type or is_block_header):
             continue
         for name in _FIELD_NAMES:
             if name in record:
