@@ -371,7 +371,6 @@ def test_audit_bounds_geometry_previews_but_counts_all_records_and_bulges(tmp_pa
     objects.append({
         "entity": "LWPOLYLINE",
         "points": [[0.0, 0.0], [1.0, 0.0]],
-        "flag": 0,
     })
     source = tmp_path / "bounded-previews.json"
     source.write_text(json.dumps({
