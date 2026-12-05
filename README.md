@@ -39,6 +39,24 @@ python -m build
 
 Run the MCP server with `python -m mehr_ai_studio` or the installed `mehr-ai-studio` command. It uses stdio by default.
 
+### Experimental Native DWG intake
+
+The local MCP server exposes `analyze_dwg_drawing(file_path)` for a read-only
+first-pass intake of a local `.dwg` file. It requires a separately installed
+LibreDWG `dwgread` executable available on `PATH`, or an explicit
+`MEHR_DWGREAD_BIN` environment variable pointing to that executable.
+The wrapper validates the JSON envelope, records the source SHA-256, inventories
+symbolic entity/object types, audits selected handle references, and reports
+the header's declared `$INSUNITS` value when recognized.
+
+This is **not** a geometry or quantity-takeoff engine. OCS/WCS, block expansion,
+verified coordinate units, source-entity completeness, CAD reconciliation,
+and BOQ remain unverified. Run the parser in an isolated OS account or sandbox
+with resource limits before processing untrusted files. LibreDWG's GPL-3.0-or-later
+license and beta status require a distribution review before bundling it.
+See [DWG Native Intake v1](docs/DWG-NATIVE-INTAKE-V1.md) for the runtime contract
+and acceptance gates.
+
 For installation from the tested GitHub Actions wheel artifact and local MCP setup, see [Local MVP Quick Start](docs/LOCAL-MVP-QUICKSTART.md).
 
 Run the offline installation check with `python -m mehr_ai_studio.selfcheck`. It verifies SQLite write/read, content-brief creation, and structural assessment without an API key or network connection. A successful offline check does not claim that a live AI provider or hosted HTTP authentication has been tested.
