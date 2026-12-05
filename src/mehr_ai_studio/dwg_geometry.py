@@ -180,6 +180,14 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
         flag_is_integer = isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
         has_num_bulges_flag = bool(raw_flag & 16) if flag_is_integer else None
         raw_num_bulges = record.get("num_bulges")
+        no_declared_bulges = (
+            raw_num_bulges is None
+            or (
+                isinstance(raw_num_bulges, int)
+                and not isinstance(raw_num_bulges, bool)
+                and raw_num_bulges == 0
+            )
+        )
         bulges: list[float] | None = None
         effective_bulges: list[float] | None = None
         bulge_alignment_status = "unavailable"
@@ -187,7 +195,7 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             if (
                 flag_is_integer
                 and not has_num_bulges_flag
-                and raw_num_bulges in (None, 0)
+                and no_declared_bulges
             ):
                 # LibreDWG's FLAG_LWPOLYLINE_HAS_NUM_BULGES bit is 16.
                 # When it is clear and no count is declared, absent bulges
@@ -207,7 +215,7 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
                 not bulges
                 and flag_is_integer
                 and not has_num_bulges_flag
-                and raw_num_bulges in (None, 0)
+                and no_declared_bulges
             ):
                 effective_bulges = [0.0] * len(points)
                 bulge_alignment_status = "absent_by_flag_zero"
