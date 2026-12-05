@@ -436,3 +436,22 @@ Implementation gate:
 This source audit narrows the next implementation work, but it does not change
 the project's completion status or remove the real-file/CAD reconciliation
 gate.
+
+
+## Guarded LINE block-geometry transform adapter — 2026-12-05
+
+Added `dwg_geometry_transform.transform_primitive_record` as a deliberately
+narrow first adapter. It accepts LINE only, requires a supported post-R13
+file-version label and an explicit caller assertion
+`coordinate_semantics="block_local_wcs"`, and transforms both 3D endpoints
+through a supplied 4x4 affine matrix. It rejects 2D endpoints, non-finite
+coordinates, unsupported entity types, unknown versions and unverified
+coordinate semantics. The source record is not mutated.
+
+This is a tested mathematical adapter, not yet connected to block membership
+or the nested-instance traversal. It does not prove that a particular JSON
+record satisfies the semantic precondition. Circle, arc, point and LWPOLYLINE
+remain unsupported. No production geometry expansion, MINSERT cell expansion,
+units, lengths, areas, volumes or BOQ are enabled. Actual AC1027 export and
+independent CAD reconciliation remain mandatory before the caller may assert
+the coordinate-semantic gate.
