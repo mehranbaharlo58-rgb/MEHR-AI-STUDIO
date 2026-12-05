@@ -61,7 +61,7 @@ def test_polyline_adapter_does_not_invent_missing_bulges():
     assert geometry["closed"] is True
     assert geometry["bulges"] is None
     assert geometry["segments"] is None
-    assert geometry["geometry_status"] if "geometry_status" in geometry else True
+    assert result["geometry_inventory"]["records"][0]["geometry_status"] == "partial_curve_metadata"
 
 
 def test_unsupported_viewer_entities_are_counted_not_silently_discarded():
@@ -97,4 +97,4 @@ def test_rejects_invalid_input_and_entity_limit():
     with pytest.raises(ValueError, match="entity limit"):
         adapt_viewer_entities([{"type": "LINE"}], max_entities=0)
     with pytest.raises(ValueError, match="entity limit"):
-        adapt_viewer_entities([{"type": "LINE"}], max_entities=0 + 1)
+        adapt_viewer_entities([{"type": "LINE"}, {"type": "CIRCLE"}], max_entities=1)
