@@ -17,7 +17,21 @@ if ($outputDirectory -and -not (Test-Path -LiteralPath $outputDirectory)) {
     New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 }
 
-$pythonCommand = Get-Command python -ErrorAction Stop
+$pythonPath = $null
+$pythonCandidates = @(
+    (Join-Path $repoRoot ".venv\Scripts\python.exe"),
+    "C:\MEHR-DWG-AI-PREVIEW\.venv\Scripts\python.exe"
+)
+foreach ($candidate in $pythonCandidates) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+        $pythonPath = $candidate
+        break
+    }
+}
+if (-not $pythonPath) {
+    $pythonCommand = Get-Command python -ErrorAction Stop
+    $pythonPath = $pythonCommand.Source
+}
 $previousPythonPath = $env:PYTHONPATH
 $sourceRoot = Join-Path $repoRoot "src"
 
@@ -32,9 +46,9 @@ try {
     Write-Host "MEHR Native DWG JSON audit"
     Write-Host "Input : $sourcePath"
     Write-Host "Output: $OutputPath"
-    Write-Host "Python: $($pythonCommand.Source)"
+    Write-Host "Python: $pythonPath"
 
-    & $pythonCommand.Source -m mehr_ai_studio.dwg_json_audit $sourcePath --output $OutputPath
+    & $pythonPath -m mehr_ai_studio.dwg_json_audit $sourcePath --output $OutputPath
     if ($LASTEXITCODE -ne 0) {
         throw "DWG JSON audit failed with exit code $LASTEXITCODE"
     }
