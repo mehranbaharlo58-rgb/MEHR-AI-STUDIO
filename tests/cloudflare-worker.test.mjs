@@ -6,9 +6,11 @@ import { readFileSync } from "node:fs";
 
 test("preview configuration keeps the AI binding and preview vars explicit", () => {
   const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
-  assert.equal(config.previews?.vars?.ALLOWED_ORIGIN, config.vars?.ALLOWED_ORIGIN);
+  assert.equal(config.previews?.vars?.ALLOWED_ORIGIN, "https://feat-dwg-native-delivery-main-mehr-ai-studio.mehran-baharlo58.workers.dev");
   assert.equal(config.previews?.vars?.AI_MODEL, config.vars?.AI_MODEL);
   assert.equal(config.previews?.ai?.binding, config.ai?.binding);
+  assert.equal(config.assets?.directory, "./ui");
+  assert.deepEqual(config.assets?.run_worker_first, ["/api/*"]);
 });
 
 
