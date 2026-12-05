@@ -46,7 +46,7 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
 
     inserts = [
         record for record in objects
-        if isinstance(record, dict) and record.get("entity") == "INSERT"
+        if isinstance(record, dict) and record.get("entity") in {"INSERT", "MINSERT"}
     ]
     transforms: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
@@ -57,6 +57,9 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
         target = _reference_target(record.get("block_header"), version)
         if insert_handle is None:
             diagnostics.append({"insert_handle": None, "status": "missing_insert_handle"})
+            continue
+        if insert_handle in duplicates:
+            diagnostics.append({"insert_handle": insert_handle, "status": "ambiguous_duplicate_insert_handle"})
             continue
         if target is None:
             diagnostics.append({"insert_handle": insert_handle, "status": "missing_or_malformed_block_header_reference"})
@@ -106,16 +109,29 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
             continue
         ready += 1
         if len(transforms) < preview_limit:
-            transforms.append({
+            item = {
                 "insert_handle": insert_handle,
+                "insert_entity_type": record.get("entity"),
                 "target_block_handle": target,
                 "matrix_4x4": matrix,
-            })
+            }
+            if record.get("entity") == "MINSERT":
+                array_fields = ("num_cols", "num_rows", "col_spacing", "row_spacing")
+                item["array_metadata"] = {
+                    field: record.get(field) for field in array_fields
+                }
+                item["array_expansion_performed"] = False
+            transforms.append(item)
 
     return {
         "status": "ok",
         "file_version": version,
         "insert_count": len(inserts),
+        "insert_entity_type_counts": {
+            kind: sum(record.get("entity") == kind for record in inserts)
+            for kind in ("INSERT", "MINSERT")
+            if any(record.get("entity") == kind for record in inserts)
+        },
         "transform_ready_count": ready,
         "transform_error_count": len(diagnostics),
         "transforms": transforms,
