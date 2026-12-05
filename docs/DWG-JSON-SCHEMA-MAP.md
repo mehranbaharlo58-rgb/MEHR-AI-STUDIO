@@ -384,3 +384,55 @@ performed in this nested-path audit. Primitive entities are not transformed or
 expanded. These matrices still require reconciliation against an actual DWG
 and independent CAD output before engineering use; coordinate semantics and
 drawing units remain unverified.
+
+
+
+## Primitive coordinate-semantics source audit — 2026-12-05
+
+A targeted second pass inspected the current LibreDWG upstream `src/dwg.spec`
+and `src/insert.spec` serializers on 2026-12-05. The source URLs are:
+
+- https://github.com/LibreDWG/libredwg/blob/master/src/dwg.spec
+- https://github.com/LibreDWG/libredwg/blob/master/src/insert.spec
+- https://github.com/LibreDWG/libredwg/blob/master/src/out_json.c
+
+The inspected source is upstream `master`, not a pinned commit or necessarily
+the exact revision used by the local `dwgread` executable. These findings are
+therefore source-level evidence, not a version-independent parser contract.
+
+Confirmed source-layout details:
+
+- LINE has explicit version branches: pre-R10 2D endpoints; R10–R12 either
+  3D endpoints or 2D endpoints with a shared R11 elevation flag; R13b1–R14
+  3D endpoints; R2000b+ JSON writes 3D start/end points and a `z_is_zero`
+  flag. Extrusion is serialized separately from endpoints in later versions.
+- CIRCLE and ARC use a 2D center before R13b1, with legacy elevation/extrusion
+  branches; later versions serialize a 3D center, radius, thickness and
+  extrusion. ARC additionally serializes start/end angles.
+- POINT uses scalar x/y and version-dependent z, with extrusion and x_ang
+  fields in applicable branches.
+- LWPOLYLINE serializes 2D vertices; elevation, thickness and extrusion are
+  conditional on flag bits. Bulge and width arrays are also conditional and
+  their serialized counts must be respected.
+- INSERT/MINSERT layouts are version-dependent. The INSERT spec contains
+  legacy insertion/scale layouts and later block-header references, insertion
+  point, scale, rotation and extrusion. The actual JSON shape must be checked
+  against the installed parser revision and real export before mapping fields.
+
+Implementation gate:
+
+1. Do not apply a blanket OCS transform to all primitive types. LINE endpoint
+   semantics and the circle/arc/point/polyline elevation/extrusion paths differ.
+2. Do not infer a 3D coordinate from a missing z value or infer an elevation
+   from unrelated fields.
+3. Before enabling any transformed primitive output, record the installed
+   LibreDWG version, capture representative records from the real AC1027 JSON,
+   and reconcile selected coordinates with an independent CAD reference.
+4. Until that evidence exists, keep primitive coordinates explicitly marked
+   unverified and keep nested INSERT matrix output as transform-path audit
+   data only. No block geometry expansion or engineering quantities are
+   authorized by this source inspection alone.
+
+This source audit narrows the next implementation work, but it does not change
+the project's completion status or remove the real-file/CAD reconciliation
+gate.
