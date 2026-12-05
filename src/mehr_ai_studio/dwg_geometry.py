@@ -216,7 +216,7 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             ]
             if (
                 not bulges
-                and flag_is_integer
+                and raw_flag_semantics_known
                 and not has_num_bulges_flag
                 and no_declared_bulges
             ):
