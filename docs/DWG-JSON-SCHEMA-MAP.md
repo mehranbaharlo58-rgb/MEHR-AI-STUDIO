@@ -356,3 +356,14 @@ audit. It does not infer entity-specific OCS/WCS semantics, convert units, or
 calculate engineering quantities. Matrices are transform evidence only and
 must be reconciled against an actual DWG and an independent CAD implementation
 before being used for engineering output.
+
+
+## INSERT and MINSERT transform audit extension (2026-12-05)
+
+The block topology and transform audits include both `INSERT` and
+`MINSERT` entity records. MINSERT base matrices use the same insertion
+fields; `num_cols`, `num_rows`, `col_spacing`, and
+`row_spacing` are retained as array metadata. Array-cell transforms and
+geometry replication are not expanded. Duplicate INSERT handles are rejected
+as ambiguous. These outputs remain bounded transform diagnostics, not
+engineering geometry.
