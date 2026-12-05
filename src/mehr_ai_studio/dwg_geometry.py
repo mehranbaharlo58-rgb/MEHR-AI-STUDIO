@@ -1,7 +1,8 @@
 """Conservative extraction of primitive geometry from LibreDWG JSON.
 
-Coordinates remain exactly in the source-serialized coordinate space. This
-module does not apply OCS/WCS transforms, units, block transforms, or scaling.
+Coordinates remain in source-serialized coordinates. LWPOLYLINE bulges are
+expanded into planar XY line/arc segment parameters only. OCS/WCS transforms,
+units, block transforms, and engineering quantities are not applied.
 """
 from __future__ import annotations
 
@@ -26,6 +27,12 @@ def _number(value: Any, field: str) -> float:
     return result
 
 
+def _finite(value: float, field: str) -> float:
+    if not math.isfinite(value):
+        raise GeometryRecordError(f"{field} is outside the finite numeric range")
+    return value
+
+
 def _vector(value: Any, field: str, dimensions: tuple[int, ...] = (2, 3)) -> list[float]:
     if not isinstance(value, list) or len(value) not in dimensions:
         raise GeometryRecordError(f"{field} must be a coordinate array")
@@ -36,6 +43,69 @@ def _handle(record: dict[str, Any]) -> Any:
     # Preserve LibreDWG's serialized handle representation without guessing
     # which tuple member is the canonical handle value.
     return record.get("handle")
+
+
+def _polyline_segments(
+    points: list[list[float]], bulges: list[float], closed: bool,
+) -> list[dict[str, Any]]:
+    segment_count = len(points) if closed else max(0, len(points) - 1)
+    segments: list[dict[str, Any]] = []
+    for index in range(segment_count):
+        start = points[index]
+        end = points[(index + 1) % len(points)]
+        bulge = bulges[index]
+        dx = end[0] - start[0]
+        dy = end[1] - start[1]
+        chord = math.hypot(dx, dy)
+        if chord == 0:
+            if bulge != 0:
+                raise GeometryRecordError(
+                    f"bulges[{index}] cannot define an arc with coincident vertices"
+                )
+            segments.append({
+                "index": index, "type": "degenerate", "start": start,
+                "end": end, "length": 0.0, "bulge": 0.0,
+            })
+            continue
+        if bulge == 0:
+            segments.append({
+                "index": index, "type": "line", "start": start,
+                "end": end, "length": chord, "bulge": 0.0,
+            })
+            continue
+
+        sweep = 4.0 * math.atan(bulge)
+        abs_bulge = abs(bulge)
+        radius = _finite(
+            (chord / 4.0) * (abs_bulge + 1.0 / abs_bulge),
+            f"segments[{index}].radius",
+        )
+        midpoint_x = (start[0] + end[0]) / 2.0
+        midpoint_y = (start[1] + end[1]) / 2.0
+        center_offset = _finite(
+            (chord / 4.0) * (1.0 / bulge - bulge),
+            f"segments[{index}].center_offset",
+        )
+        left_x = -dy / chord
+        left_y = dx / chord
+        center = [
+            _finite(midpoint_x + left_x * center_offset, f"segments[{index}].center_x"),
+            _finite(midpoint_y + left_y * center_offset, f"segments[{index}].center_y"),
+        ]
+        arc_length = _finite(radius * abs(sweep), f"segments[{index}].arc_length")
+        segments.append({
+            "index": index,
+            "type": "arc",
+            "start": start,
+            "end": end,
+            "center_xy": center,
+            "radius": radius,
+            "included_angle_rad": sweep,
+            "direction": "counterclockwise" if bulge > 0 else "clockwise",
+            "length": arc_length,
+            "bulge": bulge,
+        })
+    return segments
 
 
 def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any] | None:
@@ -124,10 +194,17 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             if isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
             else None
         )
+        if closed is None:
+            status = "partial_curve_metadata"
+        segments = None
+        if bulges is not None and len(bulges) == len(points) and closed is not None:
+            segments = _polyline_segments(points, bulges, closed)
         geometry = {
             "points": points,
             "bulges": bulges,
             "closed": closed,
+            "segments": segments,
+            "segment_count": len(segments) if segments is not None else None,
             "raw_flag": raw_flag,
             "raw_elevation": record.get("elevation"),
             "raw_extrusion": record.get("extrusion"),
@@ -167,8 +244,8 @@ def extract_geometry_records(
 ) -> dict[str, Any]:
     """Extract supported primitive fields and report unsupported/malformed rows.
 
-    The output intentionally contains no computed lengths, areas, angles,
-    transformed coordinates, or engineering quantities.
+    The output intentionally contains no transformed coordinates, unit
+    conversion, or engineering quantities.
     """
     if not isinstance(objects, list):
         raise TypeError("objects must be a list")
