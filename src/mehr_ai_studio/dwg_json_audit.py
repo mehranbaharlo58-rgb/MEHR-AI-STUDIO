@@ -196,7 +196,13 @@ def main() -> int:
         parser.exit(2, f"DWG JSON audit failed: {exc}\n")
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
-        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+        output_path = Path(args.output)
+        try:
+            if output_path.resolve() == Path(args.json_file).resolve():
+                parser.error("--output must not overwrite the source JSON export")
+        except OSError as exc:
+            parser.error(f"could not validate output path: {exc}")
+        output_path.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
     return 0
 
