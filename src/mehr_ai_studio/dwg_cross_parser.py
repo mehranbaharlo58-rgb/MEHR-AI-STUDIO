@@ -1,0 +1,166 @@
+"""Compare total entity counts from LibreDWG and ACadSharp reports.
+
+This is a parser-to-parser structural check only. It does not compare
+coordinates, entity properties, OCS/WCS, units, or engineering quantities.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+MAX_REPORT_BYTES = 100 * 1024 * 1024
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant is not allowed: {value}")
+
+
+def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def _load_report(path: str | Path) -> dict[str, Any]:
+    source = Path(path)
+    try:
+        if not source.is_file() or source.stat().st_size > MAX_REPORT_BYTES:
+            raise ValueError(f"report is missing or exceeds the {MAX_REPORT_BYTES}-byte limit: {source}")
+        raw = source.read_bytes()
+        parsed = json.loads(
+            raw.decode("utf-8"),
+            parse_constant=_reject_json_constant,
+            object_pairs_hook=_unique_object_pairs,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        raise ValueError(f"could not read valid bounded JSON report: {source}: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise TypeError(f"report root must be an object: {source}")
+    return parsed
+
+
+def _source_sha256(
+    report: dict[str, Any],
+    parser_name: str,
+    identity_field: str,
+) -> str:
+    source = report.get(identity_field)
+    digest = source.get("sha256") if isinstance(source, dict) else None
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise ValueError(f"{parser_name} report is missing a valid source SHA-256")
+    try:
+        int(digest, 16)
+    except ValueError as exc:
+        raise ValueError(f"{parser_name} report has an invalid source SHA-256") from exc
+    return digest.lower()
+
+
+def _nonnegative_count(value: Any, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{label} must be a non-negative integer")
+    return value
+
+
+def compare_parser_inventories(
+    libredwg_report: dict[str, Any],
+    acadsharp_report: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare global entity occurrence counts after verifying source identity."""
+    if libredwg_report.get("ok") is not True:
+        raise ValueError("LibreDWG report is not marked ok")
+    if libredwg_report.get("audit_type") != "existing_libredwg_json_export":
+        raise ValueError("LibreDWG report type is not supported")
+    if acadsharp_report.get("schema") != "mehr-acadsharp-probe-v1":
+        raise ValueError("ACadSharp report schema is not supported")
+
+    libredwg_sha = _source_sha256(
+        libredwg_report, "LibreDWG", "original_dwg"
+    )
+    libredwg_json_sha = _source_sha256(
+        libredwg_report, "LibreDWG JSON export", "source"
+    )
+    acadsharp_sha = _source_sha256(
+        acadsharp_report, "ACadSharp", "source"
+    )
+    if libredwg_sha != acadsharp_sha:
+        raise ValueError("parser reports refer to different source DWG SHA-256 values")
+
+    libredwg_inventory = libredwg_report.get("inventory")
+    if not isinstance(libredwg_inventory, dict):
+        raise TypeError("LibreDWG report is missing its inventory")
+    acadsharp_count = _nonnegative_count(
+        acadsharp_report.get("blockEntityOccurrenceCount"),
+        "ACadSharp blockEntityOccurrenceCount",
+    )
+    libredwg_count = _nonnegative_count(
+        libredwg_inventory.get("entity_record_count"),
+        "LibreDWG entity_record_count",
+    )
+    delta = acadsharp_count - libredwg_count
+    return {
+        "ok": True,
+        "comparison_type": "cross_parser_total_entity_occurrence_count",
+        "source": {
+            "dwg_sha256": libredwg_sha,
+            "libredwg_json_sha256": libredwg_json_sha,
+            "identity_verified": True,
+        },
+        "parsers": {
+            "libredwg": "existing LibreDWG JSON audit report",
+            "acadsharp": acadsharp_report.get("parserVersion", "unknown"),
+        },
+        "summary": {
+            "libredwg_entity_count": libredwg_count,
+            "acadsharp_entity_occurrence_count": acadsharp_count,
+            "delta_acadsharp_minus_libredwg": delta,
+            "counts_match": delta == 0,
+        },
+        "limitations": [
+            "This compares total entity occurrence counts only; it does not compare entity types, handles, or block membership.",
+            "Matching counts do not prove coordinate, geometry, property, visibility, or source-entity equivalence.",
+            "No OCS/WCS transforms, units, INSERT expansion, lengths, areas, volumes, BOQ, or engineering conclusions are computed.",
+            "A trusted CAD application review remains required before engineering use.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Compare total entity counts from matching LibreDWG and ACadSharp reports."
+    )
+    parser.add_argument("libredwg_audit_json", help="Output from mehr-ai-studio-dwg-json-audit")
+    parser.add_argument("acadsharp_probe_json", help="JSON output from AcadSharpProbe")
+    parser.add_argument("--output", help="Optional separate output report path")
+    args = parser.parse_args()
+    try:
+        report = compare_parser_inventories(
+            _load_report(args.libredwg_audit_json),
+            _load_report(args.acadsharp_probe_json),
+        )
+    except (OSError, ValueError, TypeError) as exc:
+        parser.exit(2, f"DWG cross-parser comparison failed: {exc}\n")
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output:
+        output = Path(args.output)
+        inputs = [Path(args.libredwg_audit_json), Path(args.acadsharp_probe_json)]
+        try:
+            if any(
+                output.resolve() == item.resolve()
+                or (output.exists() and item.exists() and output.samefile(item))
+                for item in inputs
+            ):
+                parser.error("--output must not overwrite either input report")
+        except OSError as exc:
+            parser.error(f"could not validate output path: {exc}")
+        output.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

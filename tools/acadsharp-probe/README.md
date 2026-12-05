@@ -1,0 +1,65 @@
+# ACadSharp DWG cross-parser probe
+
+This optional .NET 10 command-line probe reads a DWG through the MIT-licensed
+ACadSharp library and emits a deterministic JSON inventory of block records
+and entity-type occurrence counts. It is intended as an independent comparison
+source for MEHR's LibreDWG JSON intake; it is not the production parser.
+
+## Run
+
+```bash
+dotnet run --project tools/acadsharp-probe -- path/to/drawing.dwg > acadsharp-report.json
+mehr-ai-studio-dwg-json-audit path/to/libredwg-export.json --source-dwg path/to/drawing.dwg --output libredwg-audit.json
+mehr-ai-studio-dwg-cross-parser libredwg-audit.json acadsharp-report.json
+```
+
+The ACadSharp report includes the input DWG SHA-256 and parser assembly
+version. Schema v2 also emits bounded (10,000 maximum) raw parser-native geometry
+samples for LINE, ARC, and CIRCLE entities, with block, handle, and layer metadata.
+These coordinates are explicitly marked OCS/WCS and drawing-unit unverified; they
+are not normalized engineering coordinates. Non-finite geometry is excluded and
+counted. The LibreDWG audit report separately records the JSON export SHA-256
+and, when `--source-dwg` is supplied, the original DWG SHA-256. The comparison
+command requires that original-DWG fingerprint and rejects reports whose
+source-DWG SHA-256 values differ. The JSON export hash is never compared to the
+binary DWG hash. The comparison checks only LibreDWG's entity-record count
+against ACadSharp's summed block entity occurrence count and reports the delta.
+The original DWG path is an operator-supplied association; the recommended
+workflow is to generate the LibreDWG JSON export from that same DWG immediately
+before running the audit.
+
+## One-command Windows validation
+
+From the repository root, run:
+
+```powershell
+.\scripts\compare-dwg-parsers.ps1 -DwgPath "C:\drawings\sample.dwg"
+```
+
+The wrapper exports JSON from the supplied DWG with `dwgread`, records the
+same original DWG fingerprint in the audit report, runs ACadSharp against that
+same binary, then compares the reports. It requires LibreDWG's `dwgread` on
+PATH, .NET 10, and the project's Python dependencies installed (or Python on
+PATH). It refuses to overwrite existing report files in the selected output
+directory. The wrapper has not yet been executed on the operator's Windows
+machine.
+
+## Interpretation limits
+
+- Block entity occurrences are grouped by block definition; they are not a
+  count of unique source objects and do not represent fully expanded INSERT
+  instances.
+- The comparison is a coarse structural cross-parser check only. It does not
+  compare entity types, handles, block membership, coordinates, or properties.
+- Matching entity counts do not prove that geometry, OCS/WCS transforms,
+  visibility, attributes, or source completeness are correct.
+- This probe does not calculate lengths, areas, volumes, units, quantities,
+  or BOQ.
+- A successful read is parser evidence only. Compare the same file against a
+  trusted CAD application before enabling engineering calculations.
+
+## License and reuse
+
+ACadSharp is a separate dependency under the MIT license. Its copyright and
+license notices must be retained when redistributing the dependency. The probe
+is MEHR integration code and does not copy ACadSharp source files.

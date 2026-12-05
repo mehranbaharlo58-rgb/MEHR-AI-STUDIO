@@ -32,8 +32,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Syntax-check PowerShell real-DWG wrapper
+        shell: pwsh
+        run: |
+          $script = Get-Content scripts/compare-dwg-parsers.ps1 -Raw
+          [void][scriptblock]::Create($script)
+          Write-Output "PowerShell wrapper syntax OK"
       - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,cad-dxf]"
       - run: ruff check src tests
       - run: pytest -q
       - run: python -m build
@@ -41,10 +50,22 @@ jobs:
         run: |
           python -m venv .venv-smoke
           .venv-smoke/bin/python -m pip install dist/*.whl
+      - name: Check installed DXF probe command
+        run: .venv-smoke/bin/mehr-ai-studio-dxf-probe --help
+      - name: Build independent ACadSharp DWG probe
+        run: dotnet build tools/acadsharp-probe/AcadSharpProbe.csproj --configuration Release
+      - name: Smoke-test ACadSharp probe
+        run: dotnet run --project tools/acadsharp-probe/AcadSharpProbe.csproj --configuration Release --no-build -- --version
       - name: Run installed console command
         run: .venv-smoke/bin/mehr-ai-studio-check
       - name: Run installed module check
         run: .venv-smoke/bin/python -m mehr_ai_studio.selfcheck
+      - name: Check installed DWG JSON audit command
+        run: .venv-smoke/bin/mehr-ai-studio-dwg-json-audit --help
+      - name: Check installed native DWG intake command
+        run: .venv-smoke/bin/mehr-ai-studio-dwg-intake --help
+      - name: Check installed DWG cross-parser command
+        run: .venv-smoke/bin/mehr-ai-studio-dwg-cross-parser --help
       - name: Upload installable distributions
         uses: actions/upload-artifact@v4
         with:
