@@ -332,3 +332,22 @@ def test_rejects_invalid_input_and_diagnostic_limit():
         extract_geometry_records([], diagnostic_limit=-1)
     with pytest.raises(ValueError, match="record_limit"):
         extract_geometry_records([], record_limit=-1)
+
+
+
+def test_lwpolyline_empty_bulges_with_synthetic_flag_stays_partial():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [5.0, 0.0]],
+        "bulges": [],
+        "num_bulges": 0,
+        "flag": 512,
+        "flag_is_synthetic": True,
+    }])
+    record = result["records"][0]
+    geometry = record["geometry"]
+
+    assert geometry["effective_bulges"] is None
+    assert geometry["segments"] is None
+    assert geometry["bulge_alignment_status"] == "count_differs_from_vertices_unverified"
+    assert record["geometry_status"] == "partial_curve_metadata"
