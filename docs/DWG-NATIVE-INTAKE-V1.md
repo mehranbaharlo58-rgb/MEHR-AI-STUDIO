@@ -86,3 +86,17 @@ This is the next local validation bridge for the previously exported
 primitive extractor matches the actual LibreDWG 0.15.9511 JSON schema. The
 command intentionally does not calculate lengths, areas, angles, volumes, or
 BOQ quantities.
+
+
+For the existing operator export on Windows, the repository includes
+`scripts/audit-real-dwg-json.ps1`. From the repository root, run:
+
+```powershell
+.\scripts\audit-real-dwg-json.ps1
+```
+
+The wrapper defaults to
+`C:\MEHR-DWG-AI-PREVIEW\1401-04-09.json`, temporarily sets
+`PYTHONPATH` to this repository's `src` directory, invokes the standard-library
+audit module, and restores the prior environment variable in a `finally`
+block. It writes the report beside the source JSON and prints the key counts.
