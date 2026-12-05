@@ -339,3 +339,20 @@ not interpreted.
 This is relationship metadata for a future renderer and engineering IR. It
 does not prove that the source drawing's layer state is fully represented or
 that geometry has been transformed into WCS.
+
+
+## Serialized INSERT transform audit (2026-12-05)
+
+The JSON audit now reports `insert_transform_audit` using the serialized
+LibreDWG INSERT fields `ins_pt`, `scale`, `rotation`, optional
+`extrusion`, and the target BLOCK_HEADER `base_pt`. The resulting
+4x4 affine matrix maps block-local coordinates into the containing coordinate
+system. Rotation is consumed as the LibreDWG internal radian value.
+
+Missing references, duplicate handles, missing fields, and malformed numeric
+values are reported; they are never replaced with an identity transform.
+Nested transform composition and geometry expansion are not performed by this
+audit. It does not infer entity-specific OCS/WCS semantics, convert units, or
+calculate engineering quantities. Matrices are transform evidence only and
+must be reconciled against an actual DWG and an independent CAD implementation
+before being used for engineering output.
