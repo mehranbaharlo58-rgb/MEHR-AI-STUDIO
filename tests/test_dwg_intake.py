@@ -321,3 +321,45 @@ def test_native_dwg_intake_cli_refuses_to_overwrite_source(tmp_path, monkeypatch
 
     assert exc.value.code == 2
     assert source.read_bytes() == original
+
+
+def test_preserves_known_libredwg_subclass_chain_without_losing_values(
+    tmp_path, monkeypatch
+):
+    source = _source(tmp_path / "subclass-chain.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+    raw = (
+        '{"FILEHEADER":{"version":"AC1027"},"HEADER":{},'
+        '"OBJECTS":[{"entity":"CIRCLE","_subclass":"AcDbEntity",'
+        '"_subclass":"AcDbCircle","center":[1,2,0],"radius":3}]}'
+    )
+
+    def emit(command, **_kwargs):
+        Path(command[command.index("-o") + 1]).write_text(raw, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", emit)
+    result = dwg_intake.analyze_dwg_file(source)
+
+    assert result["ok"] is True
+    assert result["geometry_inventory"]["extracted_record_count"] == 1
+    parsed = json.loads(raw, object_pairs_hook=dwg_intake._libredwg_object_pairs)
+    assert parsed["OBJECTS"][0]["_subclass"] == ["AcDbEntity", "AcDbCircle"]
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ('{"_subclass":"AcDbEntity","_subclass":"AcDbCircle"}', ["AcDbEntity", "AcDbCircle"]),
+        ('{"_subclass":"AcDbEntity","_subclass":"NotACadClass"}', "unsupported subclass chain"),
+        ('{"_subclass":"AcDbEntity","_subclass":"AcDbCircle","_subclass":"AcDbLine"}', "duplicate JSON object key"),
+        ('{"name":"a","name":"b"}', "duplicate JSON object key"),
+    ],
+)
+def test_libredwg_pair_hook_only_accepts_known_subclass_duplicate(raw, expected):
+    if isinstance(expected, list):
+        parsed = json.loads(raw, object_pairs_hook=dwg_intake._libredwg_object_pairs)
+        assert parsed["_subclass"] == expected
+    else:
+        with pytest.raises(ValueError, match=expected):
+            json.loads(raw, object_pairs_hook=dwg_intake._libredwg_object_pairs)
