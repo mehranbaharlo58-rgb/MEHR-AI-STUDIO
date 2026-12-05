@@ -7,7 +7,8 @@ from mehr_ai_studio.realtime.livekit_tokens import LiveKitTokenIssuer
 
 
 def test_issues_room_scoped_short_lived_token_with_explicit_grants():
-    issuer = LiveKitTokenIssuer("test-api-key", "test-api-secret", ttl_seconds=180)
+    test_secret = "test-api-secret-0123456789-abcdef"
+    issuer = LiveKitTokenIssuer("test-api-key", test_secret, ttl_seconds=180)
 
     token = issuer.issue(
         room="session_123",
@@ -18,7 +19,7 @@ def test_issues_room_scoped_short_lived_token_with_explicit_grants():
     )
     claims = jwt.decode(
         token,
-        "test-api-secret",
+        test_secret,
         algorithms=["HS256"],
         options={"verify_exp": False, "verify_nbf": False},
     )
