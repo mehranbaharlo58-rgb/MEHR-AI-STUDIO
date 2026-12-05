@@ -79,6 +79,10 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     if size <= 0:
         raise ValueError("JSON export is empty")
     raw = source.read_bytes()
+    if len(raw) > MAX_JSON_AUDIT_BYTES:
+        raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
+    if source.stat().st_size != len(raw):
+        raise ValueError("JSON export changed while it was being read")
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
