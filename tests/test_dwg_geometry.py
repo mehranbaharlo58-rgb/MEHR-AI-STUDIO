@@ -313,7 +313,6 @@ def test_lwpolyline_bulge_status_counts_include_records_outside_preview():
     objects.append({
         "entity": "LWPOLYLINE",
         "points": [[0.0, 0.0], [1.0, 0.0]],
-        "flag": 0,
     })
 
     result = extract_geometry_records(objects, record_limit=2)
