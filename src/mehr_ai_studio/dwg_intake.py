@@ -284,13 +284,13 @@ def analyze_dwg_file(
 
     inventory = _summarize_json(parsed)
     handle_audit = audit_handle_references(parsed)
-    geometry_result = extract_geometry_records(parsed["OBJECTS"])
+    geometry_result = extract_geometry_records(parsed["OBJECTS"], record_limit=5)
     geometry_inventory = {
         key: value
         for key, value in geometry_result.items()
         if key != "records"
     }
-    geometry_inventory["preview_records"] = geometry_result["records"][:5]
+    geometry_inventory["preview_records"] = geometry_result["records"]
     return {
         "ok": True,
         "analysis_type": "dwg_native_parser_intake",
