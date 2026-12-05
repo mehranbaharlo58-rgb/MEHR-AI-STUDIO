@@ -309,3 +309,13 @@ non-finite/invalid values. The new derived segment output has not yet been
 run against the operator's real JSON export or reconciled against an
 independent CAD viewer.
 
+
+
+
+## Integrated BLOCK/INSERT topology audit (2026-12-05)
+
+The existing JSON audit command now includes `block_insert_graph_audit`, produced by `audit_block_insert_graph()`. The section reports BLOCK_HEADER and INSERT counts, resolved INSERT-to-BLOCK_HEADER references, nested INSERT membership edges, unresolved or ambiguous targets, unresolved block members, detected directed cycles, and graph-depth-limit hits.
+
+The topology audit is deliberately non-geometric. It does not expand block geometry, apply insertion matrices, resolve OCS/WCS coordinate systems, convert drawing units, or calculate quantities. Its output explicitly records `geometry_expansion_performed: false`, `transforms_applied: false`, and `coordinate_space: not_computed`.
+
+The main JSON audit includes this section alongside the existing handle and geometry inventories. Integration tests exercise nested block membership and cycle reporting through the public `audit_dwg_json_file()` entry point. This is structural evidence only; it is not proof of correct transformed geometry or engineering takeoff.
