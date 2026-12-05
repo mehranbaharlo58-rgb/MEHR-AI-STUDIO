@@ -268,13 +268,17 @@ def analyze_dwg_file(
         if output_size > MAX_JSON_BYTES:
             raise DWGAnalysisError("LibreDWG JSON output exceeds the intake limit.")
         try:
+            raw_json = output_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
+        try:
             parsed = json.loads(
-                output_path.read_text(encoding="utf-8"),
+                raw_json,
                 parse_constant=_reject_json_constant,
                 object_pairs_hook=_unique_object_pairs,
             )
-        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
-            raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
+        except ValueError as exc:
+            raise DWGAnalysisError(f"LibreDWG output failed strict JSON validation: {exc}") from exc
 
     inventory = _summarize_json(parsed)
     handle_audit = audit_handle_references(parsed)
