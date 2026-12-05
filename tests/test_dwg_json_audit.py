@@ -50,7 +50,7 @@ def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_pat
         "count_differs_from_vertices_unverified": 1,
     }
     assert report["supported_field_shapes"]["points"] == {"array:nested": 1}
-    assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
+    assert report["supported_field_shapes"] == {}
     assert len(report["geometry_previews"]) == 2
     assert report["handle_audit"]["unresolved_handle_reference_count"] == 0
     assert report["layer_audit"]["layer_record_count"] == 1
