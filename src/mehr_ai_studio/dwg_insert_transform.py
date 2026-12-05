@@ -133,3 +133,82 @@ def transform_point(matrix: Matrix4, point: Any) -> list[float]:
     if not all(math.isfinite(value) for value in result):
         raise CoordinateTransformError("transformed point is not finite")
     return result
+
+
+
+def build_minsert_cell_matrix(
+    insertion_point: Any,
+    scale: Any,
+    rotation_rad: Any,
+    block_base_point: Any,
+    *,
+    row: int,
+    column: int,
+    row_spacing: Any,
+    column_spacing: Any,
+    extrusion: Any = None,
+) -> Matrix4:
+    """Build one MINSERT cell transform; spacing is rotated but not scaled."""
+    for value, field in ((row, "row"), (column, "column")):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise CoordinateTransformError(f"{field} index must be a non-negative integer")
+    row_step = _finite_number(row_spacing, "row_spacing")
+    column_step = _finite_number(column_spacing, "column_spacing")
+    offset = [column * column_step, row * row_step, 0.0]
+    if not all(math.isfinite(value) for value in offset):
+        raise CoordinateTransformError("MINSERT array offset overflowed")
+
+    # INSERT base transform is T(ins) * OCS * R * S * T(-base).
+    # MINSERT cell spacing belongs in the rotated, unscaled frame:
+    # T(ins) * OCS * R * T(offset) * S * T(-base).
+    base = build_insert_matrix(
+        insertion_point=insertion_point,
+        scale=scale,
+        rotation_rad=rotation_rad,
+        block_base_point=block_base_point,
+        extrusion=extrusion,
+    )
+    scales = _finite_vector(scale, "scale", (3,))
+    angle = _finite_number(rotation_rad, "rotation_rad")
+    basis = ocs_basis(extrusion)
+    c, s = math.cos(angle), math.sin(angle)
+    rotation = [
+        [c, -s, 0.0, 0.0],
+        [s, c, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    orientation = [
+        [basis["x_axis"][0], basis["y_axis"][0], basis["z_axis"][0], 0.0],
+        [basis["x_axis"][1], basis["y_axis"][1], basis["z_axis"][1], 0.0],
+        [basis["x_axis"][2], basis["y_axis"][2], basis["z_axis"][2], 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    array_translation = _identity()
+    array_translation[0][3], array_translation[1][3], array_translation[2][3] = offset
+    scaling = [
+        [scales[0], 0.0, 0.0, 0.0],
+        [0.0, scales[1], 0.0, 0.0],
+        [0.0, 0.0, scales[2], 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    base_values = _finite_vector(block_base_point, "block_base_point", (3,))
+    base_translation = _identity()
+    base_translation[0][3], base_translation[1][3], base_translation[2][3] = (
+        -base_values[0], -base_values[1], -base_values[2]
+    )
+    origin = _finite_vector(insertion_point, "insertion_point", (2, 3))
+    if len(origin) == 2:
+        origin.append(0.0)
+    world_origin = ocs_to_wcs(origin, extrusion)
+    translation = _identity()
+    translation[0][3], translation[1][3], translation[2][3] = world_origin
+
+    result = _multiply(translation, orientation)
+    result = _multiply(result, rotation)
+    result = _multiply(result, array_translation)
+    result = _multiply(result, scaling)
+    result = _multiply(result, base_translation)
+    # Keep the reference base matrix calculation exercised for finite checks.
+    _validate_matrix(base, "base")
+    return result
