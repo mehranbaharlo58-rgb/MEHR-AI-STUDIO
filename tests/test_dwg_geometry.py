@@ -196,8 +196,51 @@ def test_ignores_structural_objects_and_malformed_non_dict_records():
     assert result["diagnostic_count"] == 0
 
 
+def test_record_previews_are_bounded_while_counts_remain_complete():
+    objects = [
+        {"entity": "POINT", "x": index, "y": index}
+        for index in range(250)
+    ]
+
+    result = extract_geometry_records(objects, record_limit=7)
+
+    assert result["extracted_record_count"] == 250
+    assert result["extracted_type_counts"] == {"POINT": 250}
+    assert result["record_preview_limit"] == 7
+    assert result["record_preview_truncated"] is True
+    assert len(result["records"]) == 7
+
+
+def test_lwpolyline_bulge_status_counts_include_records_outside_preview():
+    objects = [
+        {
+            "entity": "LWPOLYLINE",
+            "points": [[0.0, 0.0], [1.0, 0.0]],
+            "bulges": [0.0, 0.0],
+            "flag": 0,
+        }
+        for _ in range(8)
+    ]
+    objects.append({
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [1.0, 0.0]],
+        "flag": 0,
+    })
+
+    result = extract_geometry_records(objects, record_limit=2)
+
+    assert len(result["records"]) == 2
+    assert result["record_preview_truncated"] is True
+    assert result["lwpolyline_bulge_status_counts"] == {
+        "count_matches_vertices": 8,
+        "unavailable": 1,
+    }
+
+
 def test_rejects_invalid_input_and_diagnostic_limit():
     with pytest.raises(TypeError, match="objects must be a list"):
         extract_geometry_records({})
     with pytest.raises(ValueError, match="diagnostic_limit"):
         extract_geometry_records([], diagnostic_limit=-1)
+    with pytest.raises(ValueError, match="record_limit"):
+        extract_geometry_records([], record_limit=-1)
