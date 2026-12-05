@@ -1,6 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using ACadSharp.Entities;
 using ACadSharp.IO;
+using CSMath;
+
+const int GeometrySampleLimit = 10000;
+
+static object Point(XYZ value) => new { x = value.X, y = value.Y, z = value.Z };
+static bool Finite(XYZ value) =>
+    double.IsFinite(value.X) && double.IsFinite(value.Y) && double.IsFinite(value.Z);
 
 if (args.Length == 1 && args[0] == "--version")
 {
@@ -48,9 +56,89 @@ try
         })
         .ToArray();
 
+    var geometrySamples = new List<object>();
+    var geometryCandidateCount = 0;
+    var invalidGeometryCount = 0;
+
+    foreach (var block in document.BlockRecords.OrderBy(block => block.Name, StringComparer.Ordinal))
+    {
+        foreach (var entity in block.Entities)
+        {
+            object? geometry = null;
+            switch (entity)
+            {
+                case Line line:
+                    geometryCandidateCount++;
+                    if (Finite(line.StartPoint) && Finite(line.EndPoint) && Finite(line.Normal))
+                    {
+                        geometry = new
+                        {
+                            kind = "LINE",
+                            start = Point(line.StartPoint),
+                            end = Point(line.EndPoint),
+                            normal = Point(line.Normal)
+                        };
+                    }
+                    break;
+
+                case Arc arc:
+                    geometryCandidateCount++;
+                    if (Finite(arc.Center) && Finite(arc.Normal) &&
+                        double.IsFinite(arc.Radius) && double.IsFinite(arc.StartAngle) &&
+                        double.IsFinite(arc.EndAngle))
+                    {
+                        geometry = new
+                        {
+                            kind = "ARC",
+                            center = Point(arc.Center),
+                            normal = Point(arc.Normal),
+                            radius = arc.Radius,
+                            startAngleRadians = arc.StartAngle,
+                            endAngleRadians = arc.EndAngle
+                        };
+                    }
+                    break;
+
+                case Circle circle:
+                    geometryCandidateCount++;
+                    if (Finite(circle.Center) && Finite(circle.Normal) && double.IsFinite(circle.Radius))
+                    {
+                        geometry = new
+                        {
+                            kind = "CIRCLE",
+                            center = Point(circle.Center),
+                            normal = Point(circle.Normal),
+                            radius = circle.Radius
+                        };
+                    }
+                    break;
+            }
+
+            if (geometry is null)
+            {
+                if (entity is Line or Arc or Circle)
+                    invalidGeometryCount++;
+                continue;
+            }
+
+            if (geometrySamples.Count < GeometrySampleLimit)
+            {
+                geometrySamples.Add(new
+                {
+                    block = block.Name,
+                    handle = entity.Handle.ToString("X"),
+                    entityType = entity.GetType().Name,
+                    layer = entity.Layer?.Name,
+                    coordinateSemantics = "parser_native_coordinates_unverified_ocs_wcs_and_units",
+                    geometry
+                });
+            }
+        }
+    }
+
     var report = new
     {
-        schema = "mehr-acadsharp-probe-v1",
+        schema = "mehr-acadsharp-probe-v2",
         parser = "ACadSharp",
         parserVersion = typeof(DwgReader).Assembly.GetName().Version?.ToString() ?? "unknown",
         source = new
@@ -60,7 +148,18 @@ try
         },
         blockRecordCount = blocks.Length,
         blockEntityOccurrenceCount = blocks.Sum(block => block.entityOccurrenceCount),
-        blocks
+        blocks,
+        geometry = new
+        {
+            supportedKinds = new[] { "LINE", "ARC", "CIRCLE" },
+            candidateCount = geometryCandidateCount,
+            validSampleCount = geometrySamples.Count,
+            sampleLimit = GeometrySampleLimit,
+            truncated = geometryCandidateCount > geometrySamples.Count + invalidGeometryCount,
+            invalidGeometryCount,
+            coordinateSemantics = "parser_native_coordinates_unverified_ocs_wcs_and_units",
+            samples = geometrySamples
+        }
     };
 
     Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions
