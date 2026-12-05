@@ -509,3 +509,11 @@ arrays. For example, a serializer field containing both nested coordinate
 arrays and strings is reported as `array:mixed[nested,str]`, rather than being
 classified only from its first element. This is diagnostic schema evidence;
 it does not coerce, repair, or accept malformed geometry values.
+
+
+The audit discovers serializer field names dynamically from all records with a
+string-valued `entity` field and from `BLOCK_HEADER` records, in addition to
+its curated field catalogue. This avoids silently missing version- or
+entity-specific fields. The output catalogue is capped at 512 names; the
+report's `omitted_field_shape_name_count` reports names excluded by that cap.
+Field-shape discovery is diagnostic only and does not imply semantic support.
