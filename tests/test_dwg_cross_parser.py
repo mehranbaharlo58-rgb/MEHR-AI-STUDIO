@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pytest
 
 from mehr_ai_studio.dwg_cross_parser import compare_parser_inventories
