@@ -54,12 +54,25 @@ def _reject_json_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON constant: {value}")
 
 
-def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+def _libredwg_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Preserve LibreDWG's known two-level subclass chain; reject other duplicates."""
     result: dict[str, Any] = {}
     for key, value in pairs:
-        if key in result:
+        if key not in result:
+            result[key] = value
+            continue
+        if key != "_subclass":
             raise ValueError(f"duplicate JSON object key: {key}")
-        result[key] = value
+        previous = result[key]
+        if (
+            not isinstance(previous, str)
+            or not isinstance(value, str)
+            or previous not in {"AcDbEntity", "AcDbPlotSettings"}
+            or not value.startswith("AcDb")
+            or value == previous
+        ):
+            raise ValueError("duplicate JSON object key: _subclass (unsupported subclass chain)")
+        result[key] = [previous, value]
     return result
 
 
@@ -277,7 +290,7 @@ def analyze_dwg_file(
             parsed = json.loads(
                 raw_json,
                 parse_constant=_reject_json_constant,
-                object_pairs_hook=_unique_object_pairs,
+                object_pairs_hook=_libredwg_object_pairs,
             )
         except (ValueError, RecursionError) as exc:
             raise DWGAnalysisError(f"LibreDWG output is not valid UTF-8 JSON (strict JSON validation): {exc}") from exc
