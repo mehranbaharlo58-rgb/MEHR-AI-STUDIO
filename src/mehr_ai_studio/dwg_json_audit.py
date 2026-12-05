@@ -20,6 +20,7 @@ from .dwg_insert_audit import audit_insert_transforms
 from .dwg_intake import _summarize_json
 from .dwg_layers import audit_layer_references
 from .dwg_nested_transforms import audit_nested_insert_transforms
+from .dwg_nested_line_geometry import audit_nested_line_geometry
 
 MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024
 
@@ -118,6 +119,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     layers = audit_layer_references(parsed)
     insert_transforms = audit_insert_transforms(parsed, preview_limit=preview_limit)
     nested_transforms = audit_nested_insert_transforms(parsed)
+    nested_line_geometry = audit_nested_line_geometry(parsed)
     polylines = [
         item for item in geometry["records"]
         if item["entity_type"] == "LWPOLYLINE"
@@ -137,6 +139,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         "block_insert_graph_audit": block_graph,
         "insert_transform_audit": insert_transforms,
         "nested_insert_transform_audit": nested_transforms,
+        "nested_line_geometry_audit": nested_line_geometry,
         "layer_audit": layers,
         "handle_audit": {
             key: value for key, value in handles.items()
@@ -152,7 +155,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
         "limitations": [
             "This audits an existing JSON export; it does not prove source DWG entity completeness.",
-            "Entity coordinate semantics and drawing units remain unverified; nested INSERT transform paths are composed, but primitive geometry is not expanded.",
+            "Entity coordinate semantics and drawing units remain unverified; nested LINE geometry expansion is disabled pending external coordinate validation.",
             "Bulge arrays are never padded, aligned, or inferred; planar segments are derived only when vertex, bulge, and closed-flag metadata are complete.",
             "No lengths, areas, volumes, BOQ, or engineering conclusions are calculated.",
         ],
