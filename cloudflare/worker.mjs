@@ -19,7 +19,12 @@ function json(data, status, cors = {}) {
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  if (!origin || origin !== env.ALLOWED_ORIGIN) return null;
+
+  // Direct navigation and server-to-server requests may have no Origin.
+  // CORS is enforced only when a browser supplies an Origin header.
+  if (!origin) return {};
+  if (origin !== env.ALLOWED_ORIGIN) return null;
+
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -118,11 +123,26 @@ function extractText(result) {
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
-    if (!cors) return json({ ok: false, error: "origin_not_allowed" }, 403);
+    if (cors === null) return json({ ok: false, error: "origin_not_allowed" }, 403);
 
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
+    }
+
+    // The Worker is an API, not the web application. Give direct visitors
+    // a useful service descriptor instead of a CORS error or an empty page.
+    if (url.pathname === "/" && request.method === "GET") {
+      return json({
+        ok: true,
+        service: "MEHR AI STUDIO API",
+        status: "online",
+        endpoints: {
+          health: "GET /api/health (owner token required)",
+          generate: "POST /api/generate (owner token required)",
+        },
+        web_app: "https://mehranbaharlo58-rgb.github.io/",
+      }, 200, cors);
     }
 
     if (url.pathname === "/api/health" && request.method === "GET") {
