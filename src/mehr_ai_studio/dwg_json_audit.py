@@ -76,15 +76,25 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         or not 0 <= preview_limit <= 20
     ):
         raise ValueError("preview_limit must be between 0 and 20")
-    size = source.stat().st_size
+    before = source.stat()
+    size = before.st_size
     if size > MAX_JSON_AUDIT_BYTES:
         raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
     if size <= 0:
         raise ValueError("JSON export is empty")
     raw = source.read_bytes()
+    after = source.stat()
     if len(raw) > MAX_JSON_AUDIT_BYTES:
         raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
-    if source.stat().st_size != len(raw):
+    identity_before = (
+        before.st_dev, before.st_ino, before.st_size,
+        before.st_mtime_ns, before.st_ctime_ns,
+    )
+    identity_after = (
+        after.st_dev, after.st_ino, after.st_size,
+        after.st_mtime_ns, after.st_ctime_ns,
+    )
+    if identity_before != identity_after or len(raw) != size:
         raise ValueError("JSON export changed while it was being read")
     try:
         parsed = json.loads(raw.decode("utf-8"))
