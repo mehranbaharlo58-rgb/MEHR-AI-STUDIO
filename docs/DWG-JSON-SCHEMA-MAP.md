@@ -162,3 +162,45 @@ These details were read from the upstream `master` branch on 2026-12-04.
 They remain provisional until the exact LibreDWG binary/parser revision is
 pinned and fixtures are captured from actual DWG files. No OCS/WCS conversion,
 nested block transform, unit conversion, or BOQ calculation is claimed.
+
+## Real-DWG nested INSERT investigation — evidence and implementation gate (2026-12-05)
+
+A real AC1027 drawing export supplied for the MEHR review produced the following trace:
+
+- INSERT handle `11182` is in Model_Space (the JSON record omits `ownerhandle`; membership evidence is the Model_Space `entities` collection).
+- INSERT `11182` references BLOCK_HEADER handle `1386` (`qwerttt-flat-2`), whose base point is the origin and whose member collection contains 53 records, including nested INSERT `1388`.
+- INSERT `11182` has insertion point approximately `[3072.8680440852709, 1118.5854186027759, 0]`, uniform scale approximately `0.92134899159896122`, rotation `pi`, and extrusion `[0,0,1]`.
+- The target BLOCK_HEADER referenced by INSERT `1388`, its base point, and its complete member list were not included in the captured audit. Therefore the full nested world transform and final child geometry cannot yet be calculated or verified.
+
+A previous real record (INSERT `6796`) referenced block `1352` with scale `[-0.92134899159896122, 0.92134899159896122, 0.92134899159896122]`, rotation `pi/2`, and extrusion +Z. A planar candidate transform preserved tested LINE lengths to floating-point tolerance and the corresponding LWPOLYLINE bulge-derived arc center/radius calculations were internally consistent. These are algebraic checks on one planar case, not an independent AutoCAD comparison and not proof of general OCS/WCS correctness.
+
+### Transform contract to implement and test
+
+Use one explicit matrix convention throughout. With column vectors, each block-reference local transform must account for all of the following, without silently dropping any term:
+
+1. referenced BLOCK_HEADER base point;
+2. INSERT X/Y/Z scale, including negative and non-uniform values;
+3. INSERT rotation;
+4. extrusion-derived OCS basis and coordinate conversion;
+5. insertion point in the correct coordinate system.
+
+For a nested reference, compose transforms in parent-to-child order: the child's local transform is applied first to its block-local point, then the accumulated parent transform maps that result outward. Under the column-vector convention this is expressed as `M_world_child = M_world_parent * M_parent_child`. The precise construction/order of the INSERT-local matrix must be pinned against the installed LibreDWG source revision and checked against a trusted CAD result before it is treated as authoritative.
+
+### Required regression cases before enabling block rendering
+
+- identity INSERT with zero base point;
+- non-zero block base point;
+- rotation with uniform scale;
+- non-uniform scale;
+- one negative scale axis (reflection);
+- extrusion +Z and at least one non-default extrusion requiring an arbitrary OCS basis;
+- two-level and three-level nested INSERT composition;
+- nested INSERT with different base points at each level;
+- missing BLOCK_HEADER target, duplicate target handle, and cyclic block reference;
+- MINSERT row/column spacing if the parser exposes MINSERT records;
+- independent comparison of transformed control points/extents against a trusted CAD viewer.
+
+The resolver must emit provenance for every transform edge (INSERT handle, target block handle, base point, scale, rotation, extrusion, matrix), and explicit diagnostics for unresolved targets, cycles, unsupported cases, and recursion limits. It must not substitute identity transforms for missing data.
+
+**Gate status:** nested INSERT expansion, general OCS/WCS conversion, and trusted-CAD reconciliation remain NOT VERIFIED. The evidence above narrows the next data-collection step but does not close the gate.
+
