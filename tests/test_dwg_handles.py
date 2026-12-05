@@ -193,3 +193,48 @@ def test_block_member_reference_vector_preserves_unresolved_handles():
     assert result["unresolved_handle_reference_count"] == 1
     assert result["unresolved_handle_references"][0]["target_handle"] == "C9"
     assert result["unresolved_handle_references"][0]["field"] == "entities[1]"
+
+
+def test_handle_audit_bounds_reference_previews_without_losing_counts():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {
+                "entity": "LINE",
+                "handle": [0, 1, index + 1],
+                "layer": [5, 1, 999999, 999999],
+            }
+            for index in range(600)
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 600
+    assert result["unresolved_handle_reference_count"] == 600
+    assert len(result["handle_references"]) == 500
+    assert result["handle_reference_list_truncated"] is True
+    assert len(result["unresolved_handle_references"]) == 200
+    assert result["unresolved_reference_list_truncated"] is True
+
+
+def test_handle_audit_uses_iterative_walk_for_deep_nested_json():
+    nested = {}
+    cursor = nested
+    for _ in range(1500):
+        child = {}
+        cursor["child"] = child
+        cursor = child
+    cursor["layer"] = [5, 1, 999, 999]
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"entity": "LINE", "handle": [0, 1, 16], "metadata": nested},
+        ],
+    }
+
+    result = audit_handle_references(payload)
+
+    assert result["handle_reference_count"] == 1
+    assert result["unresolved_handle_reference_count"] == 1
+    assert result["unresolved_handle_references"][0]["target_handle"] == "F423F"
