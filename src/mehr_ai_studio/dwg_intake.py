@@ -39,6 +39,8 @@ def _declared_insunits_name(raw_value: Any) -> str | None:
     if isinstance(raw_value, bool) or not isinstance(raw_value, int):
         return None
     return _INSUNITS_NAMES.get(raw_value)
+
+
 _REQUIRED_JSON_SECTIONS = ("FILEHEADER", "HEADER", "OBJECTS")
 
 
