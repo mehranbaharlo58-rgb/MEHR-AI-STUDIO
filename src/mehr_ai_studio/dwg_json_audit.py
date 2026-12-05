@@ -59,7 +59,11 @@ def _field_shapes(objects: list[Any]) -> dict[str, dict[str, int]]:
         if not isinstance(record, dict):
             continue
         entity = record.get("entity")
-        if not isinstance(entity, str) or entity not in {"LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE"}:
+        object_kind = record.get("object")
+        if not (
+            entity in {"LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE", "INSERT", "MINSERT"}
+            or object_kind == "BLOCK_HEADER"
+        ):
             continue
         for name in _FIELD_NAMES:
             if name in record:
