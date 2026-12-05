@@ -65,6 +65,8 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
         if handle is None or handle in duplicate_handles:
             continue
         kind = record.get("object") or record.get("entity")
+        if not isinstance(kind, str):
+            continue
         if kind == "BLOCK_HEADER":
             block_headers[handle] = index
         elif kind in {"INSERT", "MINSERT"}:
@@ -119,7 +121,8 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
             member_record = objects[member_index_in_objects]
             if not isinstance(member_record, dict):
                 continue
-            if (member_record.get("entity") or member_record.get("object")) not in {"INSERT", "MINSERT"}:
+            member_kind = member_record.get("entity") or member_record.get("object")
+            if not isinstance(member_kind, str) or member_kind not in {"INSERT", "MINSERT"}:
                 continue
             child_block = resolved_insert_targets.get(member_handle)
             if child_block is None:
