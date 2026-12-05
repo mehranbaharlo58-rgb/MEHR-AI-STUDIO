@@ -70,12 +70,19 @@ def audit_nested_line_geometry(
     nested = audit_nested_insert_transforms(parsed)
     transformed: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
+    diagnostic_count = 0
     seen = 0
+
+    def add_diagnostic(item: dict[str, Any]) -> None:
+        nonlocal diagnostic_count
+        diagnostic_count += 1
+        if len(diagnostics) < max_lines:
+            diagnostics.append(item)
 
     for instance in nested.get("instances", []):
         child_handle = instance["child_block_handle"]
         if child_handle in duplicates:
-            diagnostics.append({
+            add_diagnostic({
                 "child_block_handle": child_handle,
                 "status": "ambiguous_duplicate_block_header",
             })
@@ -85,7 +92,7 @@ def audit_nested_line_geometry(
             continue
         members = block.get("entities")
         if not isinstance(members, list):
-            diagnostics.append({
+            add_diagnostic({
                 "child_block_handle": child_handle,
                 "status": "missing_block_member_list",
             })
@@ -93,14 +100,14 @@ def audit_nested_line_geometry(
         for member_index, raw_member in enumerate(members):
             member_handle = _reference_target(raw_member, version)
             if member_handle is None:
-                diagnostics.append({
+                add_diagnostic({
                     "child_block_handle": child_handle,
                     "member_index": member_index,
                     "status": "malformed_member_reference",
                 })
                 continue
             if member_handle in duplicates:
-                diagnostics.append({
+                add_diagnostic({
                     "child_block_handle": child_handle,
                     "member_handle": member_handle,
                     "status": "ambiguous_duplicate_member",
@@ -115,8 +122,9 @@ def audit_nested_line_geometry(
                     "coordinate_semantics": coordinate_semantics,
                     "nested_line_instance_count": seen,
                     "transformed_lines": transformed,
-                    "diagnostics": diagnostics[:max_lines],
-                    "diagnostics_truncated": len(diagnostics) > max_lines,
+                    "diagnostics": diagnostics,
+                    "diagnostic_count": diagnostic_count,
+                    "diagnostics_truncated": diagnostic_count > len(diagnostics),
                     "geometry_expansion_performed": bool(transformed),
                     "line_instance_limit": max_lines,
                 }
@@ -129,7 +137,7 @@ def audit_nested_line_geometry(
                     coordinate_semantics=coordinate_semantics,
                 )
             except (GeometryTransformError, TypeError, ValueError) as exc:
-                diagnostics.append({
+                add_diagnostic({
                     "root_block_handle": instance["root_block_handle"],
                     "child_block_handle": child_handle,
                     "insert_path": instance["insert_path"],
@@ -152,9 +160,9 @@ def audit_nested_line_geometry(
         "nested_line_instance_count": seen,
         "transformed_line_count": len(transformed),
         "transformed_lines": transformed,
-        "diagnostic_count": len(diagnostics),
-        "diagnostics": diagnostics[:max_lines],
-        "diagnostics_truncated": len(diagnostics) > max_lines,
+        "diagnostic_count": diagnostic_count,
+        "diagnostics": diagnostics,
+        "diagnostics_truncated": diagnostic_count > len(diagnostics),
         "geometry_expansion_performed": bool(transformed),
         "engineering_quantities_calculated": False,
         "line_instance_limit": max_lines,
