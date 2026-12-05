@@ -34,10 +34,6 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
-      - name: Diagnose Ruff import ordering
-        run: |
-          ruff check --select I001 --fix src/mehr_ai_studio/dwg_json_audit.py || true
-          git diff -- src/mehr_ai_studio/dwg_json_audit.py
       - run: ruff check src tests
       - run: pytest -q
       - run: python -m build
