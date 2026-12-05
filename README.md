@@ -131,3 +131,18 @@ The report includes the source SHA-256, structural and handle inventories,
 primitive extraction counts, observed field shapes, LWPOLYLINE bulge-count
 status, and a bounded preview. The input is read-only and limited to 100 MiB.
 This command does not normalize coordinates or calculate engineering quantities.
+
+
+On Windows, run the included PowerShell wrapper from the repository root:
+
+```powershell
+.\scripts\audit-real-dwg-json.ps1
+```
+
+It defaults to the previously exported
+`C:\MEHR-DWG-AI-PREVIEW\1401-04-09.json` and writes a sibling
+`1401-04-09.json.audit.json` report. Override the paths when needed:
+
+```powershell
+.\scripts\audit-real-dwg-json.ps1 -JsonPath "D:\Drawings\sample.json" -OutputPath "D:\Drawings\sample.audit.json"
+```
