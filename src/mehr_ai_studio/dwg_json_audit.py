@@ -257,16 +257,22 @@ def main() -> int:
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         output_path = Path(args.output)
-        source_path = Path(args.json_file)
+        protected_sources = [Path(args.json_file)]
+        if args.source_dwg:
+            protected_sources.append(Path(args.source_dwg))
         try:
-            same_resolved_path = output_path.resolve() == source_path.resolve()
-            same_file = (
+            same_resolved_path = any(
+                output_path.resolve() == source_path.resolve()
+                for source_path in protected_sources
+            )
+            same_file = any(
                 output_path.exists()
                 and source_path.exists()
                 and os.path.samefile(output_path, source_path)
+                for source_path in protected_sources
             )
             if same_resolved_path or same_file:
-                parser.error("--output must not overwrite the source JSON export")
+                parser.error("--output must not overwrite the source JSON export or original DWG")
         except OSError as exc:
             parser.error(f"could not validate output path: {exc}")
         output_path.write_text(rendered + "\n", encoding="utf-8")
