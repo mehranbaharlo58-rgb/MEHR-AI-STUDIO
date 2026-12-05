@@ -53,6 +53,9 @@ def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_pat
     assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
     assert len(report["geometry_previews"]) == 2
     assert report["handle_audit"]["unresolved_handle_reference_count"] == 0
+    assert report["layer_audit"]["layer_record_count"] == 1
+    assert report["layer_audit"]["resolved_entity_count"] == 1
+    assert report["layer_audit"]["layer_entity_counts"] == {"WALLS": 1}
     assert "handle_references" not in report["handle_audit"]
     assert report["limitations"]
     assert "planar segments are derived only when vertex, bulge, and closed-flag metadata are complete" in report["limitations"][2]
