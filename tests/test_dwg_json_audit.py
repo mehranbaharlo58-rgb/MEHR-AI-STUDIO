@@ -55,6 +55,7 @@ def test_audits_existing_realistic_libredwg_json_without_mutating_source(tmp_pat
     assert report["handle_audit"]["unresolved_handle_reference_count"] == 0
     assert "handle_references" not in report["handle_audit"]
     assert report["limitations"]
+    assert "planar segments are derived only when vertex, bulge, and closed-flag metadata are complete" in report["limitations"][2]
 
 
 def test_audit_rejects_missing_empty_invalid_and_bad_preview_limit(tmp_path):
