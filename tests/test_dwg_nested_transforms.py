@@ -80,3 +80,17 @@ def test_rejects_invalid_limits():
         audit_nested_insert_transforms({"OBJECTS": []}, max_depth=0)
     with pytest.raises(ValueError):
         audit_nested_insert_transforms({"OBJECTS": []}, max_instances=0)
+
+
+def test_caps_stored_diagnostics_but_preserves_total_count():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "entities": [[999, 1, 0x999, 0x999] for _ in range(25)]},
+        ],
+    }
+    result = audit_nested_insert_transforms(payload, max_instances=3)
+    assert result["diagnostic_count"] == 25
+    assert len(result["diagnostics"]) == 3
+    assert result["diagnostics_truncated"] is True
