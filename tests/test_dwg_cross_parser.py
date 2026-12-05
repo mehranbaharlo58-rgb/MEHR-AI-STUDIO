@@ -1,5 +1,6 @@
-from mehr_ai_studio.dwg_cross_parser import compare_parser_inventories
 import pytest
+
+from mehr_ai_studio.dwg_cross_parser import compare_parser_inventories
 
 
 SHA = "a" * 64
