@@ -228,3 +228,31 @@ def test_reports_proxy_unknown_and_duplicate_handle_anomalies():
     assert result["unknown_record_count"] == 1
     assert result["duplicate_handle_count"] == 1
     assert result["declared_insunits_raw"] == 6
+
+
+@pytest.mark.parametrize(
+    "raw_json, detail",
+    [
+        (
+            '{"FILEHEADER":{"version":"AC1027"},"HEADER":{},"OBJECTS":[],"x":NaN}',
+            "non-standard JSON constant",
+        ),
+        (
+            '{"FILEHEADER":{"version":"AC1027"},"HEADER":{},"OBJECTS":[],"HEADER":{}}',
+            "duplicate JSON object key",
+        ),
+    ],
+)
+def test_rejects_non_strict_libredwg_json_output(
+    tmp_path, monkeypatch, raw_json, detail
+):
+    source = _source(tmp_path / "strict-json.dwg")
+    monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
+
+    def emit_non_strict(command, **_kwargs):
+        Path(command[command.index("-o") + 1]).write_text(raw_json, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(dwg_intake.subprocess, "run", emit_non_strict)
+    with pytest.raises(dwg_intake.DWGAnalysisError, match=detail):
+        dwg_intake.analyze_dwg_file(source)
