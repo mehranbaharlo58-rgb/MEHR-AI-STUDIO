@@ -499,3 +499,26 @@ def test_audit_cli_refuses_hard_link_output_to_source(tmp_path, monkeypatch, cap
     assert "must not overwrite" in capsys.readouterr().err
     assert source.read_bytes() == original
     assert hard_link.read_bytes() == original
+
+
+def test_audit_accepts_preserved_libredwg_subclass_chain(tmp_path):
+    source = tmp_path / "subclass-chain.json"
+    source.write_text(
+        '{"FILEHEADER":{},"HEADER":{},"OBJECTS":[{"entity":"CIRCLE",'
+        '"_subclass":"AcDbEntity","_subclass":"AcDbCircle",'
+        '"center":[1,2,0],"radius":3}]}',
+        encoding="utf-8",
+    )
+    report = audit_dwg_json_file(source)
+    assert report["ok"] is True
+    assert report["geometry_inventory"]["extracted_record_count"] == 1
+
+
+def test_audit_still_rejects_unexpected_duplicate_keys(tmp_path):
+    source = tmp_path / "duplicate-key.json"
+    source.write_text(
+        '{"FILEHEADER":{},"HEADER":{},"OBJECTS":[],"HEADER":{}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON object key"):
+        audit_dwg_json_file(source)
