@@ -52,34 +52,41 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
     ]
     transforms: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
+    diagnostic_count = 0
     ready = 0
+
+    def add_diagnostic(item: dict[str, Any]) -> None:
+        nonlocal diagnostic_count
+        diagnostic_count += 1
+        if len(diagnostics) < preview_limit:
+            diagnostics.append(item)
 
     for record in inserts:
         insert_handle = _object_handle(record)
         target = _reference_target(record.get("block_header"), version)
         if insert_handle is None:
-            diagnostics.append({"insert_handle": None, "status": "missing_insert_handle"})
+            add_diagnostic({"insert_handle": None, "status": "missing_insert_handle"})
             continue
         if insert_handle in duplicates:
-            diagnostics.append({"insert_handle": insert_handle, "status": "ambiguous_duplicate_insert_handle"})
+            add_diagnostic({"insert_handle": insert_handle, "status": "ambiguous_duplicate_insert_handle"})
             continue
         if target is None:
-            diagnostics.append({"insert_handle": insert_handle, "status": "missing_or_malformed_block_header_reference"})
+            add_diagnostic({"insert_handle": insert_handle, "status": "missing_or_malformed_block_header_reference"})
             continue
         if target in duplicates:
-            diagnostics.append({"insert_handle": insert_handle, "target_block_handle": target, "status": "ambiguous_duplicate_block_header"})
+            add_diagnostic({"insert_handle": insert_handle, "target_block_handle": target, "status": "ambiguous_duplicate_block_header"})
             continue
         block = index.get(target)
         if block is None:
-            diagnostics.append({"insert_handle": insert_handle, "target_block_handle": target, "status": "unresolved_block_header"})
+            add_diagnostic({"insert_handle": insert_handle, "target_block_handle": target, "status": "unresolved_block_header"})
             continue
         if block.get("object") != "BLOCK_HEADER":
-            diagnostics.append({"insert_handle": insert_handle, "target_block_handle": target, "status": "target_is_not_block_header"})
+            add_diagnostic({"insert_handle": insert_handle, "target_block_handle": target, "status": "target_is_not_block_header"})
             continue
         required = ("ins_pt", "scale", "rotation")
         missing = [field for field in required if field not in record]
         if missing:
-            diagnostics.append({
+            add_diagnostic({
                 "insert_handle": insert_handle,
                 "target_block_handle": target,
                 "status": "missing_transform_fields",
@@ -87,7 +94,7 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
             })
             continue
         if "base_pt" not in block:
-            diagnostics.append({
+            add_diagnostic({
                 "insert_handle": insert_handle,
                 "target_block_handle": target,
                 "status": "missing_block_base_point",
@@ -102,7 +109,7 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
                 extrusion=record.get("extrusion"),
             )
         except (TypeError, ValueError, OverflowError) as exc:
-            diagnostics.append({
+            add_diagnostic({
                 "insert_handle": insert_handle,
                 "target_block_handle": target,
                 "status": "invalid_transform_fields",
@@ -180,11 +187,11 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
             if any(record.get("entity") == kind for record in inserts)
         },
         "transform_ready_count": ready,
-        "transform_error_count": len(diagnostics),
+        "transform_error_count": diagnostic_count,
         "transforms": transforms,
         "transforms_truncated": ready > len(transforms),
-        "diagnostics": diagnostics[:preview_limit],
-        "diagnostics_truncated": len(diagnostics) > preview_limit,
+        "diagnostics": diagnostics,
+        "diagnostics_truncated": diagnostic_count > len(diagnostics),
         "geometry_expansion_performed": False,
         "engineering_quantities_calculated": False,
     }
