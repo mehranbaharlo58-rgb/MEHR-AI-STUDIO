@@ -19,8 +19,8 @@ from .dwg_handles import audit_handle_references
 from .dwg_insert_audit import audit_insert_transforms
 from .dwg_intake import _summarize_json
 from .dwg_layers import audit_layer_references
-from .dwg_nested_transforms import audit_nested_insert_transforms
 from .dwg_nested_line_geometry import audit_nested_line_geometry
+from .dwg_nested_transforms import audit_nested_insert_transforms
 
 MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024
 
