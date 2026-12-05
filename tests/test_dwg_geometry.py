@@ -38,27 +38,55 @@ def test_extracts_line_circle_arc_and_point_without_transforming_coordinates():
     assert result["quantity_calculations_performed"] is False
 
 
-def test_extracts_lwpolyline_vertices_bulges_and_closed_flag():
-    objects = [{
+def test_lwpolyline_expands_positive_bulge_to_counterclockwise_arc():
+    result = extract_geometry_records([{
         "entity": "LWPOLYLINE",
-        "handle": [0, 1, 32],
-        "points": [[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]],
-        "bulges": [0.0, 0.5, 0.0],
-        "flag": 512,
-        "elevation": 2.0,
-        "extrusion": [0.0, 0.0, 1.0],
-    }]
+        "points": [[0.0, 0.0], [10.0, 0.0]],
+        "bulges": [0.5, 0.0],
+        "flag": 0,
+    }])
+    geometry = result["records"][0]["geometry"]
+    arc = geometry["segments"][0]
 
-    result = extract_geometry_records(objects)
+    assert geometry["segment_count"] == 1
+    assert arc["type"] == "arc"
+    assert arc["direction"] == "counterclockwise"
+    assert arc["center_xy"] == pytest.approx([5.0, 3.75])
+    assert arc["radius"] == pytest.approx(6.25)
+    assert arc["included_angle_rad"] == pytest.approx(4 * math.atan(0.5))
+    assert arc["length"] == pytest.approx(6.25 * 4 * math.atan(0.5))
+
+
+def test_lwpolyline_expands_negative_bulge_to_clockwise_arc():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [10.0, 0.0]],
+        "bulges": [-1.0, 0.0],
+        "flag": 0,
+    }])
+    arc = result["records"][0]["geometry"]["segments"][0]
+
+    assert arc["direction"] == "clockwise"
+    assert arc["center_xy"] == pytest.approx([5.0, 0.0])
+    assert arc["radius"] == pytest.approx(5.0)
+    assert arc["included_angle_rad"] == pytest.approx(-math.pi)
+    assert arc["length"] == pytest.approx(5.0 * math.pi)
+
+
+def test_closed_lwpolyline_includes_last_to_first_segment():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]],
+        "bulges": [0.0, 0.0, 0.25],
+        "flag": 512,
+    }])
     geometry = result["records"][0]["geometry"]
 
-    assert geometry["points"] == [[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]
-    assert geometry["bulges"] == [0.0, 0.5, 0.0]
     assert geometry["closed"] is True
-    assert geometry["raw_elevation"] == 2.0
-    assert geometry["raw_extrusion"] == [0.0, 0.0, 1.0]
-    assert geometry["bulge_alignment_status"] == "count_matches_vertices"
-    assert geometry["raw_num_points"] is None
+    assert geometry["segment_count"] == 3
+    assert geometry["segments"][2]["start"] == [10.0, 10.0]
+    assert geometry["segments"][2]["end"] == [0.0, 0.0]
+    assert geometry["segments"][2]["type"] == "arc"
 
 
 def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial():
@@ -73,6 +101,7 @@ def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial(
         "num_bulges": 1,
         "widths": [{"start": 0.1, "end": 0.2}],
         "vertexids": [4, 5, 6],
+        "flag": 0,
     }])
 
     record = result["records"][0]
@@ -81,6 +110,7 @@ def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial(
     assert geometry["points"] == [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]]
     assert geometry["bulges"] == [0.25]
     assert record["geometry_status"] == "partial_curve_metadata"
+    assert geometry["segments"] is None
     assert geometry["bulge_alignment_status"] == "count_differs_from_vertices_unverified"
     assert geometry["raw_constant_width"] == 0.3
     assert geometry["raw_thickness"] == 0.1
@@ -90,14 +120,16 @@ def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial(
     assert geometry["raw_vertexids"] == [4, 5, 6]
 
 
-def test_lwpolyline_without_bulges_is_explicitly_partial():
+def test_lwpolyline_without_bulges_or_closed_flag_is_explicitly_partial():
     result = extract_geometry_records([{
         "entity": "LWPOLYLINE",
         "points": [[0.0, 0.0], [5.0, 0.0]],
     }])
+    geometry = result["records"][0]["geometry"]
 
-    assert result["records"][0]["geometry"]["bulges"] is None
-    assert result["records"][0]["geometry"]["bulge_alignment_status"] == "unavailable"
+    assert geometry["bulges"] is None
+    assert geometry["segments"] is None
+    assert geometry["bulge_alignment_status"] == "unavailable"
     assert result["records"][0]["geometry_status"] == "partial_curve_metadata"
 
 
@@ -120,6 +152,19 @@ def test_malformed_supported_geometry_is_reported_not_guessed(record):
     assert result["extracted_record_count"] == 0
     assert result["diagnostic_count"] == 1
     assert result["diagnostics"][0]["status"] == "malformed_geometry"
+
+
+def test_lwpolyline_nonzero_bulge_with_coincident_vertices_is_malformed():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[1.0, 1.0], [1.0, 1.0]],
+        "bulges": [0.5, 0.0],
+        "flag": 0,
+    }])
+
+    assert result["extracted_record_count"] == 0
+    assert result["malformed_type_counts"] == {"LWPOLYLINE": 1}
+    assert "coincident vertices" in result["diagnostics"][0]["reason"]
 
 
 def test_unsupported_entities_are_counted_and_diagnostics_are_bounded():
