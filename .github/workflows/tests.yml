@@ -58,6 +58,8 @@ jobs:
         run: .venv-smoke/bin/mehr-ai-studio-dwg-json-audit --help
       - name: Check installed native DWG intake command
         run: .venv-smoke/bin/mehr-ai-studio-dwg-intake --help
+      - name: Check installed DWG cross-parser command
+        run: .venv-smoke/bin/mehr-ai-studio-dwg-cross-parser --help
       - name: Upload installable distributions
         uses: actions/upload-artifact@v4
         with:
