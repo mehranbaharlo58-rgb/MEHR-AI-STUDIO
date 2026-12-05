@@ -64,3 +64,21 @@ def test_enforces_line_instance_limit():
 def test_rejects_invalid_limit():
     with pytest.raises(ValueError):
         audit_nested_line_geometry(payload(), max_lines=0)
+
+
+def test_nested_line_diagnostics_are_bounded_and_total_is_preserved():
+    data = payload()
+    child = next(
+        record for record in data["OBJECTS"]
+        if record.get("object") == "BLOCK_HEADER"
+        and record.get("handle") == [0, 1, 0x200]
+    )
+    child["entities"] = [[4, 1, 0x300 + index] for index in range(25)]
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs", max_lines=3,
+    )
+
+    assert result["diagnostic_count"] == 25
+    assert len(result["diagnostics"]) == 3
+    assert result["diagnostics_truncated"] is True
