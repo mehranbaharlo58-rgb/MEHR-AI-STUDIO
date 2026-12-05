@@ -56,3 +56,14 @@ timeout, temporary directory, and no-shell process invocation; it is not itself
 a full OS sandbox. The JSON output size is checked after the process
 returns, so OS-level disk quotas remain necessary for hostile or unusually
 large drawings.
+
+
+## Primitive geometry receipt
+
+The intake receipt now includes a bounded `geometry_inventory` summary for
+LINE, CIRCLE, ARC, POINT, and LWPOLYLINE. It reports extracted/malformed/
+unsupported counts and up to five source-record previews. This is raw field
+extraction only: coordinates remain unverified source-serialized values,
+transforms and unit conversion are not applied, and no measurements or BOQ
+quantities are calculated. The full geometry records are not included in the
+intake receipt.
