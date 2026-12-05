@@ -7,9 +7,9 @@ and never computes engineering quantities.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -133,7 +133,7 @@ def main() -> int:
         description="Audit an existing LibreDWG JSON export without modifying it."
     )
     parser.add_argument("json_file", help="Path to the JSON export")
-    parser.add_argument("--preview-limit", type=int, default=5, choices=range(0, 21))
+    parser.add_argument("--preview-limit", type=int, default=5, choices=range(21))
     parser.add_argument("--output", help="Optional path for the JSON audit report")
     args = parser.parse_args()
     try:
