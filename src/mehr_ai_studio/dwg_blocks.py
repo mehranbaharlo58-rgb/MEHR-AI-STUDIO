@@ -156,7 +156,7 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
                 # Canonicalize rotation so equivalent cycles are not duplicated.
                 ring = path[:-1]
                 rotations = [tuple(ring[i:] + ring[:i]) for i in range(len(ring))]
-                canonical = min(rotations) if rotations else tuple()
+                canonical = min(rotations) if rotations else ()
                 if canonical not in recorded:
                     recorded.add(canonical)
                     cycle_paths.append(list(canonical) + [canonical[0]])
