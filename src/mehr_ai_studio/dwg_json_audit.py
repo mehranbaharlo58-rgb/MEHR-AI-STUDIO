@@ -221,12 +221,38 @@ def main() -> int:
     parser.add_argument("json_file", help="Path to the JSON export")
     parser.add_argument("--preview-limit", type=int, default=5, choices=range(21))
     parser.add_argument("--output", help="Optional path for the JSON audit report")
+    parser.add_argument(
+        "--source-dwg",
+        help="Original DWG file associated with this JSON export; its SHA-256 is recorded for cross-parser identity checks",
+    )
     args = parser.parse_args()
     try:
         report = audit_dwg_json_file(args.json_file, preview_limit=args.preview_limit)
+        if args.source_dwg:
+            dwg_path = Path(args.source_dwg)
+            before = dwg_path.stat()
+            if not dwg_path.is_file() or before.st_size <= 0 or before.st_size > 100 * 1024 * 1024:
+                raise ValueError("source DWG must be a non-empty file no larger than 100 MiB")
+            digest = hashlib.sha256()
+            with dwg_path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            after = dwg_path.stat()
+            if (
+                before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns
+            ) != (
+                after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns
+            ):
+                raise ValueError("source DWG changed while its SHA-256 was being computed")
+            report["original_dwg"] = {
+                "file_name": dwg_path.name,
+                "size_bytes": before.st_size,
+                "sha256": digest.hexdigest(),
+                "identity_source": "operator_supplied_source_dwg_path",
+            }
     except (OSError, ValueError) as exc:
-        parser.exit(2, f"DWG JSON audit failed: {exc}\n")
-    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+        parser.exit(2, f"DWG JSON audit failed: {exc}\\n")
+        rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         output_path = Path(args.output)
         source_path = Path(args.json_file)
