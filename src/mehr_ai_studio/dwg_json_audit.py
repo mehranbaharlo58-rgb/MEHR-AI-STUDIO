@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .dwg_blocks import audit_block_insert_graph
 from .dwg_geometry import extract_geometry_records
 from .dwg_handles import audit_handle_references
 from .dwg_intake import _summarize_json
@@ -104,6 +105,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     objects = parsed["OBJECTS"]
     geometry = extract_geometry_records(objects)
     handles = audit_handle_references(parsed)
+    block_graph = audit_block_insert_graph(parsed)
     polylines = [
         item for item in geometry["records"]
         if item["entity_type"] == "LWPOLYLINE"
@@ -120,6 +122,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
             "sha256": hashlib.sha256(raw).hexdigest(),
         },
         "inventory": inventory,
+        "block_insert_graph_audit": block_graph,
         "handle_audit": {
             key: value for key, value in handles.items()
             if key not in {"handle_references", "unresolved_handle_references", "ambiguous_handle_references"}
