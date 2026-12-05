@@ -185,6 +185,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
             "size_bytes": size,
             "sha256": hashlib.sha256(raw).hexdigest(),
         },
+        "original_dwg": None,
         "inventory": inventory,
         "block_insert_graph_audit": block_graph,
         "insert_transform_audit": insert_transforms,
