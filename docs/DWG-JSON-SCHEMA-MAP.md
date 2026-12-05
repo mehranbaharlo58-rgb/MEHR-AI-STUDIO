@@ -319,3 +319,23 @@ The existing JSON audit command now includes `block_insert_graph_audit`, produce
 The topology audit is deliberately non-geometric. It does not expand block geometry, apply insertion matrices, resolve OCS/WCS coordinate systems, convert drawing units, or calculate quantities. Its output explicitly records `geometry_expansion_performed: false`, `transforms_applied: false`, and `coordinate_space: not_computed`.
 
 The main JSON audit includes this section alongside the existing handle and geometry inventories. Integration tests exercise nested block membership and cycle reporting through the public `audit_dwg_json_file()` entry point. This is structural evidence only; it is not proof of correct transformed geometry or engineering takeoff.
+
+
+
+## Entity-to-LAYER resolution audit (2026-12-05)
+
+The JSON audit now includes `layer_audit`, implemented in
+`src/mehr_ai_studio/dwg_layers.py`. It resolves each entity's serialized
+`layer` reference against unique object handles and accepts a target only
+when the target record is a `LAYER` object with a non-empty name.
+
+The report includes entity counts by resolved layer and entity type, plus
+bounded diagnostics for unresolved references, duplicate-handle ambiguity,
+references to non-LAYER records, missing layer names, and unavailable or
+malformed references. Unknown DWG versions fail closed. No default layer is
+inferred, and visibility, lock/freeze state, plot behavior, and rendering are
+not interpreted.
+
+This is relationship metadata for a future renderer and engineering IR. It
+does not prove that the source drawing's layer state is fully represented or
+that geometry has been transformed into WCS.
