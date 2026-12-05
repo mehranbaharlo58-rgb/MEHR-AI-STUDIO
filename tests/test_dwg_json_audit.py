@@ -470,3 +470,32 @@ def test_field_shape_inventory_caps_dynamic_field_names(tmp_path):
 
     assert len(report["supported_field_shapes"]) <= 512
     assert report["omitted_field_shape_name_occurrences"] > 0
+
+
+
+def test_audit_cli_refuses_hard_link_output_to_source(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "drawing.json"
+    original = json.dumps({
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [{"entity": "POINT", "x": 1.0, "y": 2.0}],
+    }).encode("utf-8")
+    source.write_bytes(original)
+    hard_link = tmp_path / "report.json"
+    try:
+        os.link(source, hard_link)
+    except OSError as exc:
+        pytest.skip(f"hard links are unavailable on this filesystem: {exc}")
+
+    monkeypatch.setattr(
+        sys, "argv",
+        ["mehr-ai-studio-dwg-json-audit", str(source), "--output", str(hard_link)],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 2
+    assert "must not overwrite" in capsys.readouterr().err
+    assert source.read_bytes() == original
+    assert hard_link.read_bytes() == original
