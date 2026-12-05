@@ -343,3 +343,15 @@ def test_audit_cli_refuses_to_overwrite_source_json(tmp_path, monkeypatch, capsy
     assert exc.value.code == 2
     assert "must not overwrite" in capsys.readouterr().err
     assert source.read_bytes() == original
+
+
+def test_audit_rejects_excessively_nested_json(tmp_path):
+    source = tmp_path / "deeply-nested.json"
+    nested = "[" * 1500 + "0" + "]" * 1500
+    source.write_text(
+        '{"FILEHEADER":{},"HEADER":{},"OBJECTS":[],"extra":' + nested + "}",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="strict validation"):
+        audit_dwg_json_file(source)
