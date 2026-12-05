@@ -1,0 +1,143 @@
+"""Offline audit of an existing LibreDWG JSON export.
+
+This command is intended to validate the exact JSON file produced on the
+operator's machine without rerunning the DWG parser. It emits bounded evidence
+and never computes engineering quantities.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from .dwg_geometry import extract_geometry_records
+from .dwg_handles import audit_handle_references
+from .dwg_intake import _summarize_json
+
+
+_FIELD_NAMES = (
+    "handle", "layer", "start", "end", "center", "radius",
+    "start_angle", "end_angle", "x", "y", "z", "points", "bulges",
+    "flag", "elevation", "extrusion", "thickness", "const_width",
+    "widths", "vertexids", "num_points", "num_bulges",
+)
+
+
+def _shape(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, dict):
+        return "object"
+    if isinstance(value, list):
+        if not value:
+            return "array:empty"
+        first = value[0]
+        if isinstance(first, list):
+            return "array:nested"
+        if isinstance(first, dict):
+            return "array:objects"
+        return f"array:{type(first).__name__}"
+    return type(value).__name__
+
+
+def _field_shapes(objects: list[Any]) -> dict[str, dict[str, int]]:
+    counts: dict[str, Counter[str]] = {
+        name: Counter() for name in _FIELD_NAMES
+    }
+    for record in objects:
+        if not isinstance(record, dict):
+            continue
+        entity = record.get("entity")
+        if entity not in {"LINE", "CIRCLE", "ARC", "POINT", "LWPOLYLINE"}:
+            continue
+        for name in _FIELD_NAMES:
+            if name in record:
+                counts[name][_shape(record[name])] += 1
+    return {
+        name: dict(sorted(counter.items()))
+        for name, counter in counts.items()
+        if counter
+    }
+
+
+def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str, Any]:
+    source = Path(path)
+    if not source.is_file():
+        raise ValueError("JSON export path must be an existing file")
+    if isinstance(preview_limit, bool) or not isinstance(preview_limit, int) or not 0 <= preview_limit <= 20:
+        raise ValueError("preview_limit must be between 0 and 20")
+    size = source.stat().st_size
+    if size <= 0:
+        raise ValueError("JSON export is empty")
+    raw = source.read_bytes()
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("JSON export is not valid UTF-8 JSON") from exc
+    inventory = _summarize_json(parsed)
+    objects = parsed["OBJECTS"]
+    geometry = extract_geometry_records(objects)
+    handles = audit_handle_references(parsed)
+    polylines = [
+        item for item in geometry["records"]
+        if item["entity_type"] == "LWPOLYLINE"
+    ]
+    bulge_status = Counter(
+        item["geometry"]["bulge_alignment_status"] for item in polylines
+    )
+    return {
+        "ok": True,
+        "audit_type": "existing_libredwg_json_export",
+        "source": {
+            "file_name": source.name,
+            "size_bytes": size,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        },
+        "inventory": inventory,
+        "handle_audit": {
+            key: value for key, value in handles.items()
+            if key not in {"handle_references", "unresolved_handle_references", "ambiguous_handle_references"}
+        },
+        "geometry_inventory": {
+            key: value for key, value in geometry.items()
+            if key not in {"records", "diagnostics"}
+        },
+        "lwpolyline_bulge_status_counts": dict(sorted(bulge_status.items())),
+        "supported_field_shapes": _field_shapes(objects),
+        "geometry_previews": geometry["records"][:preview_limit],
+        "geometry_diagnostics": geometry["diagnostics"][:preview_limit],
+        "limitations": [
+            "This audits an existing JSON export; it does not prove source DWG entity completeness.",
+            "Coordinates, angle units, OCS/WCS, block transforms, and drawing units remain unverified.",
+            "Bulge counts are reported only; no missing values are aligned or inferred.",
+            "No lengths, areas, volumes, BOQ, or engineering conclusions are calculated.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Audit an existing LibreDWG JSON export without modifying it."
+    )
+    parser.add_argument("json_file", help="Path to the JSON export")
+    parser.add_argument("--preview-limit", type=int, default=5, choices=range(0, 21))
+    parser.add_argument("--output", help="Optional path for the JSON audit report")
+    args = parser.parse_args()
+    try:
+        report = audit_dwg_json_file(args.json_file, preview_limit=args.preview_limit)
+    except (OSError, ValueError) as exc:
+        parser.exit(2, f"DWG JSON audit failed: {exc}\n")
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output:
+        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
