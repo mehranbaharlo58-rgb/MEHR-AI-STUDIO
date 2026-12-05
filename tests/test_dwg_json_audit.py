@@ -201,3 +201,45 @@ def test_audit_includes_block_insert_graph_topology_without_geometry_expansion(t
     assert graph["geometry_expansion_performed"] is False
     assert graph["transforms_applied"] is False
     assert graph["coordinate_space"] == "not_computed"
+
+
+
+def test_audit_includes_insert_transform_matrices_without_expanding_geometry(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {
+                "entity": "INSERT",
+                "handle": [0, 1, 0x101],
+                "block_header": [4, 1, 0x200, 0x200],
+                "ins_pt": [10.0, 20.0, 3.0],
+                "scale": [2.0, 3.0, 4.0],
+                "rotation": 0.0,
+                "extrusion": [0.0, 0.0, 1.0],
+            },
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 0x200],
+                "base_pt": [1.0, 2.0, 0.0],
+            },
+        ],
+    }
+    source = tmp_path / "insert-transform.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+    transforms = report["insert_transform_audit"]
+
+    assert transforms["insert_count"] == 1
+    assert transforms["transform_ready_count"] == 1
+    assert transforms["transform_error_count"] == 0
+    assert transforms["geometry_expansion_performed"] is False
+    assert transforms["transforms"][0]["matrix_4x4"] == [
+        [2.0, 0.0, 0.0, 8.0],
+        [0.0, 3.0, 0.0, 14.0],
+        [0.0, 0.0, 4.0, 3.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    assert report["supported_field_shapes"]["ins_pt"] == {"array:float": 1}
+    assert report["supported_field_shapes"]["base_pt"] == {"array:float": 1}
