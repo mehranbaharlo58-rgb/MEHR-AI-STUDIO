@@ -40,7 +40,7 @@ def _load_report(path: str | Path) -> dict[str, Any]:
     except (OSError, UnicodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise ValueError(f"could not read valid bounded JSON report: {source}: {exc}") from exc
     if not isinstance(parsed, dict):
-        raise ValueError(f"report root must be an object: {source}")
+        raise TypeError(f"report root must be an object: {source}")
     return parsed
 
 
@@ -81,7 +81,7 @@ def compare_parser_inventories(
 
     libredwg_inventory = libredwg_report.get("inventory")
     if not isinstance(libredwg_inventory, dict):
-        raise ValueError("LibreDWG report is missing its inventory")
+        raise TypeError("LibreDWG report is missing its inventory")
     acadsharp_count = _nonnegative_count(
         acadsharp_report.get("blockEntityOccurrenceCount"),
         "ACadSharp blockEntityOccurrenceCount",
@@ -127,7 +127,7 @@ def main() -> int:
             _load_report(args.libredwg_audit_json),
             _load_report(args.acadsharp_probe_json),
         )
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, TypeError) as exc:
         parser.exit(2, f"DWG cross-parser comparison failed: {exc}\n")
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
