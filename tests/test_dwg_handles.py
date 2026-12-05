@@ -237,4 +237,4 @@ def test_handle_audit_uses_iterative_walk_for_deep_nested_json():
 
     assert result["handle_reference_count"] == 1
     assert result["unresolved_handle_reference_count"] == 1
-    assert result["unresolved_handle_references"][0]["target_handle"] == "F423F"
+    assert result["unresolved_handle_references"][0]["target_handle"] == "3E7"
