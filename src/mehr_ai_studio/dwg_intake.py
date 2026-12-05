@@ -5,6 +5,7 @@ exported object records. It does not claim that every source entity was read.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -323,3 +324,36 @@ def analyze_dwg_file(
             "A representative real DWG must pass review before parser compatibility is accepted.",
         ],
     }
+
+def main() -> int:
+    """Run native DWG intake from the command line and emit a JSON receipt."""
+    parser = argparse.ArgumentParser(
+        description="Run read-only native DWG intake through LibreDWG dwgread."
+    )
+    parser.add_argument("dwg_file", help="Path to the source DWG file")
+    parser.add_argument(
+        "--output",
+        help="Optional path for the JSON intake receipt; stdout is used when omitted",
+    )
+    args = parser.parse_args()
+    try:
+        report = analyze_dwg_file(args.dwg_file)
+    except (DWGAnalysisError, OSError, ValueError) as exc:
+        parser.exit(2, f"DWG intake failed: {exc}\n")
+
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output:
+        output_path = Path(args.output)
+        source_path = Path(args.dwg_file)
+        try:
+            if output_path.resolve() == source_path.resolve():
+                parser.error("--output must not overwrite the source DWG")
+        except OSError as exc:
+            parser.error(f"could not validate output path: {exc}")
+        output_path.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
