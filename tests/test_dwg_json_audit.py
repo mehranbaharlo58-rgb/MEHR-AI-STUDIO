@@ -469,4 +469,4 @@ def test_field_shape_inventory_caps_dynamic_field_names(tmp_path):
     report = audit_dwg_json_file(source)
 
     assert len(report["supported_field_shapes"]) <= 512
-    assert report["omitted_field_shape_name_count"] > 0
+    assert report["omitted_field_shape_name_occurrences"] > 0
