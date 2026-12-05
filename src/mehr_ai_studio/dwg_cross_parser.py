@@ -81,6 +81,9 @@ def compare_parser_inventories(
     libredwg_sha = _source_sha256(
         libredwg_report, "LibreDWG", "original_dwg"
     )
+    libredwg_json_sha = _source_sha256(
+        libredwg_report, "LibreDWG JSON export", "source"
+    )
     acadsharp_sha = _source_sha256(
         acadsharp_report, "ACadSharp", "source"
     )
@@ -104,11 +107,7 @@ def compare_parser_inventories(
         "comparison_type": "cross_parser_total_entity_occurrence_count",
         "source": {
             "dwg_sha256": libredwg_sha,
-            "libredwg_json_sha256": (
-                libredwg_report.get("source", {}).get("sha256")
-                if isinstance(libredwg_report.get("source"), dict)
-                else None
-            ),
+            "libredwg_json_sha256": libredwg_json_sha,
             "identity_verified": True,
         },
         "parsers": {
