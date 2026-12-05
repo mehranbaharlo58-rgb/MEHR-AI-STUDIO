@@ -18,7 +18,7 @@ from .dwg_blocks import audit_block_insert_graph
 from .dwg_geometry import extract_geometry_records
 from .dwg_handles import audit_handle_references
 from .dwg_insert_audit import audit_insert_transforms
-from .dwg_intake import _summarize_json
+from .dwg_intake import _libredwg_object_pairs, _summarize_json
 from .dwg_layers import audit_layer_references
 from .dwg_nested_line_geometry import audit_nested_line_geometry
 from .dwg_nested_transforms import audit_nested_insert_transforms
@@ -163,7 +163,7 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         parsed = json.loads(
             raw.decode("utf-8"),
             parse_constant=_reject_json_constant,
-            object_pairs_hook=_unique_object_pairs,
+            object_pairs_hook=_libredwg_object_pairs,
         )
     except (UnicodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"JSON export is not valid UTF-8 JSON (strict validation): {exc}") from exc
