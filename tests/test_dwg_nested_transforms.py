@@ -87,7 +87,7 @@ def test_caps_stored_diagnostics_but_preserves_total_count():
         "FILEHEADER": {"version": "AC1027"},
         "OBJECTS": [
             {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
-             "entities": [[999, 1, 0x999, 0x999] for _ in range(25)]},
+             "entities": [[999, 1, 0x999] for _ in range(25)]},
         ],
     }
     result = audit_nested_insert_transforms(payload, max_instances=3)
