@@ -276,3 +276,22 @@ def test_audit_includes_composed_nested_insert_transform_paths(tmp_path):
     assert nested["instances"][1]["block_path"] == ["100", "200", "300"]
     assert nested["instances"][1]["root_to_child_matrix_4x4"][0][3] == pytest.approx(12.0)
     assert nested["geometry_expansion_performed"] is False
+
+
+
+@pytest.mark.parametrize("bad_type", [[], {}, ["LINE"], {"name": "LINE"}])
+def test_field_shape_audit_ignores_malformed_unhashable_type_values(tmp_path, bad_type):
+    source = tmp_path / "malformed-type.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {"entity": bad_type, "handle": [0, 1, 16]},
+            {"object": bad_type, "handle": [0, 1, 17]},
+        ],
+    }), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+
+    assert report["ok"] is True
+    assert report["supported_field_shapes"]["handle"] == {"array:int": 2}
