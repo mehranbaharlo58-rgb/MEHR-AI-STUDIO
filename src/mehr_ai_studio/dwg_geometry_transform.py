@@ -50,7 +50,7 @@ def transform_primitive_record(
     """
     if not isinstance(record, dict):
         raise TypeError("record must be a dictionary")
-    if file_version not in _SUPPORTED_VERSIONS:
+    if not isinstance(file_version, str) or file_version not in _SUPPORTED_VERSIONS:
         raise GeometryTransformError("unsupported_or_unverified_file_version")
     if coordinate_semantics != "block_local_wcs":
         raise GeometryTransformError("coordinate_semantics_not_explicitly_verified")
