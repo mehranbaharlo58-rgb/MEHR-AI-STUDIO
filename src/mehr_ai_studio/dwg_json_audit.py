@@ -253,8 +253,8 @@ def main() -> int:
                 "identity_source": "operator_supplied_source_dwg_path",
             }
     except (OSError, ValueError) as exc:
-        parser.exit(2, f"DWG JSON audit failed: {exc}\\n")
-        rendered = json.dumps(report, ensure_ascii=False, indent=2)
+        parser.exit(2, f"DWG JSON audit failed: {exc}\n")
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         output_path = Path(args.output)
         source_path = Path(args.json_file)
