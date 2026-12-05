@@ -193,6 +193,22 @@ def test_lwpolyline_empty_bulges_with_has_num_bulges_flag_stays_partial():
     assert result["records"][0]["geometry_status"] == "partial_curve_metadata"
 
 
+def test_lwpolyline_rejects_bulge_array_conflicting_with_declared_count():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [5.0, 0.0]],
+        "bulges": [0.0, 0.0],
+        "num_bulges": 0,
+        "flag": 16,
+    }])
+    geometry = result["records"][0]["geometry"]
+
+    assert geometry["effective_bulges"] is None
+    assert geometry["segments"] is None
+    assert geometry["bulge_alignment_status"] == "count_differs_from_vertices_unverified"
+    assert result["records"][0]["geometry_status"] == "partial_curve_metadata"
+
+
 def test_lwpolyline_without_bulges_or_closed_flag_is_explicitly_partial():
     result = extract_geometry_records([{
         "entity": "LWPOLYLINE",
