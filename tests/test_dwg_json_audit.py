@@ -95,6 +95,7 @@ def test_audit_preview_limit_is_bounded(tmp_path):
     report = audit_dwg_json_file(source, preview_limit=2)
     assert len(report["geometry_previews"]) == 2
     assert report["geometry_inventory"]["extracted_record_count"] == 10
+    assert report["geometry_inventory"]["record_preview_truncated"] is True
 
 
 
@@ -355,3 +356,36 @@ def test_audit_rejects_excessively_nested_json(tmp_path):
 
     with pytest.raises(ValueError, match="strict validation"):
         audit_dwg_json_file(source)
+
+
+def test_audit_bounds_geometry_previews_but_counts_all_records_and_bulges(tmp_path):
+    objects = [
+        {
+            "entity": "LWPOLYLINE",
+            "points": [[0.0, 0.0], [1.0, 0.0]],
+            "bulges": [0.0, 0.0],
+            "flag": 0,
+        }
+        for _ in range(40)
+    ]
+    objects.append({
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [1.0, 0.0]],
+        "flag": 0,
+    })
+    source = tmp_path / "bounded-previews.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": objects,
+    }), encoding="utf-8")
+
+    report = audit_dwg_json_file(source, preview_limit=3)
+
+    assert report["geometry_inventory"]["extracted_record_count"] == 41
+    assert report["geometry_inventory"]["record_preview_truncated"] is True
+    assert len(report["geometry_previews"]) == 3
+    assert report["lwpolyline_bulge_status_counts"] == {
+        "count_matches_vertices": 40,
+        "unavailable": 1,
+    }
