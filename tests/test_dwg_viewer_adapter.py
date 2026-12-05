@@ -94,7 +94,7 @@ def test_invalid_rows_and_diagnostics_are_bounded():
 def test_rejects_invalid_input_and_entity_limit():
     with pytest.raises(TypeError, match="entities must be a list"):
         adapt_viewer_entities({})
-    with pytest.raises(ValueError, match="entity limit"):
+    with pytest.raises(ValueError, match="max_entities must be greater"):
         adapt_viewer_entities([{"type": "LINE"}], max_entities=0)
     with pytest.raises(ValueError, match="entity limit"):
         adapt_viewer_entities([{"type": "LINE"}, {"type": "CIRCLE"}], max_entities=1)
