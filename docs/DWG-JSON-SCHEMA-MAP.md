@@ -267,13 +267,20 @@ extrusion fields when present. LWPOLYLINE additionally retains raw constant
 width, per-vertex widths, vertex IDs, point/bulge counts, flag, elevation,
 and extrusion metadata.
 
-A missing bulge array or a bulge-count/vertex-count difference no longer
-discards the polyline vertices. The record remains available with
-`geometry_status = partial_curve_metadata` and an explicit
-`bulge_alignment_status`. The extractor does not align, interpolate, or
-invent missing bulges. Planar segments are derived only when the vertex,
-bulge, and closed-flag metadata are complete; consumers must not calculate
-segment arcs from a partial bulge list.
+A missing or empty bulge array is interpreted as straight segments only
+when the raw LibreDWG flag has `FLAG_LWPOLYLINE_HAS_NUM_BULGES` (bit 16)
+clear and the raw `num_bulges` field is absent or exactly zero. The raw
+`bulges` value remains preserved, while `effective_bulges` exposes the
+derived zero values and `bulge_alignment_status = absent_by_flag_zero`
+makes the rule explicit. This is a metadata-backed interpretation, not
+padding or interpolation.
+
+If bit 16 is set, the flag is unavailable, the declared count is nonzero,
+or a present bulge array has a cardinality mismatch, the record remains
+available with `geometry_status = partial_curve_metadata`; no segments are
+derived. Planar segments are produced only when the vertex, effective-bulge,
+and closed-flag metadata are complete. Consumers must not calculate segment
+arcs from partial curve metadata.
 
 
 ## Planar LWPOLYLINE bulge-derived segment geometry (2026-12-05)
