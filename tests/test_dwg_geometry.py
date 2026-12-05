@@ -141,6 +141,58 @@ def test_lwpolyline_with_partial_bulge_count_keeps_vertices_and_reports_partial(
     assert geometry["raw_vertexids"] == [4, 5, 6]
 
 
+def test_lwpolyline_empty_bulges_with_flag_clear_means_straight_segments():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [10.0, 0.0], [10.0, 5.0], [0.0, 5.0]],
+        "bulges": [],
+        "num_bulges": 0,
+        "flag": 512,
+    }])
+    record = result["records"][0]
+    geometry = record["geometry"]
+
+    assert record["geometry_status"] == "source_values_extracted"
+    assert geometry["bulges"] == []
+    assert geometry["effective_bulges"] == [0.0, 0.0, 0.0, 0.0]
+    assert geometry["bulge_alignment_status"] == "absent_by_flag_zero"
+    assert geometry["closed"] is True
+    assert geometry["segment_count"] == 4
+    assert [segment["type"] for segment in geometry["segments"]] == ["line"] * 4
+
+
+def test_lwpolyline_missing_bulges_with_flag_clear_means_straight_segments():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [5.0, 0.0]],
+        "num_bulges": 0,
+        "flag": 0,
+    }])
+    geometry = result["records"][0]["geometry"]
+
+    assert geometry["bulges"] is None
+    assert geometry["effective_bulges"] == [0.0, 0.0]
+    assert geometry["bulge_alignment_status"] == "absent_by_flag_zero"
+    assert geometry["segments"][0]["type"] == "line"
+    assert result["records"][0]["geometry_status"] == "source_values_extracted"
+
+
+def test_lwpolyline_empty_bulges_with_has_num_bulges_flag_stays_partial():
+    result = extract_geometry_records([{
+        "entity": "LWPOLYLINE",
+        "points": [[0.0, 0.0], [5.0, 0.0]],
+        "bulges": [],
+        "num_bulges": 0,
+        "flag": 528,
+    }])
+    geometry = result["records"][0]["geometry"]
+
+    assert geometry["effective_bulges"] is None
+    assert geometry["segments"] is None
+    assert geometry["bulge_alignment_status"] == "count_differs_from_vertices_unverified"
+    assert result["records"][0]["geometry_status"] == "partial_curve_metadata"
+
+
 def test_lwpolyline_without_bulges_or_closed_flag_is_explicitly_partial():
     result = extract_geometry_records([{
         "entity": "LWPOLYLINE",
