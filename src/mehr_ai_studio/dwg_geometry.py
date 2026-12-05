@@ -178,7 +178,10 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
         raw_bulges = record.get("bulges")
         raw_flag = record.get("flag")
         flag_is_integer = isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
-        has_num_bulges_flag = bool(raw_flag & 16) if flag_is_integer else None
+        raw_flag_semantics_known = flag_is_integer and not record.get("flag_is_synthetic", False)
+        has_num_bulges_flag = (
+            bool(raw_flag & 16) if raw_flag_semantics_known else None
+        )
         raw_num_bulges = record.get("num_bulges")
         no_declared_bulges = (
             raw_num_bulges is None
@@ -193,7 +196,7 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
         bulge_alignment_status = "unavailable"
         if raw_bulges is None:
             if (
-                flag_is_integer
+                raw_flag_semantics_known
                 and not has_num_bulges_flag
                 and no_declared_bulges
             ):
