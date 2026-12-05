@@ -15,6 +15,7 @@ not a geometry engine, BOQ engine, or engineering approval system.
 - The source file is checked for size/mtime changes during staging; the staged input and JSON output are removed automatically.
 - The original drawing is never modified.
 - Parser errors and invalid JSON envelopes fail closed.
+- JSON decoding rejects duplicate object keys, non-standard constants (`NaN`, `Infinity`, and `-Infinity`), and excessively nested documents; the original parse error remains available in the diagnostic.
 
 Install LibreDWG separately and verify `dwgread --version` before using the tool.
 The upstream 0.15 release is marked beta. Its license is GPL-3.0-or-later; a
@@ -74,7 +75,7 @@ intake receipt.
 The package exposes `mehr-ai-studio-dwg-json-audit` for inspecting an existing
 LibreDWG JSON export on the target Windows machine. It reads the JSON file
 without modifying it or invoking `dwgread`, enforces a 100 MiB input cap, and
-writes a bounded report containing:
+uses strict UTF-8 JSON decoding (rejecting duplicate keys, non-standard numeric constants, and excessive nesting), and writes a bounded report containing:
 - source filename, byte size, and SHA-256;
 - JSON inventory and known-handle reference audit;
 - extracted/malformed/unsupported primitive counts;
