@@ -50,6 +50,10 @@ symbolic entity/object types, audits selected handle references, reports the
 header's declared `$INSUNITS` value when recognized, and extracts a bounded
 raw-geometry inventory for LINE, CIRCLE, ARC, POINT, and LWPOLYLINE records.
 The receipt includes aggregate counts and at most five primitive previews.
+Raw handles and entity-specific metadata are retained where present. LWPOLYLINE
+vertices are retained even when bulge metadata is missing or has a different
+count; such records are explicitly marked as partial and must not be used for
+arc reconstruction until the vertex/bulge relationship is verified.
 
 This is **not** a normalized geometry or quantity-takeoff engine. OCS/WCS,
 block expansion, verified coordinate units, source-entity completeness, CAD
