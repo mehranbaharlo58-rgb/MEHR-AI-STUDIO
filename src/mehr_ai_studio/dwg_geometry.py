@@ -219,7 +219,17 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             ):
                 effective_bulges = [0.0] * len(points)
                 bulge_alignment_status = "absent_by_flag_zero"
-            elif len(bulges) == len(points):
+            elif (
+                len(bulges) == len(points)
+                and (
+                    raw_num_bulges is None
+                    or (
+                        isinstance(raw_num_bulges, int)
+                        and not isinstance(raw_num_bulges, bool)
+                        and raw_num_bulges == len(bulges)
+                    )
+                )
+            ):
                 effective_bulges = bulges
                 bulge_alignment_status = "count_matches_vertices"
             else:
