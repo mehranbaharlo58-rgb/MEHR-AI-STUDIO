@@ -74,6 +74,10 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
     assert result["engineering_readiness"]["boq_available"] is False
     assert result["engineering_readiness"]["source_entity_completeness_verified"] is False
     assert calls[0][1]["shell"] is False
+    assert calls[0][1]["stdin"] is dwg_intake.subprocess.DEVNULL
+    assert calls[0][1]["stdout"] is dwg_intake.subprocess.DEVNULL
+    assert calls[0][1]["stderr"] is dwg_intake.subprocess.DEVNULL
+    assert "capture_output" not in calls[0][1]
     assert calls[0][1]["timeout"] == 60
     assert calls[0][0][1:4] == ["--format", "JSON", "-o"]
     staged_input = Path(calls[0][0][-1])
