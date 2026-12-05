@@ -100,3 +100,29 @@ def test_audit_enforces_configured_input_size_cap(tmp_path, monkeypatch):
     monkeypatch.setattr(dwg_json_audit, "MAX_JSON_AUDIT_BYTES", 1)
     with pytest.raises(ValueError, match="audit limit"):
         audit_dwg_json_file(source)
+
+
+
+def test_audit_cli_writes_separate_report_and_prints_json(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from mehr_ai_studio.dwg_json_audit import main
+
+    source = tmp_path / "drawing.json"
+    output = tmp_path / "audit-report.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [{"entity": "POINT", "x": 1.0, "y": 2.0}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(
+        sys, "argv",
+        ["mehr-ai-studio-dwg-json-audit", str(source), "--output", str(output)],
+    )
+
+    assert main() == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    printed = json.loads(capsys.readouterr().out)
+    assert report["source"]["file_name"] == "drawing.json"
+    assert printed["geometry_inventory"]["extracted_record_count"] == 1
+    assert source.is_file()
