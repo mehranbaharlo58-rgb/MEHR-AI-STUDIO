@@ -72,6 +72,8 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     if isinstance(preview_limit, bool) or not isinstance(preview_limit, int) or not 0 <= preview_limit <= 20:
         raise ValueError("preview_limit must be between 0 and 20")
     size = source.stat().st_size
+    if size > MAX_JSON_AUDIT_BYTES:
+        raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
     if size <= 0:
         raise ValueError("JSON export is empty")
     raw = source.read_bytes()
