@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .dwg_handles import audit_handle_references
+from .dwg_geometry import extract_geometry_records
 
 MAX_DWG_BYTES = 100 * 1024 * 1024
 MAX_JSON_BYTES = 100 * 1024 * 1024
@@ -260,6 +261,13 @@ def analyze_dwg_file(
 
     inventory = _summarize_json(parsed)
     handle_audit = audit_handle_references(parsed)
+    geometry_result = extract_geometry_records(parsed["OBJECTS"])
+    geometry_inventory = {
+        key: value
+        for key, value in geometry_result.items()
+        if key != "records"
+    }
+    geometry_inventory["preview_records"] = geometry_result["records"][:5]
     return {
         "ok": True,
         "analysis_type": "dwg_native_parser_intake",
@@ -278,6 +286,7 @@ def analyze_dwg_file(
         },
         "inventory": inventory,
         "handle_audit": handle_audit,
+        "geometry_inventory": geometry_inventory,
         "engineering_readiness": {
             "geometry_normalized": False,
             "units_verified": False,
