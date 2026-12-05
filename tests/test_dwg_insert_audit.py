@@ -163,3 +163,26 @@ def test_audits_minsert_base_transform_and_preserves_array_metadata():
         "row_spacing": 6.0,
     }
     assert result["transforms"][0]["array_expansion_performed"] is False
+    assert result["transforms"][0]["array_transform_status"] == "ok"
+    assert result["transforms"][0]["array_cell_count"] == 6
+    assert len(result["transforms"][0]["array_cell_transform_preview"]) == 4
+    assert result["transforms"][0]["array_cell_transform_preview"][1]["row"] == 0
+    assert result["transforms"][0]["array_cell_transform_preview"][1]["column"] == 1
+
+
+def test_minsert_missing_array_metadata_does_not_infer_cell_spacing():
+    data = payload(
+        {
+            "entity": "MINSERT",
+            "block_header": href("200"),
+            "ins_pt": [0.0, 0.0, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+            "rotation": 0.0,
+        },
+        {"base_pt": [0.0, 0.0, 0.0]},
+    )
+    result = audit_insert_transforms(data)
+    item = result["transforms"][0]
+    assert item["array_transform_status"] == "missing_array_fields"
+    assert "array_cell_transform_preview" not in item
+    assert "array_cell_count" not in item
