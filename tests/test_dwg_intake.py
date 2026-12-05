@@ -159,6 +159,38 @@ def test_rejects_source_changed_during_staging(tmp_path, monkeypatch):
 
 
 
+@pytest.mark.parametrize(
+    "raw_value, expected_name",
+    [
+        (0, "unitless"), (1, "inches"), (4, "millimeters"),
+        (6, "meters"), (21, "us_survey_feet"), (24, "us_survey_miles"),
+    ],
+)
+def test_maps_declared_insunits_without_claiming_verified_units(raw_value, expected_name):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {"$INSUNITS": raw_value},
+        "OBJECTS": [],
+    }
+    result = dwg_intake._summarize_json(payload)
+    assert result["declared_insunits_raw"] == raw_value
+    assert result["declared_insunits_name"] == expected_name
+    assert result["declared_insunits_status"] == "declared_not_verified"
+
+
+@pytest.mark.parametrize("raw_value", [None, "6", True, [6], 25, -1])
+def test_preserves_unknown_insunits_without_guessing(raw_value):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {"$INSUNITS": raw_value},
+        "OBJECTS": [],
+    }
+    result = dwg_intake._summarize_json(payload)
+    assert result["declared_insunits_raw"] == raw_value
+    assert result["declared_insunits_name"] is None
+    assert result["declared_insunits_status"] == "unknown_or_unavailable"
+
+
 def test_reports_proxy_unknown_and_duplicate_handle_anomalies():
     payload = {
         "FILEHEADER": {"version": "AC1032"},
