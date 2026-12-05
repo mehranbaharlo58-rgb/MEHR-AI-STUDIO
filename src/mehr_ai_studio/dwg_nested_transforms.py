@@ -155,6 +155,8 @@ def audit_nested_insert_transforms(
     depth_limit_hits: list[dict[str, Any]] = []
     cycle_paths: list[list[str]] = []
     visited_paths = 0
+    traversed_blocks: set[str] = set()
+    orphan_component_roots: list[str] = []
 
     def walk(
         root: str,
@@ -164,6 +166,7 @@ def audit_nested_insert_transforms(
         insert_path: list[str],
     ) -> None:
         nonlocal visited_paths
+        traversed_blocks.add(current)
         if len(insert_path) >= max_depth:
             depth_limit_hits.append({
                 "root_block_handle": root,
@@ -216,6 +219,9 @@ def audit_nested_insert_transforms(
     ]
     for root in roots:
         walk(root, root, identity, [root], [])
+    for component_root in sorted(set(blocks) - traversed_blocks):
+        orphan_component_roots.append(component_root)
+        walk(component_root, component_root, identity, [component_root], [])
 
     return {
         "status": "ok",
@@ -223,6 +229,7 @@ def audit_nested_insert_transforms(
         "block_header_count": len(blocks),
         "root_block_count": len(roots),
         "root_block_handles": roots,
+        "orphan_component_roots": orphan_component_roots,
         "nested_instance_count": len(instances),
         "instances": instances,
         "diagnostic_count": len(diagnostics),
