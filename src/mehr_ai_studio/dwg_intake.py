@@ -15,8 +15,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .dwg_handles import audit_handle_references
 from .dwg_geometry import extract_geometry_records
+from .dwg_handles import audit_handle_references
 
 MAX_DWG_BYTES = 100 * 1024 * 1024
 MAX_JSON_BYTES = 100 * 1024 * 1024
