@@ -256,3 +256,20 @@ contract. See the upstream [dwg2SVG LWPOLYLINE implementation](https://github.co
 fail-closed behavior. The updated extraction path has not yet been executed
 against the operator's 1401-04-09 real JSON export, and no independent CAD
 comparison has been performed.
+
+
+### Lossless source-metadata preservation refinement
+
+The primitive extractor now retains the raw serialized handle representation
+rather than guessing a canonical value from one member of a handle vector.
+For all supported primitive entities it also retains raw thickness and
+extrusion fields when present. LWPOLYLINE additionally retains raw constant
+width, per-vertex widths, vertex IDs, point/bulge counts, flag, elevation,
+and extrusion metadata.
+
+A missing bulge array or a bulge-count/vertex-count difference no longer
+discards the polyline vertices. The record remains available with
+`geometry_status = partial_curve_metadata` and an explicit
+`bulge_alignment_status`. The extractor does not align, interpolate, or
+invent missing bulges. Consumers must not calculate segment arcs from a
+partial bulge list.
