@@ -243,3 +243,36 @@ def test_audit_includes_insert_transform_matrices_without_expanding_geometry(tmp
     ]
     assert report["supported_field_shapes"]["ins_pt"] == {"array:float": 1}
     assert report["supported_field_shapes"]["base_pt"] == {"array:float": 1}
+
+
+
+def test_audit_includes_composed_nested_insert_transform_paths(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [[4, 1, 0x101, 0x101]]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": [4, 1, 0x200, 0x200], "ins_pt": [10.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [[4, 1, 0x201, 0x201]]},
+            {"entity": "INSERT", "handle": [0, 1, 0x201],
+             "block_header": [4, 1, 0x300, 0x300], "ins_pt": [2.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x300],
+             "base_pt": [0.0, 0.0, 0.0], "entities": []},
+        ],
+    }
+    source = tmp_path / "nested-transform-paths.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+    nested = report["nested_insert_transform_audit"]
+
+    assert nested["root_block_handles"] == ["100"]
+    assert nested["nested_instance_count"] == 2
+    assert nested["instances"][1]["block_path"] == ["100", "200", "300"]
+    assert nested["instances"][1]["root_to_child_matrix_4x4"][0][3] == pytest.approx(12.0)
+    assert nested["geometry_expansion_performed"] is False
