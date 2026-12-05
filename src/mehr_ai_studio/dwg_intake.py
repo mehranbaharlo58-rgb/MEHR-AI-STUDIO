@@ -243,8 +243,9 @@ def analyze_dwg_file(
             completed = subprocess.run(
                 command,
                 check=False,
-                capture_output=True,
-                text=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 timeout=timeout_seconds,
                 shell=False,
                 cwd=temp_dir,
