@@ -426,3 +426,28 @@ def test_field_shape_inventory_includes_unsupported_entity_types(tmp_path):
     assert report["supported_field_shapes"]["knots"] == {"array:float": 1}
     assert report["supported_field_shapes"]["boundary_paths"] == {"array:objects": 1}
     assert report["supported_field_shapes"]["normal"] == {"array:float": 1}
+
+
+
+def test_field_shape_inventory_reports_mixed_array_element_types(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {
+                "entity": "SPLINE",
+                "control_points": [[0.0, 0.0, 0.0], "malformed-point"],
+                "weights": [1.0, "unknown"],
+                "fit_points": [None, []],
+            },
+        ],
+    }
+    source = tmp_path / "mixed-array-shapes.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+    shapes = report["supported_field_shapes"]
+
+    assert shapes["control_points"] == {"array:mixed[nested,str]": 1}
+    assert shapes["weights"] == {"array:mixed[float,str]": 1}
+    assert shapes["fit_points"] == {"array:mixed[nested,null]": 1}
