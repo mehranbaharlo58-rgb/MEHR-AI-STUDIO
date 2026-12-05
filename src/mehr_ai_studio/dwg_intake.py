@@ -49,6 +49,19 @@ class DWGAnalysisError(ValueError):
     """Raised when a DWG cannot be safely passed through the parser."""
 
 
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+
+def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -255,8 +268,12 @@ def analyze_dwg_file(
         if output_size > MAX_JSON_BYTES:
             raise DWGAnalysisError("LibreDWG JSON output exceeds the intake limit.")
         try:
-            parsed = json.loads(output_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            parsed = json.loads(
+                output_path.read_text(encoding="utf-8"),
+                parse_constant=_reject_json_constant,
+                object_pairs_hook=_unique_object_pairs,
+            )
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
             raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
 
     inventory = _summarize_json(parsed)
