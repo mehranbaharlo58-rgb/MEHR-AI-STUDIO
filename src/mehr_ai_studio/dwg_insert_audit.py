@@ -46,7 +46,9 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
 
     inserts = [
         record for record in objects
-        if isinstance(record, dict) and record.get("entity") in {"INSERT", "MINSERT"}
+        if isinstance(record, dict)
+        and isinstance(record.get("entity"), str)
+        and record.get("entity") in {"INSERT", "MINSERT"}
     ]
     transforms: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
