@@ -136,3 +136,26 @@ def test_bounds_extreme_nested_graph_depth():
     assert result["graph_depth_limit"] == 256
     assert result["depth_limit_hits"]
     assert result["geometry_expansion_performed"] is False
+
+
+
+def test_includes_minsert_in_nested_block_graph():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "entities": [href("101")]},
+            {"entity": "MINSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200")},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "entities": []},
+        ],
+    }
+    result = audit_block_insert_graph(payload)
+    assert result["insert_count"] == 1
+    assert result["resolved_insert_target_count"] == 1
+    assert result["nested_insert_edges"] == [{
+        "parent_block_handle": "100",
+        "insert_handle": "101",
+        "child_block_handle": "200",
+    }]
