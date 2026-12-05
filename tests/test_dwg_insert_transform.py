@@ -66,3 +66,47 @@ def test_rejects_non_finite_scale_and_invalid_affine_matrix():
         build_insert_matrix([0.0, 0.0, 0.0], scale=[1.0, float("inf"), 1.0])
     with pytest.raises(CoordinateTransformError):
         transform_point([[1.0, 0.0], [0.0, 1.0]], [1.0, 2.0])
+
+
+
+def test_minsert_spacing_is_rotated_but_not_scaled():
+    from mehr_ai_studio.dwg_insert_transform import build_minsert_cell_matrix
+
+    matrix = build_minsert_cell_matrix(
+        [0.0, 0.0, 0.0],
+        [2.0, 3.0, 1.0],
+        math.pi / 2.0,
+        [0.0, 0.0, 0.0],
+        row=0,
+        column=1,
+        row_spacing=7.0,
+        column_spacing=5.0,
+    )
+    assert transform_point(matrix, [0.0, 0.0, 0.0]) == pytest.approx([0.0, 5.0, 0.0])
+    assert transform_point(matrix, [1.0, 0.0, 0.0]) == pytest.approx([0.0, 7.0, 0.0])
+
+
+def test_minsert_row_spacing_uses_rotated_unscaled_frame():
+    from mehr_ai_studio.dwg_insert_transform import build_minsert_cell_matrix
+
+    matrix = build_minsert_cell_matrix(
+        [0.0, 0.0, 0.0],
+        [2.0, 3.0, 1.0],
+        math.pi / 2.0,
+        [0.0, 0.0, 0.0],
+        row=1,
+        column=0,
+        row_spacing=7.0,
+        column_spacing=5.0,
+    )
+    assert transform_point(matrix, [0.0, 0.0, 0.0]) == pytest.approx([-7.0, 0.0, 0.0])
+
+
+def test_minsert_cell_rejects_negative_or_non_integer_indices():
+    from mehr_ai_studio.dwg_insert_transform import build_minsert_cell_matrix
+
+    with pytest.raises(CoordinateTransformError):
+        build_minsert_cell_matrix(
+            [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], 0.0, [0.0, 0.0, 0.0],
+            row=-1, column=0, row_spacing=1.0, column_spacing=1.0,
+        )
