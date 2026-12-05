@@ -1,0 +1,109 @@
+from mehr_ai_studio.dwg_blocks import audit_block_insert_graph
+
+
+def href(handle):
+    return [4, 1, int(handle, 16), int(handle, 16)]
+
+
+def test_resolves_nested_insert_topology_without_claiming_geometry():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "entities": [href("101")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200")},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "entities": []},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+
+    assert result["status"] == "ok"
+    assert result["block_header_count"] == 2
+    assert result["insert_count"] == 1
+    assert result["resolved_insert_target_count"] == 1
+    assert result["nested_insert_edges"] == [{
+        "parent_block_handle": "100",
+        "insert_handle": "101",
+        "child_block_handle": "200",
+    }]
+    assert result["geometry_expansion_performed"] is False
+    assert result["transforms_applied"] is False
+
+
+def test_reports_unresolved_insert_target_without_identity_fallback():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("999")},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+
+    assert result["resolved_insert_target_count"] == 0
+    assert result["unresolved_insert_targets"] == [{
+        "insert_handle": "101",
+        "target_block_handle": "999",
+        "status": "unresolved",
+    }]
+
+
+def test_reports_duplicate_target_as_ambiguous():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200")},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200]},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200]},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+
+    assert result["ambiguous_insert_targets"] == [{
+        "insert_handle": "101",
+        "target_block_handle": "200",
+        "status": "ambiguous_duplicate_target",
+    }]
+    assert result["resolved_insert_target_count"] == 0
+
+
+def test_detects_nested_block_cycles():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "entities": [href("101")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200")},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "entities": [href("201")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x201],
+             "block_header": href("100")},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+
+    assert result["cycle_paths"] == [["100", "200", "100"]]
+
+
+def test_non_ac10_or_unknown_version_does_not_guess_references():
+    payload = {
+        "FILEHEADER": {"version": "UNKNOWN"},
+        "OBJECTS": [
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200")},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200]},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+
+    assert result["resolved_insert_target_count"] == 0
+    assert result["unresolved_insert_targets"][0]["status"] == "missing_or_malformed"
