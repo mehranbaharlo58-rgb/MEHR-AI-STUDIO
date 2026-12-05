@@ -20,8 +20,10 @@ def _libredwg_json():
         "HEADER": {"$INSUNITS": 4, "$MEASUREMENT": 1},
         "CLASSES": [{"dxfname": "ACDBPLACEHOLDER"}],
         "OBJECTS": [
-            {"entity": "LINE", "type": 19, "handle": [0, 1, 16]},
-            {"entity": "LWPOLYLINE", "type": 23, "handle": [0, 1, 17]},
+            {"entity": "LINE", "type": 19, "handle": [0, 1, 16],
+             "start": [0.0, 0.0, 0.0], "end": [3.0, 4.0, 0.0]},
+            {"entity": "LWPOLYLINE", "type": 23, "handle": [0, 1, 17],
+             "points": [[0.0, 0.0], [3.0, 0.0]], "bulges": [0.0, 0.0]},
             {"entity": "INSERT", "type": 7, "handle": [0, 1, 18]},
             {"object": "LAYER", "type": 1, "handle": [0, 1, 19]},
         ],
@@ -62,6 +64,13 @@ def test_runs_libredwg_and_returns_structural_inventory(tmp_path, monkeypatch):
         "LWPOLYLINE": 1,
         "LAYER": 1,
     }
+    assert result["geometry_inventory"]["extracted_record_count"] == 2
+    assert result["geometry_inventory"]["extracted_type_counts"] == {
+        "LINE": 1, "LWPOLYLINE": 1,
+    }
+    assert result["geometry_inventory"]["transforms_applied"] is False
+    assert result["geometry_inventory"]["quantity_calculations_performed"] is False
+    assert len(result["geometry_inventory"]["preview_records"]) == 2
     assert result["engineering_readiness"]["boq_available"] is False
     assert result["engineering_readiness"]["source_entity_completeness_verified"] is False
     assert calls[0][1]["shell"] is False
