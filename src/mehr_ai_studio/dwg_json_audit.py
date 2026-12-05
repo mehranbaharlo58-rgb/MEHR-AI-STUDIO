@@ -16,8 +16,8 @@ from typing import Any
 from .dwg_blocks import audit_block_insert_graph
 from .dwg_geometry import extract_geometry_records
 from .dwg_handles import audit_handle_references
-from .dwg_layers import audit_layer_references
 from .dwg_intake import _summarize_json
+from .dwg_layers import audit_layer_references
 
 MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024
 
