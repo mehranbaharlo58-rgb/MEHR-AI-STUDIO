@@ -2,7 +2,10 @@ import math
 
 import pytest
 
-from mehr_ai_studio.dwg_geometry_transform import (\n    GeometryTransformError,\n    transform_primitive_record,\n)
+from mehr_ai_studio.dwg_geometry_transform import (
+    GeometryTransformError,
+    transform_primitive_record,
+)
 
 
 IDENTITY = [
