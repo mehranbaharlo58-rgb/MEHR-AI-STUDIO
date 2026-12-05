@@ -1,0 +1,71 @@
+# MEHRAN-DWG Rust Writer — Independent Audit
+
+Audit date: 2026-12-05
+
+## Scope and source evidence
+
+Reviewed the project-owned repository `mehranbaharlo58-rgb/MEHRAN-DWG-Android` on its `main` branch:
+
+- `dwg-engine/Cargo.toml` (blob `fc5af75daa7bd97923f2c96880fc83bff986d352`)
+- `dwg-engine/src/lib.rs` (blob `3b83f7edfdeebd2fe3c02bbb151f0e37994da3fd`)
+- `dwg-engine/tests/roundtrip.rs` (blob `4362a6ac2d22892ecf05687e316be7fa8d6e2b63`)
+- `mehran-dwg/src/dwg-export.js` (blob `d030f2345cf380b81fe09bb5c88febfa74549e0a`)
+- `mehran-dwg/src/engine/contract.js` (blob `e84e1d471ecd7f3d7a8b9dbfb21bfe0f1d425596`)
+- `mehran-dwg/THIRD_PARTY_NOTICES.md` (blob `e40bdb3afb6cbc5a249493097081ae7b07846b34`)
+- `.github/workflows/mehran-dwg-android.yml` (blob `a55848185ad3395f3d787bfcf47bb96d98bdd20f`)
+
+This is a source review, not a local execution or an independent CAD validation.
+
+## What exists
+
+The Rust/WASM bridge uses `acadrust = { version = "0.6.8", default-features = false }`. It exports:
+
+- `dxf_to_dwg`: parses DXF, writes DWG with `DwgWriter::write_to_vec`, reopens the bytes with `DwgReader`, and compares total entity counts.
+- `validate_dwg`: checks the AC10 prefix and minimum length, then parses the file with the same library and returns validity plus entity count/version/byte length.
+
+The test fixture contains exactly one LINE. It verifies the AC10 prefix, a minimum output length, and that the same acadrust reader can reopen the output with one entity.
+
+## Critical validation boundary
+
+The current test is an internal writer-reader round-trip within acadrust. It does **not** establish that AutoCAD, ODA Drawings Explorer, or another independent CAD implementation opens the output correctly. It also does not compare coordinates, entity types, layers, units, styles, linetypes, text, dimensions, blocks, layouts, XDATA, or unsupported-object preservation.
+
+The current test name `dxf_edits_export_to_real_reopenable_dwg` overstates what its assertions prove. The safe claim is: “the current acadrust build writes a DWG-like binary with an AC10 header that its own reader reopens for a one-LINE fixture.”
+
+## Exporter loss boundaries
+
+The JavaScript DXF generator is a deliberately narrow entity mapper, not a lossless document serializer:
+
+- Supported output cases are LINE, CIRCLE, ARC, ELLIPSE, POINT, LWPOLYLINE/POLYLINE, and TEXT. Other types throw.
+- LWPOLYLINE/POLYLINE output writes only XY vertices and closed state. It does not serialize bulges, elevation, vertex widths, or other polyline properties.
+- Layer records are rebuilt with default color 7 and CONTINUOUS linetype; source layer state is not preserved.
+- TEXT output omits rotation, style, alignment, width factor, oblique angle, and other text properties.
+- ELLIPSE output writes a simplified XY major axis and full parameter range; arbitrary plane orientation and partial-ellipse parameters are not represented.
+- The current validation compares only the total entity count. Equal counts do not prove semantic or geometric equality.
+
+Therefore this export route must not be used for engineering deliverables, quantity takeoff, or overwriting source DWG files.
+
+## Dependency and licensing gate
+
+The Cargo manifest uses a caret-compatible version requirement (`0.6.8`) and the reviewed tree did not contain `dwg-engine/Cargo.lock`. CI may therefore resolve a later compatible 0.6.x release over time. Pin the exact tested version and commit a lockfile before reproducible release builds.
+
+The upstream acadrust crate documentation identifies its license as MPL-2.0 and points to third-party DWG-code provenance notices. The MEHRAN-DWG third-party notice reviewed here documents LibreDWG / `@mlightcad/libredwg-web` as GPL-3.0, but does not document the separate acadrust Rust dependency. Add an explicit acadrust notice and audit its bundled/provenance components and transitive dependencies before commercial redistribution. This document is an engineering audit, not a legal opinion.
+
+## Integration decision for MEHR AI STUDIO
+
+Status: **NOT APPROVED for production DWG write/save or engineering output.**
+
+Safe reuse now:
+1. Treat the Rust bridge as an isolated experimental DXF-to-DWG candidate.
+2. Keep the existing read-only capability contract truthful; do not enable `nativeDwgWrite` or `losslessRoundTrip`.
+3. Reuse its entity support list and loss-boundary findings as test requirements for the Python intake/normalization layer.
+4. Do not copy or vendor the Rust crate into the commercial Python backend until dependency licensing and distribution obligations are reviewed.
+
+Required acceptance gate:
+1. Pin dependency and lockfile; record exact Rust/toolchain/WASM build versions.
+2. Expand fixtures to cover every advertised entity and important properties, including bulges, Z/elevation, OCS, layers, text, dimensions, INSERT/block references, and unsupported/proxy entities.
+3. Compare source DXF -> generated DWG -> reopened document semantically, not only by count.
+4. Open generated DWG files in at least one independent CAD implementation and compare geometry/properties against the source.
+5. Preserve source files; write only to a new output path and report unsupported/lossy fields explicitly.
+6. Re-run the suite on representative real-world drawings and record hashes, versions, diagnostics, and independent-reader results.
+
+Until all gates pass, native DWG write and engineering quantity features remain disabled.
