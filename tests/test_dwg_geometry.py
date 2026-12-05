@@ -79,6 +79,7 @@ def test_lwpolyline_without_bulges_is_explicitly_partial():
         {"entity": "ARC", "center": [0.0, 0.0], "radius": -1.0,
          "start_angle": 0.0, "end_angle": 1.0},
         {"entity": "POINT", "x": 0.0, "y": float("nan")},
+        {"entity": "POINT", "x": 10**10000, "y": 0.0},
         {"entity": "LWPOLYLINE", "points": [[0.0, 0.0], [1.0, 1.0]],
          "bulges": [0.0]},
         {"entity": "LWPOLYLINE", "points": [[0.0, 0.0], [1.0, True]]},
@@ -122,7 +123,7 @@ def test_ignores_structural_objects_and_malformed_non_dict_records():
 
 
 def test_rejects_invalid_input_and_diagnostic_limit():
-    with pytest.raises(ValueError, match="objects must be a list"):
+    with pytest.raises(TypeError, match="objects must be a list"):
         extract_geometry_records({})
     with pytest.raises(ValueError, match="diagnostic_limit"):
         extract_geometry_records([], diagnostic_limit=-1)
