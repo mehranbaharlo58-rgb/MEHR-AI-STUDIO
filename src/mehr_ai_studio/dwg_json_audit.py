@@ -17,7 +17,6 @@ from .dwg_geometry import extract_geometry_records
 from .dwg_handles import audit_handle_references
 from .dwg_intake import _summarize_json
 
-
 MAX_JSON_AUDIT_BYTES = 100 * 1024 * 1024
 
 _FIELD_NAMES = (
