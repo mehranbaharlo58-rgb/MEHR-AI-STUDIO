@@ -82,7 +82,8 @@ def audit_nested_insert_transforms(
                 })
                 continue
             insert = index.get(insert_handle)
-            if insert is None or insert.get("entity") not in {"INSERT", "MINSERT"}:
+            insert_kind = insert.get("entity") if isinstance(insert, dict) else None
+            if not isinstance(insert_kind, str) or insert_kind not in {"INSERT", "MINSERT"}:
                 continue
             target = _reference_target(insert.get("block_header"), version)
             if target is None:
