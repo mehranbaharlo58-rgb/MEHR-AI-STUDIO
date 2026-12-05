@@ -189,6 +189,8 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             if len(bulges) != len(points):
                 status = "partial_curve_metadata"
         raw_flag = record.get("flag")
+        # LibreDWG's raw DWG JSON uses FLAG_LWPOLYLINE_CLOSED=512.
+        # This is not DXF group-code 70's translated closed bit (1).
         closed = (
             bool(raw_flag & 512)
             if isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
