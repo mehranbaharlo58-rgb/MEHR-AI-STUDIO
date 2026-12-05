@@ -176,9 +176,26 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             for index, point in enumerate(raw_points)
         ]
         raw_bulges = record.get("bulges")
+        raw_flag = record.get("flag")
+        flag_is_integer = isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
+        has_num_bulges_flag = bool(raw_flag & 16) if flag_is_integer else None
+        raw_num_bulges = record.get("num_bulges")
         bulges: list[float] | None = None
+        effective_bulges: list[float] | None = None
+        bulge_alignment_status = "unavailable"
         if raw_bulges is None:
-            status = "partial_curve_metadata"
+            if (
+                flag_is_integer
+                and not has_num_bulges_flag
+                and raw_num_bulges in (None, 0)
+            ):
+                # LibreDWG's FLAG_LWPOLYLINE_HAS_NUM_BULGES bit is 16.
+                # When it is clear and no count is declared, absent bulges
+                # mean straight segments; preserve the absent raw array.
+                effective_bulges = [0.0] * len(points)
+                bulge_alignment_status = "absent_by_flag_zero"
+            else:
+                status = "partial_curve_metadata"
         elif not isinstance(raw_bulges, list):
             raise GeometryRecordError("LWPOLYLINE bulges must be an array when present")
         else:
@@ -186,24 +203,33 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
                 _number(value, f"bulges[{index}]")
                 for index, value in enumerate(raw_bulges)
             ]
-            if len(bulges) != len(points):
+            if (
+                not bulges
+                and flag_is_integer
+                and not has_num_bulges_flag
+                and raw_num_bulges in (None, 0)
+            ):
+                effective_bulges = [0.0] * len(points)
+                bulge_alignment_status = "absent_by_flag_zero"
+            elif len(bulges) == len(points):
+                effective_bulges = bulges
+                bulge_alignment_status = "count_matches_vertices"
+            else:
                 status = "partial_curve_metadata"
-        raw_flag = record.get("flag")
-        # LibreDWG's raw DWG JSON uses FLAG_LWPOLYLINE_CLOSED=512.
-        # This is not DXF group-code 70's translated closed bit (1).
-        closed = (
-            bool(raw_flag & 512)
-            if isinstance(raw_flag, int) and not isinstance(raw_flag, bool)
-            else None
-        )
+                bulge_alignment_status = "count_differs_from_vertices_unverified"
+
+        # LibreDWG raw flags: HAS_NUM_BULGES=16 and CLOSED=512.
+        # These are not DXF group-code 70's translated bit values.
+        closed = bool(raw_flag & 512) if flag_is_integer else None
         if closed is None:
             status = "partial_curve_metadata"
         segments = None
-        if bulges is not None and len(bulges) == len(points) and closed is not None:
-            segments = _polyline_segments(points, bulges, closed)
+        if effective_bulges is not None and closed is not None:
+            segments = _polyline_segments(points, effective_bulges, closed)
         geometry = {
             "points": points,
             "bulges": bulges,
+            "effective_bulges": effective_bulges,
             "closed": closed,
             "segments": segments,
             "segment_count": len(segments) if segments is not None else None,
@@ -215,12 +241,8 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             "raw_widths": record.get("widths"),
             "raw_vertexids": record.get("vertexids"),
             "raw_num_points": record.get("num_points"),
-            "raw_num_bulges": record.get("num_bulges"),
-            "bulge_alignment_status": (
-                "unavailable" if bulges is None
-                else "count_matches_vertices" if len(bulges) == len(points)
-                else "count_differs_from_vertices_unverified"
-            ),
+            "raw_num_bulges": raw_num_bulges,
+            "bulge_alignment_status": bulge_alignment_status,
         }
 
     else:
