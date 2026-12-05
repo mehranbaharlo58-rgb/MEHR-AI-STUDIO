@@ -405,6 +405,7 @@ def test_field_shape_inventory_includes_unsupported_entity_types(tmp_path):
                 "weights": [1.0, 1.0],
                 "degree": 3,
                 "num_control_points": 2,
+                "serializer_custom_spline_flag": "rational",
             },
             {
                 "entity": "HATCH",
@@ -426,6 +427,9 @@ def test_field_shape_inventory_includes_unsupported_entity_types(tmp_path):
     assert report["supported_field_shapes"]["knots"] == {"array:float": 1}
     assert report["supported_field_shapes"]["boundary_paths"] == {"array:objects": 1}
     assert report["supported_field_shapes"]["normal"] == {"array:float": 1}
+    assert report["supported_field_shapes"]["serializer_custom_spline_flag"] == {
+        "str": 1,
+    }
 
 
 
@@ -451,3 +455,18 @@ def test_field_shape_inventory_reports_mixed_array_element_types(tmp_path):
     assert shapes["control_points"] == {"array:mixed[nested,str]": 1}
     assert shapes["weights"] == {"array:mixed[float,str]": 1}
     assert shapes["fit_points"] == {"array:mixed[nested,null]": 1}
+
+
+
+def test_field_shape_inventory_caps_dynamic_field_names(tmp_path):
+    record = {"entity": "CUSTOM_ENTITY"}
+    record.update({f"custom_field_{index:04d}": index for index in range(600)})
+    source = tmp_path / "many-field-names.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {}, "HEADER": {}, "OBJECTS": [record],
+    }), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+
+    assert len(report["supported_field_shapes"]) <= 512
+    assert report["omitted_field_shape_name_count"] > 0
