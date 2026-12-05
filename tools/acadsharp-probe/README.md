@@ -9,14 +9,20 @@ source for MEHR's LibreDWG JSON intake; it is not the production parser.
 
 ```bash
 dotnet run --project tools/acadsharp-probe -- path/to/drawing.dwg > acadsharp-report.json
-mehr-ai-studio-dwg-json-audit path/to/libredwg-export.json --output libredwg-audit.json
+mehr-ai-studio-dwg-json-audit path/to/libredwg-export.json --source-dwg path/to/drawing.dwg --output libredwg-audit.json
 mehr-ai-studio-dwg-cross-parser libredwg-audit.json acadsharp-report.json
 ```
 
-The report includes the input SHA-256 and ACadSharp assembly version. The
-comparison command rejects reports whose SHA-256 values do not identify the
-same source DWG. It compares only LibreDWG's entity-record count with
-ACadSharp's summed block entity occurrence count and reports the delta.
+The ACadSharp report includes the input DWG SHA-256 and parser assembly
+version. The LibreDWG audit report separately records the JSON export SHA-256
+and, when `--source-dwg` is supplied, the original DWG SHA-256. The comparison
+command requires that original-DWG fingerprint and rejects reports whose
+source-DWG SHA-256 values differ. The JSON export hash is never compared to the
+binary DWG hash. The comparison checks only LibreDWG's entity-record count
+against ACadSharp's summed block entity occurrence count and reports the delta.
+The original DWG path is an operator-supplied association; the recommended
+workflow is to generate the LibreDWG JSON export from that same DWG immediately
+before running the audit.
 
 ## Interpretation limits
 
