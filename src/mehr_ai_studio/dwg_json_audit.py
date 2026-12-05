@@ -62,12 +62,26 @@ def _shape(value: Any) -> str:
     if isinstance(value, list):
         if not value:
             return "array:empty"
-        first = value[0]
-        if isinstance(first, list):
+
+        def item_kind(item: Any) -> str:
+            if item is None:
+                return "null"
+            if isinstance(item, bool):
+                return "boolean"
+            if isinstance(item, dict):
+                return "object"
+            if isinstance(item, list):
+                return "nested"
+            return type(item).__name__
+
+        kinds = sorted({item_kind(item) for item in value})
+        if len(kinds) > 1:
+            return f"array:mixed[{','.join(kinds)}]"
+        if kinds[0] == "nested":
             return "array:nested"
-        if isinstance(first, dict):
+        if kinds[0] == "object":
             return "array:objects"
-        return f"array:{type(first).__name__}"
+        return f"array:{kinds[0]}"
     return type(value).__name__
 
 
