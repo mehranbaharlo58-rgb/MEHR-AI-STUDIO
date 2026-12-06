@@ -190,3 +190,25 @@ def test_depth_limit_is_reported_only_when_a_child_is_truncated():
     assert result["nested_instance_count"] == 1
     assert result["depth_limit_hit_count"] == 1
     assert result["depth_limit_hits"][0]["child_block_handle"] == "300"
+
+
+
+def test_reports_partial_status_when_transform_diagnostics_exist():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [href("101")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200"), "ins_pt": [1.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "entities": []},
+        ],
+    }
+
+    result = audit_nested_insert_transforms(payload)
+
+    assert result["diagnostic_count"] == 1
+    assert result["diagnostics"][0]["status"] == "missing_block_base_point"
+    assert result["status"] == "partial_diagnostics"
