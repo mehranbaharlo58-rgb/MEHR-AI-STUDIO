@@ -163,8 +163,8 @@ def compare_parser_inventories(
             raise ValueError(f"{label} entity_handle_inventory must not contain duplicates")
         return sorted(handles)
 
-    libredwg_handles_available = isinstance(libredwg_inventory.get("entity_handle_inventory"), list)
-    acadsharp_handles_available = isinstance(acadsharp_report.get("entityHandleInventory"), list)
+    libredwg_handles_available = "entity_handle_inventory" in libredwg_inventory
+    acadsharp_handles_available = "entityHandleInventory" in acadsharp_report
     libredwg_handles = validate_handles(
         libredwg_inventory["entity_handle_inventory"] if libredwg_handles_available else [], "LibreDWG"
     )
