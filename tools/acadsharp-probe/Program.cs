@@ -5,6 +5,7 @@ using ACadSharp.IO;
 using CSMath;
 
 const int GeometrySampleLimit = 10000;
+const long MaxInputBytes = 100L * 1024 * 1024;
 
 static object Point(XYZ value) => new { x = value.X, y = value.Y, z = value.Z };
 static bool Finite(XYZ value) =>
@@ -30,6 +31,13 @@ if (!File.Exists(sourcePath))
     return 2;
 }
 
+var sourceInfo = new FileInfo(sourcePath);
+if (sourceInfo.Length <= 0 || sourceInfo.Length > MaxInputBytes)
+{
+    Console.Error.WriteLine($"Input DWG must be non-empty and no larger than {MaxInputBytes} bytes.");
+    return 2;
+}
+
 string? snapshotDirectory = null;
 
 try
@@ -43,9 +51,18 @@ try
     using (var snapshot = new FileStream(
         snapshotPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
     {
-        input.CopyTo(snapshot);
+        var buffer = new byte[1024 * 1024];
+        long copiedBytes = 0;
+        int bytesRead;
+        while ((bytesRead = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            copiedBytes += bytesRead;
+            if (copiedBytes > MaxInputBytes)
+                throw new IOException($"The source DWG exceeds the {MaxInputBytes}-byte probe limit.");
+            snapshot.Write(buffer, 0, bytesRead);
+        }
         snapshot.Flush(flushToDisk: true);
-        if (input.Length != snapshot.Length)
+        if (copiedBytes != input.Length || copiedBytes != snapshot.Length)
             throw new IOException("The source DWG changed while its snapshot was being created.");
     }
 
