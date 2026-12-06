@@ -36,9 +36,11 @@ From the repository root, run:
 .\scripts\compare-dwg-parsers.ps1 -DwgPath "C:\drawings\sample.dwg"
 ```
 
-The wrapper exports JSON from the supplied DWG with `dwgread`, records the
-same original DWG fingerprint in the audit report, runs ACadSharp against that
-same binary, then compares the reports. It requires LibreDWG's `dwgread` on
+The wrapper first creates a bounded (100 MiB) snapshot while holding a
+read-only file handle that denies concurrent writers on Windows. Both LibreDWG
+and ACadSharp then read that exact staged byte sequence; the audit records its
+SHA-256. The temporary snapshot is removed after the run. It requires
+LibreDWG's `dwgread` on
 PATH, .NET 10, and the project's Python dependencies installed (or Python on
 PATH). It refuses to overwrite existing report files in the selected output
 directory. The wrapper has not yet been executed on the operator's Windows
