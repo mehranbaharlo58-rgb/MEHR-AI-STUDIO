@@ -48,13 +48,13 @@ function handleKey(v){return key(v)}
 function parse(data){
  const objects=recordList(data),layers=new Map(),out=[],types={},known=new Set(['LINE','CIRCLE','ARC','POINT','LWPOLYLINE']);
  for(const o of objects){if(o&&typeof o==='object'&&typeof o.object==='string'&&o.object.includes('LAYER')){const name=typeof o.name==='string'?o.name:'(بدون نام)';layers.set(handleKey(o.handle),name)}}
- for(let i=0;i<objects.length;i++){const o=objects[i];if(!o||typeof o!=='object')continue;
-  if(o.entity&&known.has(o.entity)){const type=o.entity,g={type,layer:layers.get(handleKey(o.layer))||String(o.layer??'بدون لایه'),source:o};
-   if(type==='LINE'){g.a=arr(o.start);g.b=arr(o.end);if(!g.a||!g.b)continue}
-   if(type==='CIRCLE'){g.c=arr(o.center);g.r=o.radius;if(!g.c||!finite(g.r)||g.r<=0)continue}
-   if(type==='ARC'){g.c=arr(o.center);g.r=o.radius;g.a=o.start_angle;g.b=o.end_angle;if(!g.c||!finite(g.r)||g.r<=0||!finite(g.a)||!finite(g.b))continue}
-   if(type==='POINT'){g.c=finite(o.x)&&finite(o.y)?[o.x,o.y]:arr(o.point);if(!g.c)continue}
-   if(type==='LWPOLYLINE'){g.pts=Array.isArray(o.points)?o.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;g.closed=Number.isInteger(o.flag)&&!o.flag_is_synthetic?!!(o.flag&512):o.closed===true;g.bulges=Array.isArray(o.effective_bulges)?o.effective_bulges:(Array.isArray(o.bulges)&&o.bulges.length===g.pts.length?o.bulges:null);const rawFlag=o.flag;const rawFlagKnown=Number.isInteger(rawFlag)&&!o.flag_is_synthetic;const implicitStraight=rawFlagKnown&&!(rawFlag&16)&&(o.num_bulges===undefined||o.num_bulges===0);if(!g.bulges&&implicitStraight)g.bulges=Array(g.pts.length).fill(0);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length;g.curveUnknown=!g.bulgeKnown;g.curveApproximate=g.bulgeKnown&&g.bulges.some(v=>!finite(v)||v!==0);}
+ for(let i=0;i<objects.length;i++){const o=objects[i];if(!o||typeof o!=='object')continue;const normalized=typeof o.entity_type==='string',src=normalized?(o.geometry||{}):o,type=normalized?o.entity_type:o.entity,layerRef=normalized?o.layer_reference:o.layer;
+  if(type&&known.has(type)){const g={type,layer:layers.get(handleKey(layerRef))||String(layerRef??'بدون لایه'),source:o};
+   if(type==='LINE'){g.a=arr(src.start);g.b=arr(src.end);if(!g.a||!g.b)continue}
+   if(type==='CIRCLE'){g.c=arr(src.center);g.r=src.radius;if(!g.c||!finite(g.r)||g.r<=0)continue}
+   if(type==='ARC'){g.c=arr(src.center);g.r=src.radius;g.a=src.start_angle;g.b=src.end_angle;if(!g.c||!finite(g.r)||g.r<=0||!finite(g.a)||!finite(g.b))continue}
+   if(type==='POINT'){g.c=finite(src.x)&&finite(src.y)?[src.x,src.y]:arr(src.point);if(!g.c)continue}
+   if(type==='LWPOLYLINE'){g.pts=Array.isArray(src.points)?src.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;const rawFlag=normalized?src.raw_flag:src.flag,rawNum=normalized?src.raw_num_bulges:src.num_bulges;g.closed=Number.isInteger(rawFlag)&&!(normalized?false:src.flag_is_synthetic)?!!(rawFlag&512):src.closed===true;g.bulges=Array.isArray(src.effective_bulges)?src.effective_bulges:(Array.isArray(src.bulges)&&src.bulges.length===g.pts.length?src.bulges:null);const rawFlagKnown=Number.isInteger(rawFlag)&&(normalized||!src.flag_is_synthetic);const implicitStraight=rawFlagKnown&&!(rawFlag&16)&&(rawNum===undefined||rawNum===0);if(!g.bulges&&implicitStraight)g.bulges=Array(g.pts.length).fill(0);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length&&(rawNum===undefined||rawNum===g.bulges.length||implicitStraight);g.curveUnknown=!g.bulgeKnown;g.curveApproximate=g.bulgeKnown&&g.bulges.some(v=>!finite(v)||v!==0);}
    out.push(g);types[type]=(types[type]||0)+1;
   }}
  return {objects,layers,out,types,unknown:objects.filter(o=>o&&o.entity&&!known.has(o.entity)).length};
