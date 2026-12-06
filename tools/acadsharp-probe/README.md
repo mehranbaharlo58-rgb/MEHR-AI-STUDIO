@@ -32,8 +32,12 @@ as diagnostics (up to 100,000 unique handles per parser), with exact overlap and
 difference preview; truncated inventories are never reported as a full match. The ACadSharp
 per-block inventory additionally emits each block's raw handle and a bounded list of its
 unique member entity handles (up to 100,000 per block), with count and truncation metadata.
-This is retained as parser-native evidence only; it is not yet reconciled with LibreDWG
-BLOCK_HEADER membership and does not prove equivalent block ownership or geometry.
+The LibreDWG audit now emits a similarly bounded inventory from each BLOCK_HEADER's
+`entities` references. The comparator joins blocks only by exact, unique raw block name,
+then reports member-handle overlap and bounded parser-only differences. Duplicate block
+names are excluded; no case folding or aliases are applied. Truncated or unavailable
+inventories never produce a full-set match. This remains a diagnostic only: matching names
+and handles do not prove equivalent ownership, geometry, coordinates, or entity semantics.
 The original DWG path is an operator-supplied association; the recommended
 workflow is to generate the LibreDWG JSON export from that same DWG immediately
 before running the audit.
@@ -63,8 +67,10 @@ machine.
   instances.
 - The comparison is a coarse structural cross-parser check only. Raw entity-type
   distributions are diagnostic; exact labels are not treated as semantic aliases and
-  per-type counts are not compared. Raw handle IDs are compared, but handle ownership,
-  block membership, coordinates, and properties are not reconciled.
+  per-type counts are not compared. Raw entity handles and per-block member handles are
+  compared diagnostically. Block membership matching uses exact unique block names only;
+  duplicate names, unavailable inventories, and truncated inventories are not treated as
+  matches. No semantic ownership or geometry equivalence is inferred.
 - Matching entity counts do not prove that geometry, OCS/WCS transforms,
   visibility, attributes, or source completeness are correct.
 - This probe does not calculate lengths, areas, volumes, units, quantities,
