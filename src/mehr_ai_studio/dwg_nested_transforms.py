@@ -161,6 +161,7 @@ def audit_nested_insert_transforms(
     roots = sorted(set(blocks) - child_blocks)
     instances: list[dict[str, Any]] = []
     depth_limit_hits: list[dict[str, Any]] = []
+    depth_limit_hit_count = 0
     cycle_paths: list[list[str]] = []
     recorded_cycles: set[tuple[str, ...]] = set()
     visited_paths = 0
@@ -175,15 +176,8 @@ def audit_nested_insert_transforms(
         block_path: list[str],
         insert_path: list[str],
     ) -> None:
-        nonlocal visited_paths, instance_limit_reached
+        nonlocal visited_paths, instance_limit_reached, depth_limit_hit_count
         traversed_blocks.add(current)
-        if len(insert_path) >= max_depth:
-            depth_limit_hits.append({
-                "root_block_handle": root,
-                "current_block_handle": current,
-                "depth": len(insert_path),
-            })
-            return
         for insert_handle, child_handle, local_matrix, entity_type in adjacency.get(current, []):
             if child_handle in block_path:
                 start = block_path.index(child_handle)
@@ -193,6 +187,17 @@ def audit_nested_insert_transforms(
                 if canonical and canonical not in recorded_cycles:
                     recorded_cycles.add(canonical)
                     cycle_paths.append(list(canonical) + [canonical[0]])
+                continue
+            if len(insert_path) >= max_depth:
+                depth_limit_hit_count += 1
+                if len(depth_limit_hits) < max_instances:
+                    depth_limit_hits.append({
+                        "root_block_handle": root,
+                        "current_block_handle": current,
+                        "insert_handle": insert_handle,
+                        "child_block_handle": child_handle,
+                        "depth": len(insert_path),
+                    })
                 continue
             try:
                 composed = compose_affine(parent_matrix, local_matrix)
@@ -255,7 +260,9 @@ def audit_nested_insert_transforms(
         "diagnostics_truncated": diagnostic_count > len(diagnostics),
         "cycle_paths": cycle_paths[:max_instances],
         "depth_limit": max_depth,
-        "depth_limit_hits": depth_limit_hits[:max_instances],
+        "depth_limit_hit_count": depth_limit_hit_count,
+        "depth_limit_hits": depth_limit_hits,
+        "depth_limit_diagnostics_truncated": depth_limit_hit_count > len(depth_limit_hits),
         "instance_limit": max_instances,
         "instance_limit_reached": instance_limit_reached,
         "geometry_expansion_performed": False,
