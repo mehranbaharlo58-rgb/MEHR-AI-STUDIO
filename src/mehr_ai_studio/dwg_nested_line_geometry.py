@@ -135,6 +135,13 @@ def audit_nested_line_geometry(
                     "diagnostics_truncated": diagnostic_count > len(diagnostics),
                     "geometry_expansion_performed": bool(transformed),
                     "line_instance_limit": max_lines,
+                    "line_instance_limit_reached": True,
+                    "nested_instance_limit_reached": nested.get("instance_limit_reached") is True,
+                    "nested_depth_limit_reached": bool(nested.get("depth_limit_hits")),
+                    "nested_instance_limit": max_instances,
+                    "nested_depth_limit": max_depth,
+                    "nested_transform_diagnostic_count": nested.get("diagnostic_count", 0),
+                    "nested_transform_diagnostics": nested.get("diagnostics", []),
                 }
             seen += 1
             try:
