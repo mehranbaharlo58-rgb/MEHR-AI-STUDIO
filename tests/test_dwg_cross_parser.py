@@ -107,35 +107,78 @@ def test_cross_parser_comparison_requires_original_dwg_fingerprint():
         compare_parser_inventories(left, right)
 
 
-def test_cross_parser_report_loader_rechecks_size_after_read(tmp_path, monkeypatch):
+def test_cross_parser_report_loader_uses_bounded_read_and_detects_growth(
+    tmp_path, monkeypatch
+):
     report_path = tmp_path / "report.json"
     report_path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(cross_parser, "MAX_REPORT_BYTES", 7)
-    original_read_bytes = Path.read_bytes
+    original_open = Path.open
+    requested_sizes = []
 
-    def oversized_read(path):
-        if path == report_path:
-            return b'{"x": 1}'
-        return original_read_bytes(path)
+    class GrowingReader:
+        def __init__(self, stream):
+            self.stream = stream
 
-    monkeypatch.setattr(Path, "read_bytes", oversized_read)
+        def __enter__(self):
+            return self
 
-    with pytest.raises(ValueError, match="exceeds"):
+        def __exit__(self, *args):
+            self.stream.close()
+
+        def fileno(self):
+            return self.stream.fileno()
+
+        def read(self, size=-1):
+            requested_sizes.append(size)
+            data = self.stream.read(size)
+            with original_open(report_path, "ab") as append_stream:
+                append_stream.write(b"12345678")
+            return data
+
+    def growing_open(path, *args, **kwargs):
+        stream = original_open(path, *args, **kwargs)
+        return GrowingReader(stream) if path == report_path else stream
+
+    monkeypatch.setattr(Path, "open", growing_open)
+
+    with pytest.raises(ValueError, match="changed while being read"):
         cross_parser._load_report(report_path)
 
+    assert requested_sizes == [8]
 
-def test_cross_parser_report_loader_rejects_file_changed_during_read(tmp_path, monkeypatch):
+
+def test_cross_parser_report_loader_rejects_same_size_mutation_during_read(
+    tmp_path, monkeypatch
+):
     report_path = tmp_path / "report.json"
     report_path.write_text("{}", encoding="utf-8")
-    original_read_bytes = Path.read_bytes
+    original_open = Path.open
 
-    def mutating_read(path):
-        data = original_read_bytes(path)
-        if path == report_path:
-            path.write_text("{} ", encoding="utf-8")
-        return data
+    class MutatingReader:
+        def __init__(self, stream):
+            self.stream = stream
 
-    monkeypatch.setattr(Path, "read_bytes", mutating_read)
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.stream.close()
+
+        def fileno(self):
+            return self.stream.fileno()
+
+        def read(self, size=-1):
+            data = self.stream.read(size)
+            with original_open(report_path, "wb") as replacement_stream:
+                replacement_stream.write("[]".encode("utf-8"))
+            return data
+
+    def mutating_open(path, *args, **kwargs):
+        stream = original_open(path, *args, **kwargs)
+        return MutatingReader(stream) if path == report_path else stream
+
+    monkeypatch.setattr(Path, "open", mutating_open)
 
     with pytest.raises(ValueError, match="changed while being read"):
         cross_parser._load_report(report_path)
