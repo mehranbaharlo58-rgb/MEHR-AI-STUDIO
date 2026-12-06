@@ -149,6 +149,27 @@ def compare_parser_inventories(
     acadsharp_types = validate_type_counts(acadsharp_types, "ACadSharp")
     libredwg_labels = set(libredwg_types)
     acadsharp_labels = set(acadsharp_types)
+
+    def validate_handles(value: Any, label: str) -> list[str]:
+        if not isinstance(value, list):
+            raise TypeError(f"{label} entity_handle_inventory must be an array")
+        handles: list[str] = []
+        for handle in value:
+            if not isinstance(handle, str) or not handle.strip():
+                raise ValueError(f"{label} entity handles must be non-empty strings")
+            handles.append(handle.strip().upper())
+        if len(handles) != len(set(handles)):
+            raise ValueError(f"{label} entity_handle_inventory must not contain duplicates")
+        return sorted(handles)
+
+    libredwg_handles = validate_handles(
+        libredwg_inventory.get("entity_handle_inventory", []), "LibreDWG"
+    )
+    acadsharp_handles = validate_handles(
+        acadsharp_report.get("entityHandleInventory", []), "ACadSharp"
+    )
+    libredwg_handle_set = set(libredwg_handles)
+    acadsharp_handle_set = set(acadsharp_handles)
     return {
         "ok": True,
         "comparison_type": "cross_parser_total_entity_occurrence_count",
@@ -176,10 +197,21 @@ def compare_parser_inventories(
             "counts_compared": False,
             "reason": "Parser labels and record domains are not yet proven semantically equivalent.",
         },
+        "handle_inventory_diagnostic": {
+            "libredwg_unique_handle_count": len(libredwg_handles),
+            "acadsharp_unique_handle_count": len(acadsharp_handles),
+            "exact_handle_overlap_count": len(libredwg_handle_set & acadsharp_handle_set),
+            "libredwg_only_handles": sorted(libredwg_handle_set - acadsharp_handle_set)[:200],
+            "acadsharp_only_handles": sorted(acadsharp_handle_set - libredwg_handle_set)[:200],
+            "difference_preview_limit": 200,
+            "full_handle_sets_match": libredwg_handle_set == acadsharp_handle_set,
+            "counts_compared": False,
+            "reason": "Raw handle IDs are compared diagnostically only; parser record domains and block membership are not yet reconciled.",
+        },
         "limitations": [
             "Total entity occurrence counts are compared; type distributions are diagnostic only and their counts are not treated as equivalent.",
             "Type labels are reported verbatim; no aliases or semantic mappings are guessed.",
-            "Handles and block membership are not compared.",
+            "Raw handle IDs are compared diagnostically; handle ownership and block membership are not reconciled.",
             "Matching counts do not prove coordinate, geometry, property, visibility, or source-entity equivalence.",
             "No OCS/WCS transforms, units, INSERT expansion, lengths, areas, volumes, BOQ, or engineering conclusions are computed.",
             "A trusted CAD application review remains required before engineering use.",
