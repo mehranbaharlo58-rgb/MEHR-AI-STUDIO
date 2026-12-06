@@ -90,6 +90,12 @@ try
         })
         .ToArray();
 
+    var entityTypeCounts = document.BlockRecords
+        .SelectMany(block => block.Entities)
+        .GroupBy(entity => entity.GetType().Name, StringComparer.Ordinal)
+        .OrderBy(group => group.Key, StringComparer.Ordinal)
+        .ToDictionary(group => group.Key, group => group.Count());
+
     var geometrySamples = new List<object>();
     var geometryCandidateCount = 0;
     var invalidGeometryCount = 0;
@@ -182,6 +188,7 @@ try
         },
         blockRecordCount = blocks.Length,
         blockEntityOccurrenceCount = blocks.Sum(block => block.entityOccurrenceCount),
+        entityTypeCounts,
         blocks,
         geometry = new
         {
