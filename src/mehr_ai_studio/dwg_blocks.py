@@ -5,9 +5,12 @@ coordinates, OCS/WCS bases, insertion matrices, or engineering quantities.
 """
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from .dwg_handles import _object_handle, _reference_target
+
+BLOCK_MEMBER_HANDLE_LIMIT = 100_000
 
 
 def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
@@ -30,6 +33,7 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
             "ambiguous_insert_targets": [],
             "nested_insert_edges": [],
             "cycle_paths": [],
+            "block_membership_inventory": [],
         }
 
     handle_to_index: dict[str, int] = {}
@@ -103,36 +107,67 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
     nested_edges: list[dict[str, str]] = []
     adjacency: dict[str, list[str]] = {handle: [] for handle in block_headers}
     unresolved_members: list[dict[str, Any]] = []
+    block_membership_inventory: list[dict[str, Any]] = []
     for block_handle, index in block_headers.items():
         record = objects[index]
         members = record.get("entities")
-        if not isinstance(members, list):
-            continue
-        for member_index, raw_member in enumerate(members):
-            member_handle, member_index_in_objects, member_status = unique_target(raw_member)
-            if member_status != "resolved" or member_index_in_objects is None:
-                unresolved_members.append({
-                    "block_handle": block_handle,
-                    "member_index": member_index,
-                    "member_handle": member_handle,
-                    "status": member_status,
+        member_handles: list[str] = []
+        member_type_counts: Counter[str] = Counter()
+        resolved_member_occurrences = 0
+        duplicate_member_reference_count = 0
+        seen_member_handles: set[str] = set()
+        if isinstance(members, list):
+            for member_index, raw_member in enumerate(members):
+                member_handle, member_index_in_objects, member_status = unique_target(raw_member)
+                if member_status != "resolved" or member_index_in_objects is None:
+                    unresolved_members.append({
+                        "block_handle": block_handle,
+                        "member_index": member_index,
+                        "member_handle": member_handle,
+                        "status": member_status,
+                    })
+                    continue
+                resolved_member_occurrences += 1
+                if member_handle in seen_member_handles:
+                    duplicate_member_reference_count += 1
+                else:
+                    seen_member_handles.add(member_handle)
+                    member_handles.append(member_handle)
+                member_record = objects[member_index_in_objects]
+                if not isinstance(member_record, dict):
+                    continue
+                member_kind = member_record.get("entity") or member_record.get("object")
+                if isinstance(member_kind, str) and member_kind.strip():
+                    member_type_counts[member_kind.strip()] += 1
+                if not isinstance(member_kind, str) or member_kind not in {"INSERT", "MINSERT"}:
+                    continue
+                child_block = resolved_insert_targets.get(member_handle)
+                if child_block is None:
+                    continue
+                nested_edges.append({
+                    "parent_block_handle": block_handle,
+                    "insert_handle": member_handle,
+                    "child_block_handle": child_block,
                 })
-                continue
-            member_record = objects[member_index_in_objects]
-            if not isinstance(member_record, dict):
-                continue
-            member_kind = member_record.get("entity") or member_record.get("object")
-            if not isinstance(member_kind, str) or member_kind not in {"INSERT", "MINSERT"}:
-                continue
-            child_block = resolved_insert_targets.get(member_handle)
-            if child_block is None:
-                continue
-            nested_edges.append({
-                "parent_block_handle": block_handle,
-                "insert_handle": member_handle,
-                "child_block_handle": child_block,
-            })
-            adjacency[block_handle].append(child_block)
+                adjacency[block_handle].append(child_block)
+
+        sorted_member_handles = sorted(member_handles)
+        block_name = record.get("name")
+        block_membership_inventory.append({
+            "block_handle": block_handle,
+            "block_name": block_name if isinstance(block_name, str) else None,
+            "member_occurrence_count": len(members) if isinstance(members, list) else None,
+            "resolved_member_occurrence_count": resolved_member_occurrences,
+            "unique_resolved_member_handle_count": len(sorted_member_handles),
+            "member_handle_inventory": sorted_member_handles[:BLOCK_MEMBER_HANDLE_LIMIT],
+            "member_handle_inventory_truncated": len(sorted_member_handles) > BLOCK_MEMBER_HANDLE_LIMIT,
+            "duplicate_member_reference_count": duplicate_member_reference_count,
+            "unresolved_member_reference_count": (
+                sum(1 for item in unresolved_members if item["block_handle"] == block_handle)
+            ),
+            "member_type_counts": dict(sorted(member_type_counts.items())),
+            "inventory_status": "ok" if isinstance(members, list) else "unavailable",
+        })
 
     # Detect directed cycles without expanding geometry or applying transforms.
     cycle_paths: list[list[str]] = []
@@ -156,7 +191,6 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
             elif child_state == 1:
                 start = stack.index(child)
                 path = stack[start:] + [child]
-                # Canonicalize rotation so equivalent cycles are not duplicated.
                 ring = path[:-1]
                 rotations = [tuple(ring[i:] + ring[:i]) for i in range(len(ring))]
                 canonical = min(rotations) if rotations else ()
@@ -181,6 +215,10 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
         "nested_insert_edge_count": len(nested_edges),
         "nested_insert_edges": nested_edges,
         "unresolved_block_members": unresolved_members,
+        "block_membership_inventory": sorted(
+            block_membership_inventory, key=lambda item: item["block_handle"]
+        ),
+        "block_member_handle_limit": BLOCK_MEMBER_HANDLE_LIMIT,
         "cycle_paths": cycle_paths,
         "graph_depth_limit": graph_depth_limit,
         "depth_limit_hits": depth_limit_hits,
