@@ -261,3 +261,108 @@ def test_legacy_reports_without_optional_inventories_are_marked_unavailable():
     assert handles["exact_handle_overlap_count"] is None
     assert handles["full_handle_sets_match"] is None
     assert types["acadsharp_inventory_available"] is False
+
+
+def test_cross_parser_compares_per_block_member_handles_by_exact_unique_name():
+    left, right = _reports()
+    left["block_insert_graph_audit"] = {
+        "block_membership_inventory": [{
+            "block_handle": "100",
+            "block_name": "BLOCK_A",
+            "member_handle_inventory": ["A", "B", "C"],
+            "member_handle_inventory_truncated": False,
+            "unique_resolved_member_handle_count": 3,
+            "inventory_status": "ok",
+        }]
+    }
+    right["blocks"] = [{
+        "name": "BLOCK_A",
+        "handle": "200",
+        "entityHandleInventory": ["A", "B", "D"],
+        "entityHandleCount": 3,
+        "entityHandleInventoryTruncated": False,
+    }]
+
+    diagnostic = compare_parser_inventories(left, right)["block_membership_diagnostic"]
+
+    assert diagnostic["shared_unique_block_name_count"] == 1
+    comparison = diagnostic["comparisons"][0]
+    assert comparison["block_name_exact"] == "BLOCK_A"
+    assert comparison["exact_member_handle_overlap_count"] == 2
+    assert comparison["libredwg_only_member_handles"] == ["C"]
+    assert comparison["acadsharp_only_member_handles"] == ["D"]
+    assert comparison["full_member_handle_sets_match"] is False
+    assert comparison["inventory_complete"] is True
+    assert diagnostic["counts_compared"] is False
+
+
+def test_cross_parser_does_not_compare_duplicate_or_truncated_block_inventories():
+    left, right = _reports()
+    left["block_insert_graph_audit"] = {
+        "block_membership_inventory": [
+            {
+                "block_handle": "100", "block_name": "DUP",
+                "member_handle_inventory": ["A"],
+                "member_handle_inventory_truncated": False,
+                "unique_resolved_member_handle_count": 1,
+                "inventory_status": "ok",
+            },
+            {
+                "block_handle": "101", "block_name": "DUP",
+                "member_handle_inventory": ["B"],
+                "member_handle_inventory_truncated": False,
+                "unique_resolved_member_handle_count": 1,
+                "inventory_status": "ok",
+            },
+            {
+                "block_handle": "102", "block_name": "TRUNC",
+                "member_handle_inventory": ["C"],
+                "member_handle_inventory_truncated": True,
+                "unique_resolved_member_handle_count": None,
+                "inventory_status": "ok",
+            },
+        ]
+    }
+    right["blocks"] = [
+        {
+            "name": "DUP", "handle": "200",
+            "entityHandleInventory": ["A"],
+            "entityHandleCount": 1,
+            "entityHandleInventoryTruncated": False,
+        },
+        {
+            "name": "TRUNC", "handle": "201",
+            "entityHandleInventory": ["C"],
+            "entityHandleCount": 100001,
+            "entityHandleInventoryTruncated": True,
+        },
+    ]
+
+    diagnostic = compare_parser_inventories(left, right)["block_membership_diagnostic"]
+
+    assert diagnostic["libredwg_duplicate_block_names"] == ["DUP"]
+    assert diagnostic["comparisons"][0]["block_name_exact"] == "TRUNC"
+    assert diagnostic["comparisons"][0]["full_member_handle_sets_match"] is None
+    assert diagnostic["comparisons"][0]["inventory_complete"] is False
+
+
+def test_cross_parser_accepts_legacy_acadsharp_blocks_without_handle_inventory():
+    left, right = _reports()
+    left["block_insert_graph_audit"] = {
+        "block_membership_inventory": [{
+            "block_handle": "100",
+            "block_name": "BLOCK_A",
+            "member_handle_inventory": ["A"],
+            "member_handle_inventory_truncated": False,
+            "unique_resolved_member_handle_count": 1,
+            "inventory_status": "ok",
+        }]
+    }
+    right["blocks"] = [{"name": "BLOCK_A", "entityOccurrenceCount": 1}]
+
+    diagnostic = compare_parser_inventories(left, right)["block_membership_diagnostic"]
+
+    assert diagnostic["shared_unique_block_name_count"] == 1
+    assert diagnostic["comparisons"][0]["exact_member_handle_overlap_count"] is None
+    assert diagnostic["comparisons"][0]["full_member_handle_sets_match"] is None
+    assert diagnostic["comparisons"][0]["inventory_complete"] is False
