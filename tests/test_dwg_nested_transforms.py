@@ -139,3 +139,50 @@ def test_instance_limit_is_reported_when_an_additional_instance_is_truncated():
 
     assert result["nested_instance_count"] == 1
     assert result["instance_limit_reached"] is True
+
+
+def test_depth_limit_is_not_reported_when_leaf_is_exactly_at_limit():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [href("101")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200"), "ins_pt": [1.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "base_pt": [0.0, 0.0, 0.0], "entities": []},
+        ],
+    }
+
+    result = audit_nested_insert_transforms(payload, max_depth=1)
+
+    assert result["nested_instance_count"] == 1
+    assert result["depth_limit_hit_count"] == 0
+    assert result["depth_limit_hits"] == []
+
+
+def test_depth_limit_is_reported_only_when_a_child_is_truncated():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [href("101")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x101],
+             "block_header": href("200"), "ins_pt": [1.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x200],
+             "base_pt": [0.0, 0.0, 0.0], "entities": [href("201")]},
+            {"entity": "INSERT", "handle": [0, 1, 0x201],
+             "block_header": href("300"), "ins_pt": [2.0, 0.0, 0.0],
+             "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x300],
+             "base_pt": [0.0, 0.0, 0.0], "entities": []},
+        ],
+    }
+
+    result = audit_nested_insert_transforms(payload, max_depth=1)
+
+    assert result["nested_instance_count"] == 1
+    assert result["depth_limit_hit_count"] == 1
+    assert result["depth_limit_hits"][0]["child_block_handle"] == "300"
