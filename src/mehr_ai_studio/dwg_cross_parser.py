@@ -129,6 +129,26 @@ def compare_parser_inventories(
         "LibreDWG entity_record_count",
     )
     delta = acadsharp_count - libredwg_count
+
+    libredwg_types = libredwg_inventory.get("explicit_type_counts")
+    if not isinstance(libredwg_types, dict):
+        raise TypeError("LibreDWG explicit_type_counts must be an object")
+    acadsharp_types = acadsharp_report.get("entityTypeCounts", {})
+    if not isinstance(acadsharp_types, dict):
+        raise TypeError("ACadSharp entityTypeCounts must be an object")
+
+    def validate_type_counts(counts: dict[str, Any], label: str) -> dict[str, int]:
+        validated: dict[str, int] = {}
+        for name, count in counts.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"{label} type names must be non-empty strings")
+            validated[name] = _nonnegative_count(count, f"{label} type count for {name}")
+        return dict(sorted(validated.items()))
+
+    libredwg_types = validate_type_counts(libredwg_types, "LibreDWG")
+    acadsharp_types = validate_type_counts(acadsharp_types, "ACadSharp")
+    libredwg_labels = set(libredwg_types)
+    acadsharp_labels = set(acadsharp_types)
     return {
         "ok": True,
         "comparison_type": "cross_parser_total_entity_occurrence_count",
@@ -147,8 +167,19 @@ def compare_parser_inventories(
             "delta_acadsharp_minus_libredwg": delta,
             "counts_match": delta == 0,
         },
+        "type_inventory_diagnostic": {
+            "libredwg_raw_type_counts": libredwg_types,
+            "acadsharp_raw_type_counts": acadsharp_types,
+            "exact_label_overlap": sorted(libredwg_labels & acadsharp_labels),
+            "libredwg_only_labels": sorted(libredwg_labels - acadsharp_labels),
+            "acadsharp_only_labels": sorted(acadsharp_labels - libredwg_labels),
+            "counts_compared": False,
+            "reason": "Parser labels and record domains are not yet proven semantically equivalent.",
+        },
         "limitations": [
-            "This compares total entity occurrence counts only; it does not compare entity types, handles, or block membership.",
+            "Total entity occurrence counts are compared; type distributions are diagnostic only and their counts are not treated as equivalent.",
+            "Type labels are reported verbatim; no aliases or semantic mappings are guessed.",
+            "Handles and block membership are not compared.",
             "Matching counts do not prove coordinate, geometry, property, visibility, or source-entity equivalence.",
             "No OCS/WCS transforms, units, INSERT expansion, lengths, areas, volumes, BOQ, or engineering conclusions are computed.",
             "A trusted CAD application review remains required before engineering use.",
