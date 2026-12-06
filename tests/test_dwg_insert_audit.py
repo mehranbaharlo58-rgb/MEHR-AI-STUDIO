@@ -200,3 +200,33 @@ def test_diagnostic_storage_is_bounded_while_total_errors_are_counted():
     assert result["transform_error_count"] == 25
     assert len(result["diagnostics"]) == 3
     assert result["diagnostics_truncated"] is True
+
+
+@pytest.mark.parametrize(
+    ("num_cols", "num_rows"),
+    [(0, 2), (2, 0), (0, 0), (65_536, 1), (1, 65_536)],
+)
+def test_minsert_rejects_zero_or_out_of_range_array_dimensions(num_cols, num_rows):
+    data = payload(
+        {
+            "entity": "MINSERT",
+            "block_header": href("200"),
+            "ins_pt": [0.0, 0.0, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+            "rotation": 0.0,
+            "num_cols": num_cols,
+            "num_rows": num_rows,
+            "col_spacing": 0.0,
+            "row_spacing": 0.0,
+        },
+        {"base_pt": [0.0, 0.0, 0.0]},
+    )
+
+    result = audit_insert_transforms(data)
+    item = result["transforms"][0]
+
+    assert result["transform_ready_count"] == 1
+    assert item["array_transform_status"] == "invalid_array_fields"
+    assert "array_cell_count" not in item
+    assert "array_cell_transform_preview" not in item
+    assert "between 1 and 65535" in item["array_transform_error"]
