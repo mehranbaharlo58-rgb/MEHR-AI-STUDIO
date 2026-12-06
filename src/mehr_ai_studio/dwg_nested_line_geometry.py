@@ -18,6 +18,8 @@ def audit_nested_line_geometry(
     *,
     coordinate_semantics: str | None = None,
     max_lines: int = 20_000,
+    max_depth: int = 64,
+    max_instances: int = 10_000,
 ) -> dict[str, Any]:
     """Transform LINE members for each nested block instance, only when opted in."""
     if isinstance(max_lines, bool) or not isinstance(max_lines, int) or not 1 <= max_lines <= 100_000:
@@ -67,7 +69,9 @@ def audit_nested_line_geometry(
             duplicates.add(handle)
         else:
             index[handle] = record
-    nested = audit_nested_insert_transforms(parsed)
+    nested = audit_nested_insert_transforms(
+        parsed, max_depth=max_depth, max_instances=max_instances,
+    )
     transformed: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     diagnostic_count = 0
@@ -154,8 +158,21 @@ def audit_nested_line_geometry(
             })
             transformed.append(result)
 
+    depth_limited = bool(nested.get("depth_limit_hits"))
+    instance_limited = nested.get("instance_limit_reached") is True
+    status = (
+        "partial_nested_instance_limit_reached" if instance_limited
+        else "partial_nested_depth_limit_reached" if depth_limited
+        else "ok"
+    )
     return {
-        "status": "ok",
+        "status": status,
+        "nested_instance_limit_reached": instance_limited,
+        "nested_depth_limit_reached": depth_limited,
+        "nested_instance_limit": max_instances,
+        "nested_depth_limit": max_depth,
+        "nested_transform_diagnostic_count": nested.get("diagnostic_count", 0),
+        "nested_transform_diagnostics": nested.get("diagnostics", []),
         "coordinate_semantics": coordinate_semantics,
         "nested_line_instance_count": seen,
         "transformed_line_count": len(transformed),
