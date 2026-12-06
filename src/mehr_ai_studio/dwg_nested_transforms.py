@@ -164,6 +164,7 @@ def audit_nested_insert_transforms(
     cycle_paths: list[list[str]] = []
     recorded_cycles: set[tuple[str, ...]] = set()
     visited_paths = 0
+    instance_limit_reached = False
     traversed_blocks: set[str] = set()
     orphan_component_roots: list[str] = []
 
@@ -174,7 +175,7 @@ def audit_nested_insert_transforms(
         block_path: list[str],
         insert_path: list[str],
     ) -> None:
-        nonlocal visited_paths
+        nonlocal visited_paths, instance_limit_reached
         traversed_blocks.add(current)
         if len(insert_path) >= max_depth:
             depth_limit_hits.append({
@@ -204,6 +205,7 @@ def audit_nested_insert_transforms(
                 })
                 continue
             if visited_paths >= max_instances:
+                instance_limit_reached = True
                 return
             visited_paths += 1
             instances.append({
@@ -255,7 +257,7 @@ def audit_nested_insert_transforms(
         "depth_limit": max_depth,
         "depth_limit_hits": depth_limit_hits[:max_instances],
         "instance_limit": max_instances,
-        "instance_limit_reached": visited_paths >= max_instances,
+        "instance_limit_reached": instance_limit_reached,
         "geometry_expansion_performed": False,
         "engineering_quantities_calculated": False,
     }
