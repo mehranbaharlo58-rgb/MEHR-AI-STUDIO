@@ -170,3 +170,25 @@ def test_reports_partial_status_when_line_transform_is_rejected():
 
     assert result["diagnostic_count"] == 1
     assert result["status"] == "partial_nested_transform_diagnostics"
+
+
+def test_reports_partial_result_when_nested_block_cycle_is_detected():
+    data = payload()
+    child = next(
+        record for record in data["OBJECTS"]
+        if record.get("object") == "BLOCK_HEADER"
+        and record.get("handle") == [0, 1, 0x200]
+    )
+    child["entities"].append(href("202"))
+    data["OBJECTS"].append({
+        "entity": "INSERT", "handle": [0, 1, 0x202],
+        "block_header": href("100"), "ins_pt": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0], "rotation": 0.0,
+    })
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs",
+    )
+
+    assert result["nested_cycle_path_count"] == 1
+    assert result["status"] == "partial_nested_cycle_detected"
