@@ -82,3 +82,49 @@ def test_nested_line_diagnostics_are_bounded_and_total_is_preserved():
     assert result["diagnostic_count"] == 25
     assert len(result["diagnostics"]) == 3
     assert result["diagnostics_truncated"] is True
+
+
+def test_reports_partial_result_when_nested_insert_instance_limit_is_reached():
+    data = payload()
+    data["OBJECTS"].extend([
+        {"object": "BLOCK_HEADER", "handle": [0, 1, 0x300],
+         "base_pt": [0.0, 0.0, 0.0], "entities": [href("301")]},
+        {"entity": "INSERT", "handle": [0, 1, 0x301],
+         "block_header": href("400"), "ins_pt": [2.0, 0.0, 0.0],
+         "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+        {"object": "BLOCK_HEADER", "handle": [0, 1, 0x400],
+         "base_pt": [0.0, 0.0, 0.0], "entities": [href("401")]},
+        {"entity": "LINE", "handle": [0, 1, 0x401],
+         "start": [0.0, 0.0, 0.0], "end": [1.0, 0.0, 0.0]},
+    ])
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs", max_instances=1,
+    )
+
+    assert result["status"] == "partial_nested_instance_limit_reached"
+    assert result["nested_instance_limit_reached"] is True
+    assert result["nested_instance_limit"] == 1
+
+
+def test_reports_partial_result_when_nested_depth_limit_is_reached():
+    data = payload()
+    data["OBJECTS"].extend([
+        {"object": "BLOCK_HEADER", "handle": [0, 1, 0x300],
+         "base_pt": [0.0, 0.0, 0.0], "entities": [href("301")]},
+        {"entity": "INSERT", "handle": [0, 1, 0x301],
+         "block_header": href("400"), "ins_pt": [2.0, 0.0, 0.0],
+         "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
+        {"object": "BLOCK_HEADER", "handle": [0, 1, 0x400],
+         "base_pt": [0.0, 0.0, 0.0], "entities": [href("401")]},
+        {"entity": "LINE", "handle": [0, 1, 0x401],
+         "start": [0.0, 0.0, 0.0], "end": [1.0, 0.0, 0.0]},
+    ])
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs", max_depth=1,
+    )
+
+    assert result["status"] == "partial_nested_depth_limit_reached"
+    assert result["nested_depth_limit_reached"] is True
+    assert result["nested_depth_limit"] == 1
