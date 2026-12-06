@@ -171,9 +171,11 @@ def audit_nested_line_geometry(
 
     depth_limited = bool(nested.get("depth_limit_hits"))
     instance_limited = nested.get("instance_limit_reached") is True
+    cycle_detected = nested.get("cycle_path_count", 0) > 0
     status = (
         "partial_nested_instance_limit_reached" if instance_limited
         else "partial_nested_depth_limit_reached" if depth_limited
+        else "partial_nested_cycle_detected" if cycle_detected
         else "partial_nested_transform_diagnostics"
         if nested.get("diagnostic_count", 0) or diagnostic_count
         else "ok"
@@ -186,6 +188,8 @@ def audit_nested_line_geometry(
         "nested_depth_limit": max_depth,
         "nested_transform_diagnostic_count": nested.get("diagnostic_count", 0),
         "nested_transform_diagnostics": nested.get("diagnostics", []),
+        "nested_cycle_path_count": nested.get("cycle_path_count", 0),
+        "nested_cycle_paths": nested.get("cycle_paths", []),
         "coordinate_semantics": coordinate_semantics,
         "nested_line_instance_count": seen,
         "transformed_line_count": len(transformed),
