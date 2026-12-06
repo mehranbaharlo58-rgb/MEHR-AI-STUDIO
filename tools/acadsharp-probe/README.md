@@ -28,8 +28,9 @@ also includes a diagnostic inventory of raw type labels and counts from each par
 showing exact-label overlap and parser-only labels. Type counts are deliberately not
 compared: the parsers' record domains and type-name conventions have not been proven
 equivalent, and no aliases are guessed. Raw entity handle inventories are also compared
-as diagnostics, with exact overlap and a bounded difference preview; matching handles do
-not prove matching ownership, block membership, or geometry.
+as diagnostics (up to 100,000 unique handles per parser), with exact overlap and a bounded
+difference preview; truncated inventories are never reported as a full match. Matching
+handles do not prove matching ownership, block membership, or geometry.
 The original DWG path is an operator-supplied association; the recommended
 workflow is to generate the LibreDWG JSON export from that same DWG immediately
 before running the audit.
