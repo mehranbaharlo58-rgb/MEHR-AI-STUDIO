@@ -24,6 +24,10 @@ def audit_nested_line_geometry(
     """Transform LINE members for each nested block instance, only when opted in."""
     if isinstance(max_lines, bool) or not isinstance(max_lines, int) or not 1 <= max_lines <= 100_000:
         raise ValueError("max_lines must be between 1 and 100000")
+    if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= 256:
+        raise ValueError("max_depth must be between 1 and 256")
+    if isinstance(max_instances, bool) or not isinstance(max_instances, int) or not 1 <= max_instances <= 100_000:
+        raise ValueError("max_instances must be between 1 and 100000")
     version_header = parsed.get("FILEHEADER")
     version = version_header.get("version") if isinstance(version_header, dict) else None
     if coordinate_semantics is None:
