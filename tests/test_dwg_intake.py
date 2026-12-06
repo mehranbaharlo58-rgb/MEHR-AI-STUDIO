@@ -164,10 +164,14 @@ def test_rejects_source_changed_during_staging(tmp_path, monkeypatch):
     source = _source(tmp_path / "changing.dwg")
     monkeypatch.setattr(dwg_intake.shutil, "which", lambda _name: "/usr/bin/dwgread")
     real_copyfile = dwg_intake.shutil.copyfile
+    original_stat = source.stat()
 
     def copy_then_mutate(src, dst):
         result = real_copyfile(src, dst)
-        source.write_bytes(b"changed while staging")
+        source.write_bytes(b"BC1027-test-dwg")  # same size; restore mtime to exercise ctime/inode checks
+        dwg_intake.os.utime(
+            source, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+        )
         return result
 
     monkeypatch.setattr(dwg_intake.shutil, "copyfile", copy_then_mutate)
