@@ -15,7 +15,7 @@ def _reports(libredwg_count=5, acadsharp_count=5, *, left_sha=SHA, right_sha=SHA
             "audit_type": "existing_libredwg_json_export",
             "source": {"sha256": "c" * 64},
             "original_dwg": {"sha256": left_sha},
-            "inventory": {"entity_record_count": libredwg_count, "explicit_type_counts": {"LINE": 2, "LWPOLYLINE": 3}},
+            "inventory": {"entity_record_count": libredwg_count, "explicit_type_counts": {"LINE": 2, "LWPOLYLINE": 3}, "entity_handle_inventory": ["A", "B", "C"]},
         },
         {
             "schema": "mehr-acadsharp-probe-v1",
@@ -23,6 +23,7 @@ def _reports(libredwg_count=5, acadsharp_count=5, *, left_sha=SHA, right_sha=SHA
             "source": {"sha256": right_sha},
             "blockEntityOccurrenceCount": acadsharp_count,
             "entityTypeCounts": {"Line": 2, "LwPolyline": 3},
+            "entityHandleInventory": ["A", "B", "D"],
         },
     )
 
@@ -205,5 +206,29 @@ def test_cross_parser_type_inventory_is_diagnostic_and_keeps_raw_labels():
 def test_cross_parser_type_inventory_rejects_malformed_counts(counts, message):
     left, right = _reports()
     right["entityTypeCounts"] = counts
+    with pytest.raises((ValueError, TypeError), match=message):
+        compare_parser_inventories(left, right)
+
+
+def test_cross_parser_handle_inventory_reports_exact_raw_overlap():
+    left, right = _reports()
+    diagnostic = compare_parser_inventories(left, right)["handle_inventory_diagnostic"]
+    assert diagnostic["libredwg_unique_handle_count"] == 3
+    assert diagnostic["acadsharp_unique_handle_count"] == 3
+    assert diagnostic["exact_handle_overlap_count"] == 2
+    assert diagnostic["libredwg_only_handles"] == ["C"]
+    assert diagnostic["acadsharp_only_handles"] == ["D"]
+    assert diagnostic["full_handle_sets_match"] is False
+    assert diagnostic["counts_compared"] is False
+
+
+@pytest.mark.parametrize("handles, message", [
+    ("A", "must be an array"),
+    ([1], "non-empty strings"),
+    (["A", "A"], "must not contain duplicates"),
+])
+def test_cross_parser_handle_inventory_rejects_malformed_values(handles, message):
+    left, right = _reports()
+    right["entityHandleInventory"] = handles
     with pytest.raises((ValueError, TypeError), match=message):
         compare_parser_inventories(left, right)
