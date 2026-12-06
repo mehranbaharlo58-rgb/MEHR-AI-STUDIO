@@ -237,7 +237,7 @@ def compare_parser_inventories(
             "inventory_complete": (
                 libredwg_handles_available and acadsharp_handles_available
                 and not (libredwg_handles_truncated or acadsharp_handles_truncated)
-            )
+            ),
             "counts_compared": False,
             "reason": "Raw handle IDs are compared diagnostically only; parser record domains and block membership are not yet reconciled.",
         },
