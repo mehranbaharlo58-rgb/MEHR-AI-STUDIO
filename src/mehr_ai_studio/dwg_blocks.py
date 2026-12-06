@@ -115,11 +115,13 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
         member_type_counts: Counter[str] = Counter()
         resolved_member_occurrences = 0
         duplicate_member_reference_count = 0
+        unresolved_member_reference_count = 0
         seen_member_handles: set[str] = set()
         if isinstance(members, list):
             for member_index, raw_member in enumerate(members):
                 member_handle, member_index_in_objects, member_status = unique_target(raw_member)
                 if member_status != "resolved" or member_index_in_objects is None:
+                    unresolved_member_reference_count += 1
                     unresolved_members.append({
                         "block_handle": block_handle,
                         "member_index": member_index,
@@ -162,9 +164,7 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
             "member_handle_inventory": sorted_member_handles[:BLOCK_MEMBER_HANDLE_LIMIT],
             "member_handle_inventory_truncated": len(sorted_member_handles) > BLOCK_MEMBER_HANDLE_LIMIT,
             "duplicate_member_reference_count": duplicate_member_reference_count,
-            "unresolved_member_reference_count": (
-                sum(1 for item in unresolved_members if item["block_handle"] == block_handle)
-            ),
+            "unresolved_member_reference_count": unresolved_member_reference_count,
             "member_type_counts": dict(sorted(member_type_counts.items())),
             "inventory_status": "ok" if isinstance(members, list) else "unavailable",
         })
