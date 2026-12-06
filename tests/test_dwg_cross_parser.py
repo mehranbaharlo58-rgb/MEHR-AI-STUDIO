@@ -243,3 +243,21 @@ def test_cross_parser_truncated_handle_inventory_is_not_claimed_as_full_match():
     assert diagnostic["libredwg_inventory_truncated"] is True
     assert diagnostic["full_handle_sets_match"] is None
     assert diagnostic["libredwg_unique_handle_count"] == 100_001
+
+
+def test_legacy_reports_without_optional_inventories_are_marked_unavailable():
+    left, right = _reports()
+    left["inventory"].pop("entity_handle_inventory")
+    left["inventory"].pop("entity_handle_count", None)
+    right.pop("entityHandleInventory")
+    right.pop("entityHandleCount", None)
+    right.pop("entityTypeCounts")
+    report = compare_parser_inventories(left, right)
+    handles = report["handle_inventory_diagnostic"]
+    types = report["type_inventory_diagnostic"]
+    assert handles["libredwg_inventory_available"] is False
+    assert handles["acadsharp_inventory_available"] is False
+    assert handles["inventory_complete"] is False
+    assert handles["exact_handle_overlap_count"] is None
+    assert handles["full_handle_sets_match"] is None
+    assert types["acadsharp_inventory_available"] is False
