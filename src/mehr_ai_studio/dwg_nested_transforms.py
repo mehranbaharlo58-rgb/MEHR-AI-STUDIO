@@ -252,6 +252,7 @@ def audit_nested_insert_transforms(
     status = (
         "partial_instance_limit_reached" if instance_limit_reached
         else "partial_depth_limit_reached" if depth_limit_hit_count
+        else "partial_cycle_detected" if cycle_path_count
         else "partial_diagnostics" if diagnostic_count
         else "ok"
     )
