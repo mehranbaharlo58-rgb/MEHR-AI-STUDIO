@@ -159,3 +159,44 @@ def test_includes_minsert_in_nested_block_graph():
         "insert_handle": "101",
         "child_block_handle": "200",
     }]
+
+
+def test_reports_per_block_resolved_member_handle_inventory():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "name": "*Model_Space", "entities": [href("300"), href("300"), href("999")]},
+            {"entity": "LINE", "handle": [0, 1, 0x300]},
+        ],
+    }
+
+    result = audit_block_insert_graph(payload)
+    inventory = result["block_membership_inventory"][0]
+
+    assert inventory["block_handle"] == "100"
+    assert inventory["block_name"] == "*Model_Space"
+    assert inventory["member_occurrence_count"] == 3
+    assert inventory["resolved_member_occurrence_count"] == 2
+    assert inventory["unique_resolved_member_handle_count"] == 1
+    assert inventory["member_handle_inventory"] == ["300"]
+    assert inventory["duplicate_member_reference_count"] == 1
+    assert inventory["unresolved_member_reference_count"] == 1
+    assert inventory["member_type_counts"] == {"LINE": 2}
+    assert inventory["inventory_status"] == "ok"
+    assert result["geometry_expansion_performed"] is False
+
+
+def test_block_without_entities_field_is_marked_unavailable_not_empty():
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100], "name": "BLOCK_A"},
+        ],
+    }
+
+    inventory = audit_block_insert_graph(payload)["block_membership_inventory"][0]
+
+    assert inventory["member_occurrence_count"] is None
+    assert inventory["member_handle_inventory"] == []
+    assert inventory["inventory_status"] == "unavailable"
