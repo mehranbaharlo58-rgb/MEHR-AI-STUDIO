@@ -80,12 +80,24 @@ try
                 .GroupBy(entity => entity.GetType().Name, StringComparer.Ordinal)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.Count());
+            var uniqueBlockEntityHandles = block.Entities
+                .Select(entity => entity.Handle.ToString("X"))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(handle => handle, StringComparer.Ordinal)
+                .ToArray();
+            const int BlockEntityHandleInventoryLimit = 100000;
 
             return new
             {
                 name = block.Name,
+                handle = block.Handle.ToString("X"),
                 entityOccurrenceCount = typeCounts.Values.Sum(),
-                entityTypeCounts = typeCounts
+                entityTypeCounts = typeCounts,
+                entityHandleInventory = uniqueBlockEntityHandles
+                    .Take(BlockEntityHandleInventoryLimit).ToArray(),
+                entityHandleCount = uniqueBlockEntityHandles.Length,
+                entityHandleInventoryTruncated =
+                    uniqueBlockEntityHandles.Length > BlockEntityHandleInventoryLimit
             };
         })
         .ToArray();
