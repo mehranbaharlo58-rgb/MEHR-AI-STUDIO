@@ -387,7 +387,7 @@ def compare_parser_inventories(
         "limitations": [
             "Total entity occurrence counts are compared; type distributions are diagnostic only and their counts are not treated as equivalent.",
             "Type labels are reported verbatim; no aliases or semantic mappings are guessed.",
-            "Raw handle IDs are compared diagnostically; handle ownership and block membership are not reconciled.",
+            "Raw entity handles and per-block member handles are compared diagnostically by exact unique block name; this does not prove semantic ownership or geometry equivalence.",
             "Matching counts do not prove coordinate, geometry, property, visibility, or source-entity equivalence.",
             "No OCS/WCS transforms, units, INSERT expansion, lengths, areas, volumes, BOQ, or engineering conclusions are computed.",
             "A trusted CAD application review remains required before engineering use.",
