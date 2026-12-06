@@ -232,3 +232,14 @@ def test_cross_parser_handle_inventory_rejects_malformed_values(handles, message
     right["entityHandleInventory"] = handles
     with pytest.raises((ValueError, TypeError), match=message):
         compare_parser_inventories(left, right)
+
+
+def test_cross_parser_truncated_handle_inventory_is_not_claimed_as_full_match():
+    left, right = _reports()
+    left["inventory"]["entity_handle_inventory_truncated"] = True
+    left["inventory"]["entity_handle_count"] = 100_001
+    diagnostic = compare_parser_inventories(left, right)["handle_inventory_diagnostic"]
+    assert diagnostic["inventory_complete"] is False
+    assert diagnostic["libredwg_inventory_truncated"] is True
+    assert diagnostic["full_handle_sets_match"] is None
+    assert diagnostic["libredwg_unique_handle_count"] == 100_001
