@@ -93,4 +93,18 @@ assert.equal(element("shown").textContent, 1);
 assert.ok(drawCalls.dash > dashCountBeforeSynthetic,
   "synthetic viewer flags must not be used to infer missing bulges");
 
+const dashCountBeforeUnknownProvenance = drawCalls.dash;
+await load("normalized-missing-flag-provenance.json", {
+  geometry_inventory: { records: [{
+    entity_type: "LWPOLYLINE", layer_reference: "NORMALIZED-LAYER",
+    geometry: {
+      points: [[0, 0], [10, 0], [10, 10]], closed: true,
+      raw_flag: 512, raw_flag_is_synthetic: undefined,
+      bulges: null, effective_bulges: null,
+    },
+  }] },
+});
+assert.ok(drawCalls.dash > dashCountBeforeUnknownProvenance,
+  "normalized raw flags without explicit non-synthetic provenance must not infer missing bulges");
+
 console.log("DWG preview smoke tests passed: raw LibreDWG JSON, AC1015 layer refs, 5 primitives, unsupported counts, bulge arcs, normalized reports, synthetic-flag provenance.");
