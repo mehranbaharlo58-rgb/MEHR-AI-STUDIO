@@ -63,13 +63,26 @@ try {
         throw "LibreDWG JSON audit failed (exit code: $LASTEXITCODE)."
     }
 
-    Write-Output "3/4 Reading the same DWG through ACadSharp..."
+    Write-Output "3/4 Building and running the ACadSharp probe against the same DWG..."
     $probeProject = Join-Path $repoRoot "tools\acadsharp-probe\AcadSharpProbe.csproj"
-    $acadOutput = & $dotnetCommand.Source run --project $probeProject --configuration Release -- $dwg
+    & $dotnetCommand.Source build $probeProject --configuration Release --nologo --verbosity quiet
+    if ($LASTEXITCODE -ne 0) {
+        throw "ACadSharp probe build failed (exit code: $LASTEXITCODE)."
+    }
+
+    $probeAssembly = Join-Path $repoRoot "tools\acadsharp-probe\bin\Release\net10.0\AcadSharpProbe.dll"
+    if (-not (Test-Path -LiteralPath $probeAssembly -PathType Leaf)) {
+        throw "ACadSharp probe assembly was not produced: $probeAssembly"
+    }
+
+    $acadOutput = & $dotnetCommand.Source $probeAssembly $dwg
     if ($LASTEXITCODE -ne 0) {
         throw "ACadSharp probe failed (exit code: $LASTEXITCODE)."
     }
     $acadText = [string]::Join([Environment]::NewLine, $acadOutput)
+    if ([string]::IsNullOrWhiteSpace($acadText)) {
+        throw "ACadSharp probe produced an empty report."
+    }
     $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
     [System.IO.File]::WriteAllText($acadReport, $acadText + [Environment]::NewLine, $utf8NoBom)
 
