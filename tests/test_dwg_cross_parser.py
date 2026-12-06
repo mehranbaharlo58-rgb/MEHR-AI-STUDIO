@@ -366,3 +366,47 @@ def test_cross_parser_accepts_legacy_acadsharp_blocks_without_handle_inventory()
     assert diagnostic["comparisons"][0]["exact_member_handle_overlap_count"] is None
     assert diagnostic["comparisons"][0]["full_member_handle_sets_match"] is None
     assert diagnostic["comparisons"][0]["inventory_complete"] is False
+
+
+
+@pytest.mark.parametrize(
+    "side, count, truncated, message",
+    [
+        ("libredwg", 2, False, "complete block inventory count"),
+        ("acadsharp", 2, False, "complete block inventory count"),
+        ("libredwg", 1, True, "truncated block inventory count"),
+        ("acadsharp", 1, True, "truncated block inventory count"),
+    ],
+)
+def test_cross_parser_rejects_inconsistent_block_member_inventory_counts(
+    side, count, truncated, message
+):
+    left, right = _reports()
+    left["block_insert_graph_audit"] = {
+        "block_membership_inventory": [{
+            "block_handle": "100",
+            "block_name": "BLOCK_A",
+            "member_handle_inventory": ["A", "B", "C"],
+            "member_handle_inventory_truncated": False,
+            "unique_resolved_member_handle_count": 3,
+            "inventory_status": "ok",
+        }]
+    }
+    right["blocks"] = [{
+        "name": "BLOCK_A",
+        "handle": "200",
+        "entityHandleInventory": ["A", "B", "C"],
+        "entityHandleCount": 3,
+        "entityHandleInventoryTruncated": False,
+    }]
+    if side == "libredwg":
+        row = left["block_insert_graph_audit"]["block_membership_inventory"][0]
+        row["unique_resolved_member_handle_count"] = count
+        row["member_handle_inventory_truncated"] = truncated
+    else:
+        row = right["blocks"][0]
+        row["entityHandleCount"] = count
+        row["entityHandleInventoryTruncated"] = truncated
+
+    with pytest.raises(ValueError, match=message):
+        compare_parser_inventories(left, right)
