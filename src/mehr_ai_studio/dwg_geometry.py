@@ -255,6 +255,7 @@ def _extract_record(record: dict[str, Any], source_index: int) -> dict[str, Any]
             "segments": segments,
             "segment_count": len(segments) if segments is not None else None,
             "raw_flag": raw_flag,
+            "raw_flag_is_synthetic": bool(record.get("flag_is_synthetic", False)),
             "raw_elevation": record.get("elevation"),
             "raw_extrusion": record.get("extrusion"),
             "raw_thickness": record.get("thickness"),
