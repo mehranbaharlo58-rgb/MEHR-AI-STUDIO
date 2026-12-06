@@ -70,6 +70,16 @@ def test_cross_parser_comparison_rejects_unknown_report_schema():
         compare_parser_inventories(left, right)
 
 
+def test_cross_parser_comparison_accepts_current_acadsharp_v2_schema():
+    left, right = _reports()
+    right["schema"] = "mehr-acadsharp-probe-v2"
+
+    report = compare_parser_inventories(left, right)
+
+    assert report["ok"] is True
+    assert report["summary"]["counts_match"] is True
+
+
 def test_cross_parser_comparison_rejects_invalid_source_hash():
     left, right = _reports(left_sha="not-a-hash")
 

@@ -75,7 +75,8 @@ def compare_parser_inventories(
         raise ValueError("LibreDWG report is not marked ok")
     if libredwg_report.get("audit_type") != "existing_libredwg_json_export":
         raise ValueError("LibreDWG report type is not supported")
-    if acadsharp_report.get("schema") != "mehr-acadsharp-probe-v1":
+    acadsharp_schema = acadsharp_report.get("schema")
+    if acadsharp_schema not in {"mehr-acadsharp-probe-v1", "mehr-acadsharp-probe-v2"}:
         raise ValueError("ACadSharp report schema is not supported")
 
     libredwg_sha = _source_sha256(
