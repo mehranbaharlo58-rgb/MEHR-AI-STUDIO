@@ -140,22 +140,49 @@ def test_audit_detects_same_size_source_change_during_read(tmp_path, monkeypatch
         "OBJECTS": [{"entity": "POINT", "x": 1.0, "y": 2.0}],
     }).encode("utf-8")
     source.write_bytes(original_bytes)
-    real_read_bytes = Path.read_bytes
+    real_fstat = os.fstat
+    calls = 0
 
-    def read_then_rewrite_same_size(path):
-        data = real_read_bytes(path)
-        assert len(data) == len(original_bytes)
-        path.write_bytes(data)
-        current = path.stat()
-        os.utime(
-            path,
-            ns=(current.st_atime_ns, current.st_mtime_ns + 1_000_000_000),
-        )
-        return data
+    def mutate_after_opened_stat(fd):
+        nonlocal calls
+        result = real_fstat(fd)
+        if calls == 0:
+            calls += 1
+            source.write_bytes(original_bytes)
+            current = source.stat()
+            os.utime(
+                source,
+                ns=(current.st_atime_ns, current.st_mtime_ns + 1_000_000_000),
+            )
+        return result
 
-    monkeypatch.setattr(Path, "read_bytes", read_then_rewrite_same_size)
+    monkeypatch.setattr(dwg_json_audit.os, "fstat", mutate_after_opened_stat)
 
     with pytest.raises(ValueError, match="changed while it was being read"):
+        audit_dwg_json_file(source)
+
+
+def test_audit_rejects_file_growth_during_bounded_read(tmp_path, monkeypatch):
+    source = tmp_path / "growing.json"
+    source.write_text(json.dumps({
+        "FILEHEADER": {}, "HEADER": {}, "OBJECTS": [],
+    }), encoding="utf-8")
+    monkeypatch.setattr(dwg_json_audit, "MAX_JSON_AUDIT_BYTES", 1024)
+    real_fstat = os.fstat
+    calls = 0
+
+    def grow_after_opened_stat(fd):
+        nonlocal calls
+        result = real_fstat(fd)
+        if calls == 0:
+            calls += 1
+            with source.open("ab") as stream:
+                stream.write(b" " * 4096)
+        return result
+
+    monkeypatch.setattr(dwg_json_audit.os, "fstat", grow_after_opened_stat)
+
+    with pytest.raises(ValueError, match="audit limit"):
         audit_dwg_json_file(source)
 
 
