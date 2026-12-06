@@ -139,25 +139,43 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         or not 0 <= preview_limit <= 20
     ):
         raise ValueError("preview_limit must be between 0 and 20")
-    before = source.stat()
-    size = before.st_size
-    if size > MAX_JSON_AUDIT_BYTES:
-        raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
-    if size <= 0:
-        raise ValueError("JSON export is empty")
-    raw = source.read_bytes()
-    after = source.stat()
-    if len(raw) > MAX_JSON_AUDIT_BYTES:
-        raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
-    identity_before = (
-        before.st_dev, before.st_ino, before.st_size,
-        before.st_mtime_ns, before.st_ctime_ns,
+    try:
+        path_before = source.stat()
+        with source.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            size = opened.st_size
+            if size > MAX_JSON_AUDIT_BYTES:
+                raise ValueError(
+                    f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit"
+                )
+            if size <= 0:
+                raise ValueError("JSON export is empty")
+            # Read at most cap + 1 bytes. A concurrent file growth can never
+            # cause an unbounded allocation before the post-read checks.
+            raw = stream.read(MAX_JSON_AUDIT_BYTES + 1)
+            after = os.fstat(stream.fileno())
+        path_after = source.stat()
+    except OSError as exc:
+        raise ValueError("JSON export could not be read safely") from exc
+    opened_identity = (
+        opened.st_dev, opened.st_ino, opened.st_size,
+        opened.st_mtime_ns, opened.st_ctime_ns,
     )
-    identity_after = (
+    after_identity = (
         after.st_dev, after.st_ino, after.st_size,
         after.st_mtime_ns, after.st_ctime_ns,
     )
-    if identity_before != identity_after or len(raw) != size:
+    path_after_identity = (
+        path_after.st_dev, path_after.st_ino, path_after.st_size,
+        path_after.st_mtime_ns, path_after.st_ctime_ns,
+    )
+    if len(raw) > MAX_JSON_AUDIT_BYTES:
+        raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
+    if (
+        opened_identity != after_identity
+        or opened_identity != path_after_identity
+        or len(raw) != size
+    ):
         raise ValueError("JSON export changed while it was being read")
     try:
         parsed = json.loads(
