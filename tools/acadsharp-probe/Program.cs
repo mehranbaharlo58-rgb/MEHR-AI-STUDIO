@@ -98,10 +98,13 @@ try
     var allEntityHandles = document.BlockRecords
         .SelectMany(block => block.Entities)
         .Select(entity => entity.Handle.ToString("X"))
+        .ToArray();
+    var uniqueEntityHandles = allEntityHandles
+        .Distinct(StringComparer.Ordinal)
         .OrderBy(handle => handle, StringComparer.Ordinal)
         .ToArray();
     const int EntityHandleInventoryLimit = 100000;
-    var entityHandles = allEntityHandles.Take(EntityHandleInventoryLimit).ToArray();
+    var entityHandles = uniqueEntityHandles.Take(EntityHandleInventoryLimit).ToArray();
 
     var geometrySamples = new List<object>();
     var geometryCandidateCount = 0;
@@ -197,9 +200,9 @@ try
         blockEntityOccurrenceCount = blocks.Sum(block => block.entityOccurrenceCount),
         entityTypeCounts,
         entityHandleInventory = entityHandles,
-        entityHandleCount = allEntityHandles.Length,
-        entityHandleInventoryTruncated = allEntityHandles.Length > EntityHandleInventoryLimit,
-        duplicateEntityHandleCount = allEntityHandles.Length - allEntityHandles.Distinct(StringComparer.Ordinal).Count(),
+        entityHandleCount = uniqueEntityHandles.Length,
+        entityHandleInventoryTruncated = uniqueEntityHandles.Length > EntityHandleInventoryLimit,
+        duplicateEntityHandleCount = allEntityHandles.Length - uniqueEntityHandles.Length,
         blocks,
         geometry = new
         {
