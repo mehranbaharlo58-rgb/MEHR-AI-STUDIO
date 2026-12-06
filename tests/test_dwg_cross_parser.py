@@ -171,7 +171,7 @@ def test_cross_parser_report_loader_rejects_same_size_mutation_during_read(
         def read(self, size=-1):
             data = self.stream.read(size)
             with original_open(report_path, "wb") as replacement_stream:
-                replacement_stream.write("[]".encode("utf-8"))
+                replacement_stream.write(b"[]")
             return data
 
     def mutating_open(path, *args, **kwargs):
