@@ -174,6 +174,8 @@ def audit_nested_line_geometry(
     status = (
         "partial_nested_instance_limit_reached" if instance_limited
         else "partial_nested_depth_limit_reached" if depth_limited
+        else "partial_nested_transform_diagnostics"
+        if nested.get("diagnostic_count", 0) or diagnostic_count
         else "ok"
     )
     return {
