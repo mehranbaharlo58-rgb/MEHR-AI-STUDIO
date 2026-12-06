@@ -246,8 +246,13 @@ def audit_nested_insert_transforms(
         orphan_component_roots.append(component_root)
         walk(component_root, component_root, identity, [component_root], [])
 
+    status = (
+        "partial_instance_limit_reached" if instance_limit_reached
+        else "partial_depth_limit_reached" if depth_limit_hit_count
+        else "ok"
+    )
     return {
-        "status": "ok",
+        "status": status,
         "file_version": version,
         "block_header_count": len(blocks),
         "root_block_count": len(roots),
