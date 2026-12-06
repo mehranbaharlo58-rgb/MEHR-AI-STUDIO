@@ -30,12 +30,29 @@ if (!File.Exists(sourcePath))
     return 2;
 }
 
+string? snapshotDirectory = null;
+
 try
 {
-    using var input = File.OpenRead(sourcePath);
-    var sourceSha256 = Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
+    // Hash and parse the same staged byte sequence. FileShare.Read prevents
+    // concurrent writers/deletion on Windows while the snapshot is copied.
+    snapshotDirectory = Directory.CreateTempSubdirectory("mehr-acadsharp-").FullName;
+    var snapshotPath = Path.Combine(snapshotDirectory, "source.dwg");
+    using (var input = new FileStream(
+        sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+    using (var snapshot = new FileStream(
+        snapshotPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+    {
+        input.CopyTo(snapshot);
+        snapshot.Flush(flushToDisk: true);
+        if (input.Length != snapshot.Length)
+            throw new IOException("The source DWG changed while its snapshot was being created.");
+    }
 
-    using var reader = new DwgReader(sourcePath);
+    using var snapshotInput = File.OpenRead(snapshotPath);
+    var sourceSha256 = Convert.ToHexString(SHA256.HashData(snapshotInput)).ToLowerInvariant();
+
+    using var reader = new DwgReader(snapshotPath);
     var document = reader.Read();
 
     var blocks = document.BlockRecords
@@ -172,4 +189,9 @@ catch (Exception exception)
 {
     Console.Error.WriteLine($"ACadSharp probe failed: {exception.GetType().Name}: {exception.Message}");
     return 1;
+}
+finally
+{
+    if (snapshotDirectory is not null && Directory.Exists(snapshotDirectory))
+        Directory.Delete(snapshotDirectory, recursive: true);
 }
