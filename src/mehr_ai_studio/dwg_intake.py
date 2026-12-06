@@ -115,6 +115,8 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
     unknown_records = 0
     seen_handles: set[str] = set()
     duplicate_handles: set[str] = set()
+    entity_handles: set[str] = set()
+    duplicate_entity_handles: set[str] = set()
 
     for record in object_records:
         if not isinstance(record, dict):
@@ -161,11 +163,19 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
             else raw_handle
         )
         if isinstance(handle_value, (str, int)) and not isinstance(handle_value, bool):
-            handle = str(handle_value).strip().upper()
+            handle = (
+                format(handle_value, "X")
+                if isinstance(handle_value, int) and handle_value >= 0
+                else str(handle_value).strip().upper()
+            )
             if handle:
                 if handle in seen_handles:
                     duplicate_handles.add(handle)
                 seen_handles.add(handle)
+                if isinstance(entity_name, str) and entity_name.strip():
+                    if handle in entity_handles:
+                        duplicate_entity_handles.add(handle)
+                    entity_handles.add(handle)
 
     fileheader = parsed["FILEHEADER"]
     version = fileheader.get("version")
@@ -184,6 +194,10 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
         "duplicate_handle_count": len(duplicate_handles),
         "class_record_count": len(classes or []),
         "explicit_type_counts": dict(sorted(type_counts.items())),
+        "entity_handle_inventory": sorted(entity_handles),
+        "entity_handle_count": len(entity_handles),
+        "duplicate_entity_handle_count": len(duplicate_entity_handles),
+        "duplicate_entity_handles": sorted(duplicate_entity_handles),
         "header_variable_count": len(header),
         "declared_insunits_raw": header.get("$INSUNITS"),
         "declared_insunits_name": _declared_insunits_name(header.get("$INSUNITS")),
