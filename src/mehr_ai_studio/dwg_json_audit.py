@@ -157,6 +157,10 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
         path_after = source.stat()
     except OSError as exc:
         raise ValueError("JSON export could not be read safely") from exc
+    path_before_identity = (
+        path_before.st_dev, path_before.st_ino, path_before.st_size,
+        path_before.st_mtime_ns, path_before.st_ctime_ns,
+    )
     opened_identity = (
         opened.st_dev, opened.st_ino, opened.st_size,
         opened.st_mtime_ns, opened.st_ctime_ns,
@@ -172,7 +176,8 @@ def audit_dwg_json_file(path: str | Path, *, preview_limit: int = 5) -> dict[str
     if len(raw) > MAX_JSON_AUDIT_BYTES:
         raise ValueError(f"JSON export exceeds the {MAX_JSON_AUDIT_BYTES}-byte audit limit")
     if (
-        opened_identity != after_identity
+        path_before_identity != opened_identity
+        or opened_identity != after_identity
         or opened_identity != path_after_identity
         or len(raw) != size
     ):
