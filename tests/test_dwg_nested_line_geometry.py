@@ -136,3 +136,37 @@ def test_reports_partial_result_when_nested_depth_limit_is_reached():
     assert result["status"] == "partial_nested_depth_limit_reached"
     assert result["nested_depth_limit_reached"] is True
     assert result["nested_depth_limit"] == 1
+
+
+
+def test_reports_partial_status_when_nested_transform_diagnostics_exist():
+    data = payload()
+    child = next(
+        record for record in data["OBJECTS"]
+        if record.get("object") == "BLOCK_HEADER"
+        and record.get("handle") == [0, 1, 0x200]
+    )
+    child.pop("base_pt")
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs",
+    )
+
+    assert result["nested_transform_diagnostic_count"] == 1
+    assert result["status"] == "partial_nested_transform_diagnostics"
+
+
+def test_reports_partial_status_when_line_transform_is_rejected():
+    data = payload()
+    line = next(
+        record for record in data["OBJECTS"]
+        if record.get("entity") == "LINE"
+    )
+    line["start"] = [0.0, 0.0]
+
+    result = audit_nested_line_geometry(
+        data, coordinate_semantics="block_local_wcs",
+    )
+
+    assert result["diagnostic_count"] == 1
+    assert result["status"] == "partial_nested_transform_diagnostics"
