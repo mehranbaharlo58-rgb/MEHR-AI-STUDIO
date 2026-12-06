@@ -157,6 +157,7 @@ def test_depth_limit_is_not_reported_when_leaf_is_exactly_at_limit():
 
     result = audit_nested_insert_transforms(payload, max_depth=1)
 
+    assert result["status"] == "ok"
     assert result["nested_instance_count"] == 1
     assert result["depth_limit_hit_count"] == 0
     assert result["depth_limit_hits"] == []
@@ -183,6 +184,7 @@ def test_depth_limit_is_reported_only_when_a_child_is_truncated():
 
     result = audit_nested_insert_transforms(payload, max_depth=1)
 
+    assert result["status"] == "partial_depth_limit_reached"
     assert result["nested_instance_count"] == 1
     assert result["depth_limit_hit_count"] == 1
     assert result["depth_limit_hits"][0]["child_block_handle"] == "300"
