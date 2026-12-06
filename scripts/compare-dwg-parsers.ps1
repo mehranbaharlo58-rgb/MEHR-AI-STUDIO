@@ -118,7 +118,7 @@ try {
         throw "ACadSharp probe assembly was not produced: $probeAssembly"
     }
 
-    $acadOutput = & $dotnetCommand.Source $probeAssembly $dwg
+    $acadOutput = & $dotnetCommand.Source $probeAssembly $snapshotDwg
     if ($LASTEXITCODE -ne 0) {
         throw "ACadSharp probe failed (exit code: $LASTEXITCODE)."
     }
