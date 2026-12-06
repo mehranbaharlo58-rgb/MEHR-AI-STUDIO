@@ -116,6 +116,7 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
         resolved_member_occurrences = 0
         duplicate_member_reference_count = 0
         unresolved_member_reference_count = 0
+        member_inventory_truncated = False
         seen_member_handles: set[str] = set()
         if isinstance(members, list):
             for member_index, raw_member in enumerate(members):
@@ -132,9 +133,11 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
                 resolved_member_occurrences += 1
                 if member_handle in seen_member_handles:
                     duplicate_member_reference_count += 1
-                else:
+                elif len(seen_member_handles) < BLOCK_MEMBER_HANDLE_LIMIT:
                     seen_member_handles.add(member_handle)
                     member_handles.append(member_handle)
+                else:
+                    member_inventory_truncated = True
                 member_record = objects[member_index_in_objects]
                 if not isinstance(member_record, dict):
                     continue
@@ -160,10 +163,13 @@ def audit_block_insert_graph(parsed: dict[str, Any]) -> dict[str, Any]:
             "block_name": block_name if isinstance(block_name, str) else None,
             "member_occurrence_count": len(members) if isinstance(members, list) else None,
             "resolved_member_occurrence_count": resolved_member_occurrences,
-            "unique_resolved_member_handle_count": len(sorted_member_handles),
-            "member_handle_inventory": sorted_member_handles[:BLOCK_MEMBER_HANDLE_LIMIT],
-            "member_handle_inventory_truncated": len(sorted_member_handles) > BLOCK_MEMBER_HANDLE_LIMIT,
+            "unique_resolved_member_handle_count": (
+                None if member_inventory_truncated else len(sorted_member_handles)
+            ),
+            "member_handle_inventory": sorted_member_handles,
+            "member_handle_inventory_truncated": member_inventory_truncated,
             "duplicate_member_reference_count": duplicate_member_reference_count,
+            "duplicate_member_reference_count_complete": not member_inventory_truncated,
             "unresolved_member_reference_count": unresolved_member_reference_count,
             "member_type_counts": dict(sorted(member_type_counts.items())),
             "inventory_status": "ok" if isinstance(members, list) else "unavailable",
