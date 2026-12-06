@@ -77,4 +77,20 @@ assert.equal(element("total").textContent, 2);
 assert.equal(element("shown").textContent, 2);
 assert.equal(element("unknown").textContent, 0);
 assert.equal(alerts.length, 0);
-console.log("DWG preview smoke tests passed: raw LibreDWG JSON, AC1015 layer refs, 5 primitives, unsupported counts, bulge arcs, normalized reports.");
+
+const dashCountBeforeSynthetic = drawCalls.dash;
+await load("viewer-adapter-report.json", {
+  geometry_inventory: { records: [{
+    entity_type: "LWPOLYLINE", layer_reference: "VIEWER-LAYER",
+    geometry: {
+      points: [[0, 0], [10, 0]], closed: true,
+      raw_flag: 512, raw_flag_is_synthetic: true,
+      bulges: null, effective_bulges: null,
+    },
+  }] },
+});
+assert.equal(element("shown").textContent, 1);
+assert.ok(drawCalls.dash > dashCountBeforeSynthetic,
+  "synthetic viewer flags must not be used to infer missing bulges");
+
+console.log("DWG preview smoke tests passed: raw LibreDWG JSON, AC1015 layer refs, 5 primitives, unsupported counts, bulge arcs, normalized reports, synthetic-flag provenance.");
