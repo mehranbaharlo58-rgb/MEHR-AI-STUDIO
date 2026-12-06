@@ -153,7 +153,21 @@ def _block_membership_diagnostic(
             if len(normalized) != len(set(normalized)):
                 raise ValueError(f"{label} block member handles must not contain duplicates")
             if count is not None:
-                _nonnegative_count(count, f"{label} block unique member handle count")
+                count = _nonnegative_count(
+                    count, f"{label} block unique member handle count"
+                )
+            if (left and status == "ok") or (not left and "entityHandleInventory" in row):
+                if truncated:
+                    if count is not None and count <= len(normalized):
+                        raise ValueError(
+                            f"{label} truncated block inventory count must exceed "
+                            "the retained handle count"
+                        )
+                elif count is not None and count != len(normalized):
+                    raise ValueError(
+                        f"{label} complete block inventory count must equal "
+                        "the retained handle count"
+                    )
             if left and (not isinstance(block_handle, str) or not block_handle.strip()):
                 raise ValueError("LibreDWG block handle must be a non-empty string")
             if block_handle is not None and (
