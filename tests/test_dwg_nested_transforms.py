@@ -52,6 +52,8 @@ def test_reports_cycle_without_recursing_forever_when_root_exists():
     }
     result = audit_nested_insert_transforms(payload)
     assert result["cycle_paths"] == [["100", "200", "100"]]
+    assert result["cycle_path_count"] == 1
+    assert result["cycle_paths_truncated"] is False
     assert result["nested_instance_count"] == 1
 
 
