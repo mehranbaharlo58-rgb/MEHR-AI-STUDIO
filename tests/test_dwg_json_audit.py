@@ -547,3 +547,35 @@ def test_audit_still_rejects_unexpected_duplicate_keys(tmp_path):
     )
     with pytest.raises(ValueError, match="duplicate JSON object key"):
         audit_dwg_json_file(source)
+
+
+def test_audit_exports_resolved_per_block_member_handle_inventory(tmp_path):
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "HEADER": {},
+        "OBJECTS": [
+            {
+                "object": "BLOCK_HEADER",
+                "handle": [0, 1, 0x100],
+                "name": "WALL_BLOCK",
+                "entities": [[3, 1, 0x201, 0x201], [3, 1, 0x202, 0x202]],
+            },
+            {"entity": "LINE", "handle": [0, 1, 0x201]},
+            {"entity": "CIRCLE", "handle": [0, 1, 0x202]},
+        ],
+    }
+    source = tmp_path / "block-membership.json"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_dwg_json_file(source)
+    graph = report["block_insert_graph_audit"]
+    inventory = graph["block_membership_inventory"]
+
+    assert graph["status"] == "ok"
+    assert len(inventory) == 1
+    assert inventory[0]["block_handle"] == "100"
+    assert inventory[0]["block_name"] == "WALL_BLOCK"
+    assert inventory[0]["member_handle_inventory"] == ["201", "202"]
+    assert inventory[0]["unique_resolved_member_handle_count"] == 2
+    assert inventory[0]["member_type_counts"] == {"CIRCLE": 1, "LINE": 1}
+    assert inventory[0]["inventory_status"] == "ok"
