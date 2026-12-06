@@ -162,11 +162,13 @@ def compare_parser_inventories(
             raise ValueError(f"{label} entity_handle_inventory must not contain duplicates")
         return sorted(handles)
 
+    libredwg_handles_available = isinstance(libredwg_inventory.get("entity_handle_inventory"), list)
+    acadsharp_handles_available = isinstance(acadsharp_report.get("entityHandleInventory"), list)
     libredwg_handles = validate_handles(
-        libredwg_inventory.get("entity_handle_inventory", []), "LibreDWG"
+        libredwg_inventory["entity_handle_inventory"] if libredwg_handles_available else [], "LibreDWG"
     )
     acadsharp_handles = validate_handles(
-        acadsharp_report.get("entityHandleInventory", []), "ACadSharp"
+        acadsharp_report["entityHandleInventory"] if acadsharp_handles_available else [], "ACadSharp"
     )
     libredwg_handles_truncated = libredwg_inventory.get("entity_handle_inventory_truncated", False)
     acadsharp_handles_truncated = acadsharp_report.get("entityHandleInventoryTruncated", False)
@@ -212,18 +214,27 @@ def compare_parser_inventories(
         "handle_inventory_diagnostic": {
             "libredwg_unique_handle_count": libredwg_handle_total,
             "acadsharp_unique_handle_count": acadsharp_handle_total,
-            "exact_handle_overlap_count": len(libredwg_handle_set & acadsharp_handle_set),
+            "exact_handle_overlap_count": (
+                len(libredwg_handle_set & acadsharp_handle_set)
+                if libredwg_handles_available and acadsharp_handles_available else None
+            ),
             "libredwg_only_handles": sorted(libredwg_handle_set - acadsharp_handle_set)[:200],
             "acadsharp_only_handles": sorted(acadsharp_handle_set - libredwg_handle_set)[:200],
             "difference_preview_limit": 200,
             "full_handle_sets_match": (
                 libredwg_handle_set == acadsharp_handle_set
-                if not (libredwg_handles_truncated or acadsharp_handles_truncated)
+                if libredwg_handles_available and acadsharp_handles_available
+                and not (libredwg_handles_truncated or acadsharp_handles_truncated)
                 else None
             ),
+            "libredwg_inventory_available": libredwg_handles_available,
+            "acadsharp_inventory_available": acadsharp_handles_available,
             "libredwg_inventory_truncated": libredwg_handles_truncated,
             "acadsharp_inventory_truncated": acadsharp_handles_truncated,
-            "inventory_complete": not (libredwg_handles_truncated or acadsharp_handles_truncated),
+            "inventory_complete": (
+                libredwg_handles_available and acadsharp_handles_available
+                and not (libredwg_handles_truncated or acadsharp_handles_truncated)
+            )
             "counts_compared": False,
             "reason": "Raw handle IDs are compared diagnostically only; parser record domains and block membership are not yet reconciled.",
         },
