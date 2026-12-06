@@ -200,3 +200,27 @@ def test_block_without_entities_field_is_marked_unavailable_not_empty():
     assert inventory["member_occurrence_count"] is None
     assert inventory["member_handle_inventory"] == []
     assert inventory["inventory_status"] == "unavailable"
+
+
+def test_block_member_inventory_cap_does_not_claim_complete_unique_count(monkeypatch):
+    import mehr_ai_studio.dwg_blocks as blocks
+
+    monkeypatch.setattr(blocks, "BLOCK_MEMBER_HANDLE_LIMIT", 1)
+    payload = {
+        "FILEHEADER": {"version": "AC1027"},
+        "OBJECTS": [
+            {"object": "BLOCK_HEADER", "handle": [0, 1, 0x100],
+             "name": "BLOCK_A", "entities": [href("300"), href("301"), href("302")]},
+            {"entity": "LINE", "handle": [0, 1, 0x300]},
+            {"entity": "CIRCLE", "handle": [0, 1, 0x301]},
+            {"entity": "ARC", "handle": [0, 1, 0x302]},
+        ],
+    }
+
+    inventory = blocks.audit_block_insert_graph(payload)["block_membership_inventory"][0]
+
+    assert inventory["member_handle_inventory"] == ["300"]
+    assert inventory["member_handle_inventory_truncated"] is True
+    assert inventory["unique_resolved_member_handle_count"] is None
+    assert inventory["duplicate_member_reference_count_complete"] is False
+    assert inventory["resolved_member_occurrence_count"] == 3
