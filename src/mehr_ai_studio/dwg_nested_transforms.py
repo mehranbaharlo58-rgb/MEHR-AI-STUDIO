@@ -163,6 +163,7 @@ def audit_nested_insert_transforms(
     depth_limit_hits: list[dict[str, Any]] = []
     depth_limit_hit_count = 0
     cycle_paths: list[list[str]] = []
+    cycle_path_count = 0
     recorded_cycles: set[tuple[str, ...]] = set()
     visited_paths = 0
     instance_limit_reached = False
@@ -176,7 +177,7 @@ def audit_nested_insert_transforms(
         block_path: list[str],
         insert_path: list[str],
     ) -> None:
-        nonlocal visited_paths, instance_limit_reached, depth_limit_hit_count
+        nonlocal visited_paths, instance_limit_reached, depth_limit_hit_count, cycle_path_count
         traversed_blocks.add(current)
         for insert_handle, child_handle, local_matrix, entity_type in adjacency.get(current, []):
             if child_handle in block_path:
@@ -186,7 +187,9 @@ def audit_nested_insert_transforms(
                 canonical = min(rotations) if rotations else ()
                 if canonical and canonical not in recorded_cycles:
                     recorded_cycles.add(canonical)
-                    cycle_paths.append(list(canonical) + [canonical[0]])
+                    cycle_path_count += 1
+                    if len(cycle_paths) < max_instances:
+                        cycle_paths.append(list(canonical) + [canonical[0]])
                 continue
             if len(insert_path) >= max_depth:
                 depth_limit_hit_count += 1
@@ -263,7 +266,9 @@ def audit_nested_insert_transforms(
         "diagnostic_count": diagnostic_count,
         "diagnostics": diagnostics[:max_instances],
         "diagnostics_truncated": diagnostic_count > len(diagnostics),
-        "cycle_paths": cycle_paths[:max_instances],
+        "cycle_path_count": cycle_path_count,
+        "cycle_paths": cycle_paths,
+        "cycle_paths_truncated": cycle_path_count > len(cycle_paths),
         "depth_limit": max_depth,
         "depth_limit_hit_count": depth_limit_hit_count,
         "depth_limit_hits": depth_limit_hits,
