@@ -41,6 +41,10 @@ foreach ($candidate in @($libreJson, $libreAudit, $acadReport, $comparison)) {
     }
 }
 
+$snapshotDirectory = Join-Path $outputPath (".dwg-snapshot-" + [guid]::NewGuid().ToString("N"))
+$snapshotDwg = Join-Path $snapshotDirectory "source.dwg"
+$maxInputBytes = 100MB
+
 $previousPythonPath = $env:PYTHONPATH
 $sourcePath = Join-Path $repoRoot "src"
 if ([string]::IsNullOrWhiteSpace($previousPythonPath)) {
@@ -51,14 +55,53 @@ else {
 }
 
 try {
-    Write-Output "1/4 Exporting the supplied DWG through LibreDWG..."
-    & $dwgreadCommand.Source --format JSON -o $libreJson $dwg
+    Write-Output "0/4 Creating one bounded, stable DWG snapshot for both parsers..."
+    New-Item -ItemType Directory -Path $snapshotDirectory -ErrorAction Stop | Out-Null
+    $sourceStream = $null
+    $snapshotStream = $null
+    try {
+        $sourceStream = [System.IO.File]::Open(
+            $dwg,
+            [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read,
+            [System.IO.FileShare]::Read
+        )
+        if ($sourceStream.Length -le 0 -or $sourceStream.Length -gt $maxInputBytes) {
+            throw "Input DWG must be non-empty and no larger than 100 MiB."
+        }
+        $snapshotStream = [System.IO.File]::Open(
+            $snapshotDwg,
+            [System.IO.FileMode]::CreateNew,
+            [System.IO.FileAccess]::Write,
+            [System.IO.FileShare]::None
+        )
+        $buffer = New-Object byte[] (1MB)
+        [long]$copiedBytes = 0
+        while (($bytesRead = $sourceStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $copiedBytes += $bytesRead
+            if ($copiedBytes -gt $maxInputBytes) {
+                throw "Input DWG grew beyond the 100 MiB snapshot limit."
+            }
+            $snapshotStream.Write($buffer, 0, $bytesRead)
+        }
+        $snapshotStream.Flush($true)
+        if ($copiedBytes -ne $sourceStream.Length -or $copiedBytes -ne $snapshotStream.Length) {
+            throw "Input DWG changed while the stable snapshot was being created."
+        }
+    }
+    finally {
+        if ($snapshotStream) { $snapshotStream.Dispose() }
+        if ($sourceStream) { $sourceStream.Dispose() }
+    }
+
+    Write-Output "1/4 Exporting the stable DWG snapshot through LibreDWG..."
+    & $dwgreadCommand.Source --format JSON -o $libreJson $snapshotDwg
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $libreJson -PathType Leaf)) {
         throw "LibreDWG export failed (exit code: $LASTEXITCODE)."
     }
 
     Write-Output "2/4 Auditing the LibreDWG JSON and recording the original DWG SHA-256..."
-    & $pythonExecutable -m mehr_ai_studio.dwg_json_audit $libreJson --source-dwg $dwg --output $libreAudit
+    & $pythonExecutable -m mehr_ai_studio.dwg_json_audit $libreJson --source-dwg $snapshotDwg --output $libreAudit
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $libreAudit -PathType Leaf)) {
         throw "LibreDWG JSON audit failed (exit code: $LASTEXITCODE)."
     }
@@ -99,4 +142,7 @@ try {
 }
 finally {
     $env:PYTHONPATH = $previousPythonPath
+    if (Test-Path -LiteralPath $snapshotDirectory) {
+        Remove-Item -LiteralPath $snapshotDirectory -Recurse -Force
+    }
 }
