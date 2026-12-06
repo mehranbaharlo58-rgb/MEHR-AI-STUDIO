@@ -15,13 +15,14 @@ def _reports(libredwg_count=5, acadsharp_count=5, *, left_sha=SHA, right_sha=SHA
             "audit_type": "existing_libredwg_json_export",
             "source": {"sha256": "c" * 64},
             "original_dwg": {"sha256": left_sha},
-            "inventory": {"entity_record_count": libredwg_count},
+            "inventory": {"entity_record_count": libredwg_count, "explicit_type_counts": {"LINE": 2, "LWPOLYLINE": 3}},
         },
         {
             "schema": "mehr-acadsharp-probe-v1",
             "parserVersion": "3.8.67.0",
             "source": {"sha256": right_sha},
             "blockEntityOccurrenceCount": acadsharp_count,
+            "entityTypeCounts": {"Line": 2, "LwPolyline": 3},
         },
     )
 
@@ -182,3 +183,27 @@ def test_cross_parser_report_loader_rejects_same_size_mutation_during_read(
 
     with pytest.raises(ValueError, match="changed while being read"):
         cross_parser._load_report(report_path)
+
+
+def test_cross_parser_type_inventory_is_diagnostic_and_keeps_raw_labels():
+    left, right = _reports()
+    diagnostic = compare_parser_inventories(left, right)["type_inventory_diagnostic"]
+    assert diagnostic["libredwg_raw_type_counts"] == {"LINE": 2, "LWPOLYLINE": 3}
+    assert diagnostic["acadsharp_raw_type_counts"] == {"Line": 2, "LwPolyline": 3}
+    assert diagnostic["exact_label_overlap"] == []
+    assert diagnostic["libredwg_only_labels"] == ["LINE", "LWPOLYLINE"]
+    assert diagnostic["acadsharp_only_labels"] == ["Line", "LwPolyline"]
+    assert diagnostic["counts_compared"] is False
+
+
+@pytest.mark.parametrize("counts, message", [
+    ({"LINE": True}, "non-negative integer"),
+    ({"LINE": -1}, "non-negative integer"),
+    ({"": 1}, "non-empty strings"),
+    ([], "must be an object"),
+])
+def test_cross_parser_type_inventory_rejects_malformed_counts(counts, message):
+    left, right = _reports()
+    right["entityTypeCounts"] = counts
+    with pytest.raises((ValueError, TypeError), match=message):
+        compare_parser_inventories(left, right)
