@@ -110,3 +110,38 @@ def test_minsert_cell_rejects_negative_or_non_integer_indices():
             [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], 0.0, [0.0, 0.0, 0.0],
             row=-1, column=0, row_spacing=1.0, column_spacing=1.0,
         )
+
+
+def test_minsert_cell_matches_rotated_ocs_offset_before_insert_transform():
+    from mehr_ai_studio.dwg_insert_transform import build_minsert_cell_matrix
+
+    insertion = [10.0, 20.0, 3.0]
+    scale = [2.0, 3.0, 1.5]
+    angle = math.pi / 2.0
+    base = [1.0, 2.0, 0.5]
+    extrusion = [1.0, 2.0, 3.0]
+
+    cell = build_minsert_cell_matrix(
+        insertion,
+        scale,
+        angle,
+        base,
+        row=1,
+        column=2,
+        row_spacing=4.0,
+        column_spacing=5.0,
+        extrusion=extrusion,
+    )
+
+    # Independent reference: rotate the unscaled grid offset in OCS, move
+    # the insertion point, then apply the ordinary INSERT transformation.
+    expected = build_insert_matrix(
+        [6.0, 30.0, 3.0],
+        scale=scale,
+        rotation_rad=angle,
+        block_base_point=base,
+        extrusion=extrusion,
+    )
+
+    for actual_row, expected_row in zip(cell, expected):
+        assert actual_row == pytest.approx(expected_row)
