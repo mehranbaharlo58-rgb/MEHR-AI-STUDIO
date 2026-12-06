@@ -59,6 +59,7 @@ def test_polyline_adapter_does_not_invent_missing_bulges():
     assert result["nonzero_or_unverified_polyline_z_vertex_count"] == 1
     geometry = result["geometry_inventory"]["records"][0]["geometry"]
     assert geometry["closed"] is True
+    assert geometry["raw_flag_is_synthetic"] is True
     assert geometry["bulges"] is None
     assert geometry["segments"] is None
     assert result["geometry_inventory"]["records"][0]["geometry_status"] == "partial_curve_metadata"
