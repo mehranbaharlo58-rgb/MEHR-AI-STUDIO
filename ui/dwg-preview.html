@@ -42,14 +42,16 @@ let records=[],layerMap=new Map(),visible=new Set(),bounds=null,scale=1,offset={
 const colors=['#8ca5ff','#52c9a1','#f0b968','#df8fbe','#76c5e8','#c0a0ff','#e6e9f0','#d9a77d'];
 const key=v=>JSON.stringify(v??null);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
+function objectHandleId(raw){if(Array.isArray(raw)&&raw.length===3)raw=raw[2];if(typeof raw==='number'&&Number.isInteger(raw)&&raw>=0)return raw.toString(16).toUpperCase();if(typeof raw==='string'&&raw.trim()){const n=Number.parseInt(raw.trim(),16);return Number.isFinite(n)&&n>=0?n.toString(16).toUpperCase():null}return null}
+function referenceHandleId(raw,version){if(!Array.isArray(raw))return null;const legacy=['AC1001','AC1002','AC1003','AC1004','AC1005','AC1006','AC1007','AC1008','AC1009'].includes(version);const current=typeof version==='string'&&version.startsWith('AC10')&&!legacy;const expected=legacy?3:current?4:0;if(!expected||raw.length!==expected||!raw.every(v=>Number.isInteger(v)&&!Object.is(v,-0)))return null;const n=raw[expected-1];return n>0?n.toString(16).toUpperCase():null}
 function arr(v,n=2){return Array.isArray(v)&&v.length>=n&&v.slice(0,n).every(finite)?v:null}
 function recordList(data){if(Array.isArray(data?.OBJECTS))return data.OBJECTS;if(Array.isArray(data?.objects))return data.objects;if(Array.isArray(data?.geometry_inventory?.records))return data.geometry_inventory.records;if(Array.isArray(data?.records))return data.records;throw Error('ساختار فایل شناخته نشد؛ JSON خام LibreDWG یا گزارش هندسه MEHR لازم است.')}
 function handleKey(v){return key(v)}
 function parse(data){
- const objects=recordList(data),layers=new Map(),out=[],types={},known=new Set(['LINE','CIRCLE','ARC','POINT','LWPOLYLINE']);
- for(const o of objects){if(o&&typeof o==='object'&&typeof o.object==='string'&&o.object.includes('LAYER')){const name=typeof o.name==='string'?o.name:'(بدون نام)';layers.set(handleKey(o.handle),name)}}
+ const objects=recordList(data),layers=new Map(),out=[],types={},known=new Set(['LINE','CIRCLE','ARC','POINT','LWPOLYLINE']),version=data?.FILEHEADER?.version;
+ for(const o of objects){if(o&&typeof o==='object'&&o.object==='LAYER'){const name=typeof o.name==='string'?o.name:'(بدون نام)',hid=objectHandleId(o.handle);if(hid!==null)layers.set(hid,name)}}
  for(let i=0;i<objects.length;i++){const o=objects[i];if(!o||typeof o!=='object')continue;const normalized=typeof o.entity_type==='string',src=normalized?(o.geometry||{}):o,type=normalized?o.entity_type:o.entity,layerRef=normalized?o.layer_reference:o.layer;
-  if(type&&known.has(type)){const g={type,layer:layers.get(handleKey(layerRef))||String(layerRef??'بدون لایه'),source:o};
+  if(type&&known.has(type)){const g={type,layer:layers.get(normalized?objectHandleId(layerRef):referenceHandleId(layerRef,version))||String(layerRef??'بدون لایه'),source:o};
    if(type==='LINE'){g.a=arr(src.start);g.b=arr(src.end);if(!g.a||!g.b)continue}
    if(type==='CIRCLE'){g.c=arr(src.center);g.r=src.radius;if(!g.c||!finite(g.r)||g.r<=0)continue}
    if(type==='ARC'){g.c=arr(src.center);g.r=src.radius;g.a=src.start_angle;g.b=src.end_angle;if(!g.c||!finite(g.r)||g.r<=0||!finite(g.a)||!finite(g.b))continue}
