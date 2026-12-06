@@ -139,12 +139,16 @@ def audit_insert_transforms(parsed: dict[str, Any], *, preview_limit: int = 20) 
                     try:
                         raw_cols, raw_rows = record["num_cols"], record["num_rows"]
                         if any(
-                            isinstance(value, bool) or not isinstance(value, int) or value < 0
+                            isinstance(value, bool)
+                            or not isinstance(value, int)
+                            or not 1 <= value <= 65_535
                             for value in (raw_cols, raw_rows)
                         ):
-                            raise ValueError("MINSERT row/column counts must be non-negative integers")
-                        cols = raw_cols or 1
-                        rows = raw_rows or 1
+                            raise ValueError(
+                                "MINSERT row/column counts must be integers between 1 and 65535"
+                            )
+                        cols = raw_cols
+                        rows = raw_rows
                         item["array_cell_count"] = rows * cols
                         item["array_transform_status"] = "ok"
                         cell_preview = []
