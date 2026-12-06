@@ -133,6 +133,7 @@ def compare_parser_inventories(
     libredwg_types = libredwg_inventory.get("explicit_type_counts")
     if not isinstance(libredwg_types, dict):
         raise TypeError("LibreDWG explicit_type_counts must be an object")
+    acadsharp_type_inventory_available = isinstance(acadsharp_report.get("entityTypeCounts"), dict)
     acadsharp_types = acadsharp_report.get("entityTypeCounts", {})
     if not isinstance(acadsharp_types, dict):
         raise TypeError("ACadSharp entityTypeCounts must be an object")
@@ -203,6 +204,8 @@ def compare_parser_inventories(
             "counts_match": delta == 0,
         },
         "type_inventory_diagnostic": {
+            "libredwg_inventory_available": True,
+            "acadsharp_inventory_available": acadsharp_type_inventory_available,
             "libredwg_raw_type_counts": libredwg_types,
             "acadsharp_raw_type_counts": acadsharp_types,
             "exact_label_overlap": sorted(libredwg_labels & acadsharp_labels),
