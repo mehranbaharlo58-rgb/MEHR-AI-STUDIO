@@ -161,13 +161,6 @@ def build_minsert_cell_matrix(
     # INSERT base transform is T(ins) * OCS * R * S * T(-base).
     # MINSERT cell spacing belongs in the rotated, unscaled frame:
     # T(ins) * OCS * R * T(offset) * S * T(-base).
-    base = build_insert_matrix(
-        insertion_point=insertion_point,
-        scale=scale,
-        rotation_rad=rotation_rad,
-        block_base_point=block_base_point,
-        extrusion=extrusion,
-    )
     scales = _finite_vector(scale, "scale", (3,))
     angle = _finite_number(rotation_rad, "rotation_rad")
     basis = ocs_basis(extrusion)
@@ -209,6 +202,4 @@ def build_minsert_cell_matrix(
     result = _multiply(result, array_translation)
     result = _multiply(result, scaling)
     result = _multiply(result, base_translation)
-    # Keep the reference base matrix calculation exercised for finite checks.
-    _validate_matrix(base, "base")
     return result
