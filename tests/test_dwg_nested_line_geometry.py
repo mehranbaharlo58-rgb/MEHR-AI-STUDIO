@@ -86,10 +86,14 @@ def test_nested_line_diagnostics_are_bounded_and_total_is_preserved():
 
 def test_reports_partial_result_when_nested_insert_instance_limit_is_reached():
     data = payload()
+    child = next(
+        record for record in data["OBJECTS"]
+        if record.get("object") == "BLOCK_HEADER"
+        and record.get("handle") == [0, 1, 0x200]
+    )
+    child["entities"] = [href("202")]
     data["OBJECTS"].extend([
-        {"object": "BLOCK_HEADER", "handle": [0, 1, 0x300],
-         "base_pt": [0.0, 0.0, 0.0], "entities": [href("301")]},
-        {"entity": "INSERT", "handle": [0, 1, 0x301],
+        {"entity": "INSERT", "handle": [0, 1, 0x202],
          "block_header": href("400"), "ins_pt": [2.0, 0.0, 0.0],
          "scale": [1.0, 1.0, 1.0], "rotation": 0.0},
         {"object": "BLOCK_HEADER", "handle": [0, 1, 0x400],
