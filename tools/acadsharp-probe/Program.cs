@@ -95,6 +95,11 @@ try
         .GroupBy(entity => entity.GetType().Name, StringComparer.Ordinal)
         .OrderBy(group => group.Key, StringComparer.Ordinal)
         .ToDictionary(group => group.Key, group => group.Count());
+    var entityHandles = document.BlockRecords
+        .SelectMany(block => block.Entities)
+        .Select(entity => entity.Handle.ToString("X"))
+        .OrderBy(handle => handle, StringComparer.Ordinal)
+        .ToArray();
 
     var geometrySamples = new List<object>();
     var geometryCandidateCount = 0;
@@ -189,6 +194,9 @@ try
         blockRecordCount = blocks.Length,
         blockEntityOccurrenceCount = blocks.Sum(block => block.entityOccurrenceCount),
         entityTypeCounts,
+        entityHandleInventory = entityHandles,
+        entityHandleCount = entityHandles.Length,
+        duplicateEntityHandleCount = entityHandles.Length - entityHandles.Distinct(StringComparer.Ordinal).Count(),
         blocks,
         geometry = new
         {
