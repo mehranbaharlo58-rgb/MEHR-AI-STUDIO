@@ -57,7 +57,7 @@ function parse(data){
    if(type==='LWPOLYLINE'){g.pts=Array.isArray(src.points)?src.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;const rawFlag=normalized?src.raw_flag:src.flag,rawNum=normalized?src.raw_num_bulges:src.num_bulges;g.closed=Number.isInteger(rawFlag)&&!(normalized?false:src.flag_is_synthetic)?!!(rawFlag&512):src.closed===true;g.bulges=Array.isArray(src.effective_bulges)?src.effective_bulges:(Array.isArray(src.bulges)&&src.bulges.length===g.pts.length?src.bulges:null);const rawFlagKnown=Number.isInteger(rawFlag)&&(normalized||!src.flag_is_synthetic);const implicitStraight=rawFlagKnown&&!(rawFlag&16)&&(rawNum===undefined||rawNum===0);if(!g.bulges&&implicitStraight)g.bulges=Array(g.pts.length).fill(0);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length&&(rawNum===undefined||rawNum===g.bulges.length||implicitStraight);g.curveUnknown=!g.bulgeKnown;g.curveApproximate=g.bulgeKnown&&g.bulges.some(v=>!finite(v)||v!==0);}
    out.push(g);types[type]=(types[type]||0)+1;
   }}
- return {objects,layers,out,types,unknown:objects.filter(o=>o&&o.entity&&!known.has(o.entity)).length};
+ return {objects,layers,out,types,unknown:objects.filter(o=>o&&((typeof o.entity==='string'&&!known.has(o.entity))||(typeof o.entity_type==='string'&&!known.has(o.entity_type)))).length};
 }
 function collectBounds(){let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;const add=p=>{if(!p)return;minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1])};
  for(const g of records){if(g.type==='LINE'){add(g.a);add(g.b)}else if(g.type==='CIRCLE'||g.type==='ARC'){add([g.c[0]-g.r,g.c[1]-g.r]);add([g.c[0]+g.r,g.c[1]+g.r])}else if(g.type==='POINT')add(g.c);else g.pts.forEach(add)}
