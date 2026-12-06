@@ -47,6 +47,8 @@ jobs:
           Path("/tmp/dwg-preview.js").write_text(scripts[0], encoding="utf-8")
           PY
           node --check /tmp/dwg-preview.js
+      - name: Run standalone DWG preview smoke tests
+        run: node tests/ui/dwg-preview-smoke.mjs
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
