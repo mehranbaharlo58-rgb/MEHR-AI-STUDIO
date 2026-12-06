@@ -180,6 +180,8 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
     fileheader = parsed["FILEHEADER"]
     version = fileheader.get("version")
     header = parsed["HEADER"]
+    sorted_entity_handles = sorted(entity_handles)
+    entity_handle_limit = 100_000
     return {
         "sections_present": sorted(str(key) for key in parsed),
         "dwg_version": version if isinstance(version, str) else None,
@@ -194,8 +196,9 @@ def _summarize_json(parsed: Any) -> dict[str, Any]:
         "duplicate_handle_count": len(duplicate_handles),
         "class_record_count": len(classes or []),
         "explicit_type_counts": dict(sorted(type_counts.items())),
-        "entity_handle_inventory": sorted(entity_handles),
+        "entity_handle_inventory": sorted_entity_handles[:entity_handle_limit],
         "entity_handle_count": len(entity_handles),
+        "entity_handle_inventory_truncated": len(entity_handles) > entity_handle_limit,
         "duplicate_entity_handle_count": len(duplicate_entity_handles),
         "duplicate_entity_handles": sorted(duplicate_entity_handles),
         "header_variable_count": len(header),
