@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -29,24 +31,31 @@ def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def _load_report(path: str | Path) -> dict[str, Any]:
     source = Path(path)
     try:
-        if not source.is_file():
-            raise ValueError(f"report is missing: {source}")
         before = source.stat()
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(f"report is not a regular file: {source}")
         if before.st_size > MAX_REPORT_BYTES:
             raise ValueError(f"report exceeds the {MAX_REPORT_BYTES}-byte limit: {source}")
-        raw = source.read_bytes()
-        after = source.stat()
-        if len(raw) > MAX_REPORT_BYTES:
-            raise ValueError(f"report exceeds the {MAX_REPORT_BYTES}-byte limit: {source}")
-        identity_before = (
-            before.st_dev, before.st_ino, before.st_size,
-            before.st_mtime_ns, before.st_ctime_ns,
+        with source.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode):
+                raise ValueError(f"report is not a regular file: {source}")
+            if opened.st_size > MAX_REPORT_BYTES:
+                raise ValueError(f"report exceeds the {MAX_REPORT_BYTES}-byte limit: {source}")
+            raw = stream.read(MAX_REPORT_BYTES + 1)
+            descriptor_after = os.fstat(stream.fileno())
+        path_after = source.stat()
+        identity = lambda info: (
+            info.st_dev, info.st_ino, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns,
         )
-        identity_after = (
-            after.st_dev, after.st_ino, after.st_size,
-            after.st_mtime_ns, after.st_ctime_ns,
-        )
-        if identity_before != identity_after or len(raw) != before.st_size:
+        if (
+            identity(before) != identity(opened)
+            or identity(opened) != identity(descriptor_after)
+            or identity(descriptor_after) != identity(path_after)
+            or len(raw) != opened.st_size
+            or len(raw) > MAX_REPORT_BYTES
+        ):
             raise ValueError(f"report changed while being read: {source}")
         parsed = json.loads(
             raw.decode("utf-8"),
@@ -58,7 +67,6 @@ def _load_report(path: str | Path) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise TypeError(f"report root must be an object: {source}")
     return parsed
-
 
 def _source_sha256(
     report: dict[str, Any],
