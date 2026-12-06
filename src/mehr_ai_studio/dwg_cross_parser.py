@@ -154,10 +154,14 @@ def _block_membership_diagnostic(
                 raise ValueError(f"{label} block member handles must not contain duplicates")
             if count is not None:
                 _nonnegative_count(count, f"{label} block unique member handle count")
-            if not isinstance(block_handle, str) or not block_handle.strip():
-                raise ValueError(f"{label} block handle must be a non-empty string")
+            if left and (not isinstance(block_handle, str) or not block_handle.strip()):
+                raise ValueError("LibreDWG block handle must be a non-empty string")
+            if block_handle is not None and (
+                not isinstance(block_handle, str) or not block_handle.strip()
+            ):
+                raise ValueError(f"{label} block handle must be a non-empty string when present")
             indexed.setdefault(name, []).append({
-                "block_handle": block_handle.strip().upper(),
+                "block_handle": block_handle.strip().upper() if isinstance(block_handle, str) else None,
                 "handles": sorted(normalized),
                 "truncated": truncated,
                 "available": (status == "ok") if left else ("entityHandleInventory" in row),
