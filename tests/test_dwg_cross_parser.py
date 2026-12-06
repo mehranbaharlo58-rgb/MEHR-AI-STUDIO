@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import pytest
 
+import mehr_ai_studio.dwg_cross_parser as cross_parser
 from mehr_ai_studio.dwg_cross_parser import compare_parser_inventories
 
 SHA = "a" * 64
@@ -102,3 +105,37 @@ def test_cross_parser_comparison_requires_original_dwg_fingerprint():
 
     with pytest.raises(ValueError, match="LibreDWG report is missing a valid source SHA-256"):
         compare_parser_inventories(left, right)
+
+
+def test_cross_parser_report_loader_rechecks_size_after_read(tmp_path, monkeypatch):
+    report_path = tmp_path / "report.json"
+    report_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(cross_parser, "MAX_REPORT_BYTES", 7)
+    original_read_bytes = Path.read_bytes
+
+    def oversized_read(path):
+        if path == report_path:
+            return b'{"x": 1}'
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", oversized_read)
+
+    with pytest.raises(ValueError, match="exceeds"):
+        cross_parser._load_report(report_path)
+
+
+def test_cross_parser_report_loader_rejects_file_changed_during_read(tmp_path, monkeypatch):
+    report_path = tmp_path / "report.json"
+    report_path.write_text("{}", encoding="utf-8")
+    original_read_bytes = Path.read_bytes
+
+    def mutating_read(path):
+        data = original_read_bytes(path)
+        if path == report_path:
+            path.write_text("{} ", encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", mutating_read)
+
+    with pytest.raises(ValueError, match="changed while being read"):
+        cross_parser._load_report(report_path)
