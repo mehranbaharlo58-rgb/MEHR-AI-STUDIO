@@ -238,10 +238,15 @@ def analyze_dwg_file(
             current_stat = path.stat()
         except OSError as exc:
             raise DWGAnalysisError("The DWG file could not be staged for parsing.") from exc
-        if staged_stat.st_size != stat.st_size or (
-            current_stat.st_size != stat.st_size
-            or current_stat.st_mtime_ns != stat.st_mtime_ns
-        ):
+        original_identity = (
+            stat.st_dev, stat.st_ino, stat.st_size,
+            stat.st_mtime_ns, stat.st_ctime_ns,
+        )
+        current_identity = (
+            current_stat.st_dev, current_stat.st_ino, current_stat.st_size,
+            current_stat.st_mtime_ns, current_stat.st_ctime_ns,
+        )
+        if staged_stat.st_size != stat.st_size or current_identity != original_identity:
             raise DWGAnalysisError("The DWG file changed while it was being staged.")
         source_sha256 = _sha256(staged_path)
         output_path = Path(temp_dir) / "drawing.json"
@@ -277,14 +282,33 @@ def analyze_dwg_file(
             )
         if not output_path.is_file():
             raise DWGAnalysisError("LibreDWG completed without producing its JSON output.")
-        output_size = output_path.stat().st_size
-        if output_size <= 0:
-            raise DWGAnalysisError("LibreDWG produced an empty JSON output.")
-        if output_size > MAX_JSON_BYTES:
-            raise DWGAnalysisError("LibreDWG JSON output exceeds the intake limit.")
         try:
-            raw_json = output_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            with output_path.open("rb") as stream:
+                output_before = os.fstat(stream.fileno())
+                output_size = output_before.st_size
+                if output_size <= 0:
+                    raise DWGAnalysisError("LibreDWG produced an empty JSON output.")
+                if output_size > MAX_JSON_BYTES:
+                    raise DWGAnalysisError("LibreDWG JSON output exceeds the intake limit.")
+                raw_bytes = stream.read(MAX_JSON_BYTES + 1)
+                output_after = os.fstat(stream.fileno())
+        except OSError as exc:
+            raise DWGAnalysisError("LibreDWG JSON output could not be read.") from exc
+        before_identity = (
+            output_before.st_dev, output_before.st_ino, output_before.st_size,
+            output_before.st_mtime_ns, output_before.st_ctime_ns,
+        )
+        after_identity = (
+            output_after.st_dev, output_after.st_ino, output_after.st_size,
+            output_after.st_mtime_ns, output_after.st_ctime_ns,
+        )
+        if len(raw_bytes) > MAX_JSON_BYTES or len(raw_bytes) != output_size:
+            raise DWGAnalysisError("LibreDWG JSON output changed or exceeded the intake limit while being read.")
+        if before_identity != after_identity:
+            raise DWGAnalysisError("LibreDWG JSON output changed while being read.")
+        try:
+            raw_json = raw_bytes.decode("utf-8")
+        except UnicodeError as exc:
             raise DWGAnalysisError("LibreDWG output was not valid UTF-8 JSON.") from exc
         try:
             parsed = json.loads(
