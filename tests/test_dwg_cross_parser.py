@@ -410,3 +410,28 @@ def test_cross_parser_rejects_inconsistent_block_member_inventory_counts(
 
     with pytest.raises(ValueError, match=message):
         compare_parser_inventories(left, right)
+
+
+@pytest.mark.parametrize(
+    "side, count, truncated, message",
+    [
+        ("libredwg", 2, False, "complete entity handle inventory count"),
+        ("acadsharp", 2, False, "complete entity handle inventory count"),
+        ("libredwg", 3, True, "truncated entity handle inventory count"),
+        ("acadsharp", 3, True, "truncated entity handle inventory count"),
+    ],
+)
+def test_cross_parser_rejects_inconsistent_global_entity_handle_inventory_counts(
+    side, count, truncated, message
+):
+    left, right = _reports()
+    if side == "libredwg":
+        inventory = left["inventory"]
+        inventory["entity_handle_count"] = count
+        inventory["entity_handle_inventory_truncated"] = truncated
+    else:
+        right["entityHandleCount"] = count
+        right["entityHandleInventoryTruncated"] = truncated
+
+    with pytest.raises(ValueError, match=message):
+        compare_parser_inventories(left, right)
