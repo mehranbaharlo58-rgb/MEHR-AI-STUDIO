@@ -92,6 +92,142 @@ def _nonnegative_count(value: Any, label: str) -> int:
     return value
 
 
+
+def _block_membership_diagnostic(
+    libredwg_report: dict[str, Any],
+    acadsharp_report: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare per-block raw member handles by exact, unique block name only."""
+    graph = libredwg_report.get("block_insert_graph_audit")
+    left_rows = graph.get("block_membership_inventory") if isinstance(graph, dict) else None
+    right_rows = acadsharp_report.get("blocks")
+    left_available = isinstance(left_rows, list)
+    right_available = isinstance(right_rows, list)
+    if not left_available or not right_available:
+        return {
+            "libredwg_inventory_available": left_available,
+            "acadsharp_inventory_available": right_available,
+            "comparison_available": False,
+            "reason": "One or both reports do not contain per-block membership inventories.",
+            "comparisons": [],
+        }
+
+    def index_rows(rows: list[Any], label: str, *, left: bool) -> tuple[dict[str, list[dict[str, Any]]], int]:
+        indexed: dict[str, list[dict[str, Any]]] = {}
+        unnamed_count = 0
+        for row in rows:
+            if not isinstance(row, dict):
+                raise TypeError(f"{label} block inventory entries must be objects")
+            name = row.get("block_name") if left else row.get("name")
+            if not isinstance(name, str) or not name:
+                unnamed_count += 1
+                continue
+            if left:
+                inventory = row.get("member_handle_inventory")
+                truncated = row.get("member_handle_inventory_truncated", False)
+                status = row.get("inventory_status")
+                block_handle = row.get("block_handle")
+                count = row.get("unique_resolved_member_handle_count")
+                if status not in {"ok", "unavailable"}:
+                    raise ValueError("LibreDWG block inventory has an invalid status")
+                if status == "ok" and not isinstance(inventory, list):
+                    raise TypeError("LibreDWG member_handle_inventory must be an array")
+                if status == "unavailable" and inventory not in (None, []):
+                    raise ValueError("Unavailable LibreDWG block inventory must not contain handles")
+                handles = inventory if isinstance(inventory, list) else []
+            else:
+                inventory = row.get("entityHandleInventory")
+                truncated = row.get("entityHandleInventoryTruncated", False)
+                block_handle = row.get("handle")
+                count = row.get("entityHandleCount")
+                handles = inventory if isinstance(inventory, list) else []
+                if "entityHandleInventory" in row and not isinstance(inventory, list):
+                    raise TypeError("ACadSharp entityHandleInventory must be an array")
+            if not isinstance(truncated, bool):
+                raise TypeError(f"{label} block inventory truncated flag must be boolean")
+            normalized: list[str] = []
+            for handle in handles:
+                if not isinstance(handle, str) or not handle.strip():
+                    raise ValueError(f"{label} block member handles must be non-empty strings")
+                normalized.append(handle.strip().upper())
+            if len(normalized) != len(set(normalized)):
+                raise ValueError(f"{label} block member handles must not contain duplicates")
+            if count is not None:
+                _nonnegative_count(count, f"{label} block unique member handle count")
+            if not isinstance(block_handle, str) or not block_handle.strip():
+                raise ValueError(f"{label} block handle must be a non-empty string")
+            indexed.setdefault(name, []).append({
+                "block_handle": block_handle.strip().upper(),
+                "handles": sorted(normalized),
+                "truncated": truncated,
+                "available": (status == "ok") if left else ("entityHandleInventory" in row),
+                "count": count,
+            })
+        return indexed, unnamed_count
+
+    left_index, left_unnamed = index_rows(left_rows, "LibreDWG", left=True)
+    right_index, right_unnamed = index_rows(right_rows, "ACadSharp", left=False)
+    left_duplicates = sorted(name for name, rows in left_index.items() if len(rows) != 1)
+    right_duplicates = sorted(name for name, rows in right_index.items() if len(rows) != 1)
+    left_unique = {name: rows[0] for name, rows in left_index.items() if len(rows) == 1}
+    right_unique = {name: rows[0] for name, rows in right_index.items() if len(rows) == 1}
+    shared = sorted(set(left_unique) & set(right_unique))
+    comparisons: list[dict[str, Any]] = []
+    overlap_total = 0
+    complete_match_count = 0
+    incomplete_count = 0
+    for name in shared:
+        left = left_unique[name]
+        right = right_unique[name]
+        left_set = set(left["handles"])
+        right_set = set(right["handles"])
+        complete = (
+            left["available"] and right["available"]
+            and not left["truncated"] and not right["truncated"]
+        )
+        overlap = len(left_set & right_set) if left["available"] and right["available"] else None
+        if overlap is not None:
+            overlap_total += overlap
+        full_match = left_set == right_set if complete else None
+        if full_match is True:
+            complete_match_count += 1
+        if not complete:
+            incomplete_count += 1
+        if len(comparisons) < 500:
+            comparisons.append({
+                "block_name_exact": name,
+                "libredwg_block_handle": left["block_handle"],
+                "acadsharp_block_handle": right["block_handle"],
+                "libredwg_unique_member_count": left["count"],
+                "acadsharp_unique_member_count": right["count"],
+                "exact_member_handle_overlap_count": overlap,
+                "libredwg_only_member_handles": sorted(left_set - right_set)[:100],
+                "acadsharp_only_member_handles": sorted(right_set - left_set)[:100],
+                "full_member_handle_sets_match": full_match,
+                "inventory_complete": complete,
+            })
+
+    return {
+        "libredwg_inventory_available": True,
+        "acadsharp_inventory_available": True,
+        "comparison_available": True,
+        "matching_rule": "Exact raw block name; duplicate names are excluded; no case folding or aliases.",
+        "shared_unique_block_name_count": len(shared),
+        "libredwg_only_unique_block_names": sorted(set(left_unique) - set(right_unique))[:200],
+        "acadsharp_only_unique_block_names": sorted(set(right_unique) - set(left_unique))[:200],
+        "libredwg_duplicate_block_names": left_duplicates[:200],
+        "acadsharp_duplicate_block_names": right_duplicates[:200],
+        "libredwg_unnamed_block_count": left_unnamed,
+        "acadsharp_unnamed_block_count": right_unnamed,
+        "complete_member_set_match_count": complete_match_count,
+        "incomplete_comparison_count": incomplete_count,
+        "member_handle_overlap_total_for_previewed_blocks": overlap_total,
+        "comparison_preview_limit": 500,
+        "comparisons": comparisons,
+        "counts_compared": False,
+        "reason": "Per-block handle membership is a raw diagnostic only; block naming, ownership semantics, parser coverage, and geometry equivalence are not established.",
+    }
+
 def compare_parser_inventories(
     libredwg_report: dict[str, Any],
     acadsharp_report: dict[str, Any],
@@ -241,6 +377,9 @@ def compare_parser_inventories(
             "counts_compared": False,
             "reason": "Raw handle IDs are compared diagnostically only; parser record domains and block membership are not yet reconciled.",
         },
+        "block_membership_diagnostic": _block_membership_diagnostic(
+            libredwg_report, acadsharp_report
+        ),
         "limitations": [
             "Total entity occurrence counts are compared; type distributions are diagnostic only and their counts are not treated as equivalent.",
             "Type labels are reported verbatim; no aliases or semantic mappings are guessed.",
