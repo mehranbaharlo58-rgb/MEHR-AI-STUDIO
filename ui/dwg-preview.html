@@ -54,7 +54,7 @@ function parse(data){
    if(type==='CIRCLE'){g.c=arr(o.center);g.r=o.radius;if(!g.c||!finite(g.r)||g.r<=0)continue}
    if(type==='ARC'){g.c=arr(o.center);g.r=o.radius;g.a=o.start_angle;g.b=o.end_angle;if(!g.c||!finite(g.r)||g.r<=0||!finite(g.a)||!finite(g.b))continue}
    if(type==='POINT'){g.c=finite(o.x)&&finite(o.y)?[o.x,o.y]:arr(o.point);if(!g.c)continue}
-   if(type==='LWPOLYLINE'){g.pts=Array.isArray(o.points)?o.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;g.closed=Number.isInteger(o.flag)&&!o.flag_is_synthetic?!!(o.flag&512):o.closed===true;g.bulges=Array.isArray(o.bulges)?o.bulges:(Array.isArray(o.effective_bulges)?o.effective_bulges:null);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length;g.curveUnknown=!g.bulgeKnown}
+   if(type==='LWPOLYLINE'){g.pts=Array.isArray(o.points)?o.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;g.closed=Number.isInteger(o.flag)&&!o.flag_is_synthetic?!!(o.flag&512):o.closed===true;g.bulges=Array.isArray(o.effective_bulges)?o.effective_bulges:(Array.isArray(o.bulges)&&o.bulges.length===g.pts.length?o.bulges:null);const rawFlag=o.flag;const rawFlagKnown=Number.isInteger(rawFlag)&&!o.flag_is_synthetic;const implicitStraight=rawFlagKnown&&!(rawFlag&16)&&(o.num_bulges===undefined||o.num_bulges===0);if(!g.bulges&&implicitStraight)g.bulges=Array(g.pts.length).fill(0);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length;g.curveUnknown=!g.bulgeKnown;g.curveApproximate=g.bulgeKnown&&g.bulges.some(v=>!finite(v)||v!==0);}
    out.push(g);types[type]=(types[type]||0)+1;
   }}
  return {objects,layers,out,types,unknown:objects.filter(o=>o&&o.entity&&!known.has(o.entity)).length};
@@ -73,7 +73,7 @@ function draw(){
   else if(g.type==='CIRCLE'){const c=world(g.c);ctx.arc(c.x,c.y,g.r*scale,0,Math.PI*2);ctx.stroke()}
   else if(g.type==='ARC'){const c=world(g.c),start=-g.a,end=-g.b;ctx.arc(c.x,c.y,g.r*scale,start,end,true);ctx.stroke()}
   else if(g.type==='POINT'){const p=world(g.c);ctx.fillRect(p.x-2,p.y-2,4,4)}
-  else if(g.type==='LWPOLYLINE'){const pts=g.pts.map(world);ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);if(g.closed)ctx.closePath();ctx.stroke();if(g.curveUnknown){ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#e5b35d';ctx.stroke();ctx.restore()}}
+  else if(g.type==='LWPOLYLINE'){const n=g.pts.length,segments=g.closed?n:Math.max(0,n-1);for(let i=0;i<segments;i++){const p1=g.pts[i],p2=g.pts[(i+1)%n],a=world(p1),b=world(p2);if(i===0)ctx.moveTo(a.x,a.y);if(g.bulgeKnown&&g.bulges[i]!==0){const bulge=g.bulges[i],dx=p2[0]-p1[0],dy=p2[1]-p1[1],chord=Math.hypot(dx,dy);if(finite(bulge)&&chord>0){const off=(chord/4)*(1/bulge-bulge),cx=(p1[0]+p2[0])/2-dy/chord*off,cy=(p1[1]+p2[1])/2+dx/chord*off,rad=(chord/4)*(Math.abs(bulge)+1/Math.abs(bulge)),sa=-Math.atan2(p1[1]-cy,p1[0]-cx),ea=-Math.atan2(p2[1]-cy,p2[0]-cx),c=world([cx,cy]);ctx.arc(c.x,c.y,rad*scale,sa,ea,bulge>0)}else ctx.lineTo(b.x,b.y)}else ctx.lineTo(b.x,b.y)}if(g.closed)ctx.closePath();ctx.stroke();if(g.curveUnknown||g.curveApproximate){ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#e5b35d';ctx.stroke();ctx.restore()}}
  }
 }
 function load(data,name){const parsed=parse(data);records=parsed.out;filename=name;layerMap=new Map();for(const g of records)if(!layerMap.has(g.layer))layerMap.set(g.layer,1);visible=new Set(layerMap.keys());bounds=collectBounds();
