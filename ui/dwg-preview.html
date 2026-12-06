@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2e"><title>MEHR DWG Preview</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e31;--panel2:#18263c;--line:#263851;--text:#e8eef8;--muted:#91a2ba;--accent:#7892ff;--good:#4ac59a;--warn:#e5b35d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,"Segoe UI",sans-serif}
+header{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#0e192a}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700}.mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#273e72,#7188f4);display:grid;place-items:center}
+header small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:3px}
+button,.filelabel{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit}
+button:hover,.filelabel:hover{border-color:var(--accent)}button.primary{background:#526de1;border-color:#526de1}
+input[type=file]{display:none}.layout{display:grid;grid-template-columns:280px minmax(0,1fr);height:calc(100vh - 66px)}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto}
+main{min-width:0;display:flex;flex-direction:column}.toolbar{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar .spacer{flex:1}.status{font-size:11px;color:var(--muted)}.canvaswrap{position:relative;flex:1;min-height:300px;background-color:#0a1321;background-image:linear-gradient(#17253a 1px,transparent 1px),linear-gradient(90deg,#17253a 1px,transparent 1px);background-size:28px 28px}
+canvas{width:100%;height:100%;display:block;touch-action:none}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted);pointer-events:none}
+.empty strong{display:block;color:var(--text);font-size:18px;margin-bottom:8px}.empty .hint{font-size:12px;line-height:1.9;max-width:480px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 20px}.stat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px}.stat b{font-size:19px;display:block}.stat span{font-size:10px;color:var(--muted)}
+h3{font-size:12px;margin:18px 0 9px;color:#c5d2e6}.notice{font-size:11px;line-height:1.8;padding:10px;border-radius:8px;background:#332a19;color:#f0d39a;border:1px solid #59472a}
+#layers{display:grid;gap:5px}.layer{display:flex;gap:8px;align-items:center;font-size:11px;color:#cbd6e6;padding:6px 4px}.layer input{accent-color:var(--accent)}.swatch{width:9px;height:9px;border-radius:3px;background:var(--accent)}
+#entityCounts{font-size:11px;color:var(--muted);line-height:1.9}.footer{border-top:1px solid var(--line);padding:9px 16px;color:var(--muted);font-size:10px;display:flex;justify-content:space-between;gap:10px}
+@media(max-width:760px){.layout{grid-template-columns:1fr;grid-template-rows:auto minmax(360px,1fr);height:auto;min-height:calc(100vh - 66px)}aside{border-left:0;border-bottom:1px solid var(--line);max-height:38vh}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stat{padding:7px}.stat b{font-size:16px}.canvaswrap{height:60vh}.toolbar{padding:9px}.footer{flex-wrap:wrap}}
+</style></head>
+<body>
+<header><div class="brand"><div class="mark">M</div><div>MEHR DWG Preview<small>نمایشگر آزمایشی داده‌های استخراج‌شده</small></div></div><label class="filelabel" for="file">بازکردن فایل JSON</label><input id="file" type="file" accept=".json,application/json"></header>
+<div class="layout"><aside>
+<h3>وضعیت نقشه</h3><div class="stats">
+<div class="stat"><b id="total">—</b><span>کل آبجکت‌ها</span></div><div class="stat"><b id="shown">—</b><span>هندسه قابل نمایش</span></div>
+<div class="stat"><b id="layersN">—</b><span>لایه‌ها</span></div><div class="stat"><b id="unknown">—</b><span>نوع پشتیبانی‌نشده</span></div></div>
+<div class="notice">این ابزار فقط پیش‌نمایش دوبعدی مختصات خام را نشان می‌دهد. تبدیل واحد، OCS/WCS، تبدیل بلوک‌ها و اعتبارسنجی هندسی انجام نمی‌شود. برای متره و تصمیم مهندسی قابل استفاده نیست.</div>
+<h3>لایه‌ها</h3><div id="layers"><span class="status">ابتدا فایل JSON را بارگذاری کنید.</span></div>
+<h3>انواع موجودیت</h3><div id="entityCounts">—</div>
+</aside><main><div class="toolbar"><button id="fit">نمایش کامل</button><button id="zin">بزرگ‌نمایی +</button><button id="zout">کوچک‌نمایی −</button><button id="reset">بازنشانی</button><span class="spacer"></span><span class="status" id="filename">فایلی بارگذاری نشده</span></div>
+<div class="canvaswrap"><canvas id="view"></canvas><div class="empty" id="empty"><div><strong>پیش‌نمایش DWG</strong><div class="hint">فایل JSON خروجی LibreDWG را انتخاب کنید. این صفحه مستقیماً فایل DWG را باز نمی‌کند و فایل انتخابی فقط در مرورگر شما پردازش می‌شود.</div></div></div></div>
+<div class="footer"><span id="coord">مختصات: —</span><span>Local browser processing · No upload</span></div></main></div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+let records=[],layerMap=new Map(),visible=new Set(),bounds=null,scale=1,offset={x:0,y:0},drag=null,filename='';
+const colors=['#8ca5ff','#52c9a1','#f0b968','#df8fbe','#76c5e8','#c0a0ff','#e6e9f0','#d9a77d'];
+const key=v=>JSON.stringify(v??null);
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+function arr(v,n=2){return Array.isArray(v)&&v.length>=n&&v.slice(0,n).every(finite)?v:null}
+function recordList(data){if(Array.isArray(data?.OBJECTS))return data.OBJECTS;if(Array.isArray(data?.objects))return data.objects;if(Array.isArray(data?.geometry_inventory?.records))return data.geometry_inventory.records;if(Array.isArray(data?.records))return data.records;throw Error('ساختار فایل شناخته نشد؛ JSON خام LibreDWG یا گزارش هندسه MEHR لازم است.')}
+function handleKey(v){return key(v)}
+function parse(data){
+ const objects=recordList(data),layers=new Map(),out=[],types={},known=new Set(['LINE','CIRCLE','ARC','POINT','LWPOLYLINE']);
+ for(const o of objects){if(o&&typeof o==='object'&&typeof o.object==='string'&&o.object.includes('LAYER')){const name=typeof o.name==='string'?o.name:'(بدون نام)';layers.set(handleKey(o.handle),name)}}
+ for(let i=0;i<objects.length;i++){const o=objects[i];if(!o||typeof o!=='object')continue;
+  if(o.entity&&known.has(o.entity)){const type=o.entity,g={type,layer:layers.get(handleKey(o.layer))||String(o.layer??'بدون لایه'),source:o};
+   if(type==='LINE'){g.a=arr(o.start);g.b=arr(o.end);if(!g.a||!g.b)continue}
+   if(type==='CIRCLE'){g.c=arr(o.center);g.r=o.radius;if(!g.c||!finite(g.r)||g.r<=0)continue}
+   if(type==='ARC'){g.c=arr(o.center);g.r=o.radius;g.a=o.start_angle;g.b=o.end_angle;if(!g.c||!finite(g.r)||g.r<=0||!finite(g.a)||!finite(g.b))continue}
+   if(type==='POINT'){g.c=finite(o.x)&&finite(o.y)?[o.x,o.y]:arr(o.point);if(!g.c)continue}
+   if(type==='LWPOLYLINE'){g.pts=Array.isArray(o.points)?o.points.map(p=>arr(p,2)).filter(Boolean):[];if(!g.pts.length)continue;g.closed=Number.isInteger(o.flag)&&!o.flag_is_synthetic?!!(o.flag&512):o.closed===true;g.bulges=Array.isArray(o.bulges)?o.bulges:(Array.isArray(o.effective_bulges)?o.effective_bulges:null);g.bulgeKnown=Array.isArray(g.bulges)&&g.bulges.length===g.pts.length;g.curveUnknown=!g.bulgeKnown}
+   out.push(g);types[type]=(types[type]||0)+1;
+  }}
+ return {objects,layers,out,types,unknown:objects.filter(o=>o&&o.entity&&!known.has(o.entity)).length};
+}
+function collectBounds(){let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;const add=p=>{if(!p)return;minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1])};
+ for(const g of records){if(g.type==='LINE'){add(g.a);add(g.b)}else if(g.type==='CIRCLE'||g.type==='ARC'){add([g.c[0]-g.r,g.c[1]-g.r]);add([g.c[0]+g.r,g.c[1]+g.r])}else if(g.type==='POINT')add(g.c);else g.pts.forEach(add)}
+ if(!Number.isFinite(minX))return null;const dx=Math.max(maxX-minX,1e-6),dy=Math.max(maxY-minY,1e-6);return {minX,minY,maxX,maxY,dx,dy}}
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function world(p){const r=canvas.getBoundingClientRect();return {x:r.width/2+offset.x+(p[0]-(bounds?.minX||0))*scale,y:r.height/2+offset.y-((p[1]-(bounds?.minY||0))*scale)}}
+function fit(){if(!bounds)return;const r=canvas.getBoundingClientRect(),pad=36;scale=Math.min((r.width-pad*2)/bounds.dx,(r.height-pad*2)/bounds.dy);offset={x:-(bounds.dx*scale)/2,y:(bounds.dy*scale)/2};draw()}
+function draw(){
+ const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);if(!records.length||!bounds)return;
+ ctx.lineWidth=1.5;ctx.lineCap='round';ctx.lineJoin='round';
+ for(const g of records){if(!visible.has(g.layer))continue;const color=colors[[...layerMap.keys()].indexOf(g.layer)%colors.length]||'#8ca5ff';ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();
+  if(g.type==='LINE'){const a=world(g.a),b=world(g.b);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+  else if(g.type==='CIRCLE'){const c=world(g.c);ctx.arc(c.x,c.y,g.r*scale,0,Math.PI*2);ctx.stroke()}
+  else if(g.type==='ARC'){const c=world(g.c),start=-g.a,end=-g.b;ctx.arc(c.x,c.y,g.r*scale,start,end,true);ctx.stroke()}
+  else if(g.type==='POINT'){const p=world(g.c);ctx.fillRect(p.x-2,p.y-2,4,4)}
+  else if(g.type==='LWPOLYLINE'){const pts=g.pts.map(world);ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);if(g.closed)ctx.closePath();ctx.stroke();if(g.curveUnknown){ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#e5b35d';ctx.stroke();ctx.restore()}}
+ }
+}
+function load(data,name){const parsed=parse(data);records=parsed.out;filename=name;layerMap=new Map();for(const g of records)if(!layerMap.has(g.layer))layerMap.set(g.layer,1);visible=new Set(layerMap.keys());bounds=collectBounds();
+ $('total').textContent=parsed.objects.length;$('shown').textContent=records.length;$('layersN').textContent=layerMap.size;$('unknown').textContent=parsed.unknown;$('filename').textContent=name;$('empty').hidden=records.length>0;
+ $('entityCounts').innerHTML=Object.entries(parsed.types).map(([k,v])=>'<div>'+k+': <b>'+v+'</b></div>').join('')||'هندسه پشتیبانی‌شده‌ای پیدا نشد.';
+ $('layers').innerHTML=[...layerMap.keys()].map((l,i)=>'<label class="layer"><input type="checkbox" checked data-layer="'+encodeURIComponent(l)+'"><span class="swatch" style="background:'+colors[i%colors.length]+'"></span><span>'+escapeHtml(l)+'</span></label>').join('')||'<span class="status">لایه‌ای پیدا نشد.</span>';
+ $('layers').querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>{const l=decodeURIComponent(el.dataset.layer);el.checked?visible.add(l):visible.delete(l);draw()}));
+ fit();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('file').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const data=JSON.parse(await f.text());load(data,f.name)}catch(err){alert('خطا در خواندن فایل: '+err.message)}e.target.value=''});
+$('fit').onclick=fit;$('zin').onclick=()=>{scale*=1.25;draw()};$('zout').onclick=()=>{scale/=1.25;draw()};$('reset').onclick=()=>{offset={x:0,y:0};fit()};
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;offset.x=drag.ox+e.clientX-drag.x;offset.y=drag.oy+e.clientY-drag.y;draw()});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{e.preventDefault();scale*=e.deltaY<0?1.12:.89;draw()},{passive:false});
+window.addEventListener('resize',resize);resize();
+})();</script></body></html>
