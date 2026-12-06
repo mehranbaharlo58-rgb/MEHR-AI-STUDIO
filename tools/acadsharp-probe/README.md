@@ -27,7 +27,9 @@ against ACadSharp's summed block entity occurrence count and reports the delta. 
 also includes a diagnostic inventory of raw type labels and counts from each parser,
 showing exact-label overlap and parser-only labels. Type counts are deliberately not
 compared: the parsers' record domains and type-name conventions have not been proven
-equivalent, and no aliases are guessed.
+equivalent, and no aliases are guessed. Raw entity handle inventories are also compared
+as diagnostics, with exact overlap and a bounded difference preview; matching handles do
+not prove matching ownership, block membership, or geometry.
 The original DWG path is an operator-supplied association; the recommended
 workflow is to generate the LibreDWG JSON export from that same DWG immediately
 before running the audit.
@@ -57,8 +59,8 @@ machine.
   instances.
 - The comparison is a coarse structural cross-parser check only. Raw entity-type
   distributions are diagnostic; exact labels are not treated as semantic aliases and
-  per-type counts are not compared. Handles, block membership, coordinates, and
-  properties are not reconciled.
+  per-type counts are not compared. Raw handle IDs are compared, but handle ownership,
+  block membership, coordinates, and properties are not reconciled.
 - Matching entity counts do not prove that geometry, OCS/WCS transforms,
   visibility, attributes, or source completeness are correct.
 - This probe does not calculate lengths, areas, volumes, units, quantities,
