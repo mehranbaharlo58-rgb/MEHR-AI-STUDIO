@@ -337,6 +337,22 @@ def compare_parser_inventories(
         acadsharp_report.get("entityHandleCount", len(acadsharp_handles)),
         "ACadSharp entityHandleCount",
     )
+    for label, available, handles, total, truncated in (
+        ("LibreDWG", libredwg_handles_available, libredwg_handles, libredwg_handle_total, libredwg_handles_truncated),
+        ("ACadSharp", acadsharp_handles_available, acadsharp_handles, acadsharp_handle_total, acadsharp_handles_truncated),
+    ):
+        if available:
+            if truncated and total <= len(handles):
+                raise ValueError(
+                    f"{label} truncated entity handle inventory count must exceed "
+                    "the retained handle count"
+                )
+            if not truncated and total != len(handles):
+                raise ValueError(
+                    f"{label} complete entity handle inventory count must equal "
+                    "the retained handle count"
+                )
+
     libredwg_handle_set = set(libredwg_handles)
     acadsharp_handle_set = set(acadsharp_handles)
     return {
