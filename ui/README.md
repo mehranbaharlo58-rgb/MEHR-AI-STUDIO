@@ -28,3 +28,19 @@ This is an early-access front end connected to the authenticated Cloudflare Work
 4. Stream workflow status and render structured outputs.
 5. Add accessibility and automated browser tests.
 6. Preserve human approval for external or irreversible actions.
+
+
+## Local DWG geometry preview (JSON only)
+
+Open `dwg-preview.html` in a modern browser and select a LibreDWG JSON export
+(or a MEHR normalized geometry report). The page processes the selected file
+locally in the browser; it does not upload the drawing. It supports a 2D
+preview of LINE, CIRCLE, ARC, POINT, and LWPOLYLINE records, layer visibility,
+pan/zoom, and fit-to-view.
+
+This is a diagnostic preview, not a DWG parser and not an engineering viewer.
+It does not open binary DWG files, apply nested INSERT/block transforms, resolve
+OCS/WCS, verify units, reproduce all entity types, or calculate quantities.
+Polyline curves with incomplete bulge metadata are visibly marked as uncertain.
+Coordinates remain source values; do not use this preview for measurement,
+quantity takeoff, design decisions, or construction.
