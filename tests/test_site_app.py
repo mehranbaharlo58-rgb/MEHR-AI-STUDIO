@@ -9,7 +9,8 @@ from mehr_ai_studio import site_app
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEHR_SITE_REPORT_DB", str(tmp_path / "site-reports.sqlite3"))
     return TestClient(site_app.app)
 
 
@@ -127,3 +128,40 @@ def test_main_defaults_to_loopback(monkeypatch):
         "proxy_headers": False,
         "access_log": False,
     }
+
+
+
+def test_daily_report_is_persisted_and_available_in_history_api(client):
+    created = client.post(
+        "/api/reports/daily",
+        json={
+            "project_name": "پروژه آزمایشی",
+            "report_date": "2026-12-06",
+            "site_location": "گرگان",
+            "supervisor": "ناظر",
+            "work_items": ["بتن‌ریزی"],
+        },
+    )
+    assert created.status_code == 200
+    report_id = created.json()["history"]["report_id"]
+
+    listed = client.get("/api/reports/daily?limit=5")
+    assert listed.status_code == 200
+    assert listed.json()["reports"][0]["report_id"] == report_id
+
+    detail = client.get(f"/api/reports/daily/{report_id}")
+    assert detail.status_code == 200
+    assert "بتن‌ریزی" in detail.json()["report"]["markdown"]
+    assert detail.json()["report"]["payload"]["project_name"] == "پروژه آزمایشی"
+
+
+def test_history_api_returns_404_for_unknown_report(client):
+    response = client.get("/api/reports/daily/not-a-real-report")
+    assert response.status_code == 404
+    assert response.json()["error"] == "report_not_found"
+
+
+def test_history_api_rejects_invalid_limit(client):
+    response = client.get("/api/reports/daily?limit=0")
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_history_request"
