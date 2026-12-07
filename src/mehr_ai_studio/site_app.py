@@ -14,6 +14,8 @@ from starlette.routing import Route
 
 from .site_daily_report import generate_site_daily_report
 from .site_report_history import SiteReportHistory
+from .provider import ProviderError, ProviderNotConfigured, generate_text
+from .config import settings
 
 MAX_REQUEST_BYTES = 64 * 1024
 
@@ -74,7 +76,7 @@ form{margin-top:18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,
 </div>
 <div class="field" style="margin-top:14px"><label for="notes">توضیحات تکمیلی</label><textarea id="notes"></textarea></div>
 </section>
-<div class="notice">گزارش فقط بر اساس داده‌های واردشده تولید می‌شود. صحت میدانی، احجام، نقشه‌ها و انطباق مقررات را تأیید نمی‌کند.</div>
+<div class="field" style="margin:14px 0"><label><input id="use_ai" type="checkbox" style="width:auto"> بازنویسی اختیاری با هوش مصنوعی (ارسال اطلاعات این گزارش به ارائه‌دهنده تنظیم‌شده)</label><span class="hint">در حالت پیش‌فرض خاموش است. خروجی AI باید از نظر اعداد و واقعیت‌های کارگاه بازبینی شود.</span></div>\n<div class="notice">گزارش فقط بر اساس داده‌های واردشده تولید می‌شود. صحت میدانی، احجام، نقشه‌ها و انطباق مقررات را تأیید نمی‌کند.</div>
 <div class="actions"><button class="btn primary" id="generate" type="submit">تولید گزارش</button><button class="btn secondary" type="reset">پاک کردن فرم</button></div>
 <div id="status" role="status" aria-live="polite"></div>
 </form>
@@ -256,6 +258,18 @@ async def get_daily_report(request: Request) -> Response:
     return _response_headers(JSONResponse({"ok": True, "report": record}))
 
 
+async def ai_status(_: Request) -> Response:
+    configured = bool(
+        settings.provider_base_url and settings.provider_api_key and settings.provider_model
+    )
+    return _response_headers(JSONResponse({
+        "ok": True,
+        "configured": configured,
+        "mode": "openai_compatible" if configured else "deterministic_only",
+        "model": settings.provider_model if configured else None,
+    }))
+
+
 async def health(_: Request) -> Response:
     return _response_headers(JSONResponse({"ok": True, "service": "mehr-site-report-local"}))
 
@@ -263,7 +277,7 @@ async def health(_: Request) -> Response:
 app = Starlette(routes=[
     Route("/", index, methods=["GET"]),
     Route("/api/reports/daily", create_daily_report, methods=["POST"]),\n    Route("/api/reports/daily", list_daily_reports, methods=["GET"]),\n    Route("/api/reports/daily/{report_id:str}", get_daily_report, methods=["GET"]),
-    Route("/health", health, methods=["GET"]),
+    Route("/health", health, methods=["GET"]),\n    Route("/api/ai/status", ai_status, methods=["GET"]),
 ])
 
 
