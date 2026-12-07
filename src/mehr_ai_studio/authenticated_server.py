@@ -25,6 +25,8 @@ from .connectors import (
     smoke_test_adapter,
 )
 from .core import assess_text, build_content_brief
+from .image_pipeline import ImagePipelineError
+from .image_runtime import build_image_manager
 from .oidc import OIDCJWTTokenVerifier
 from .provider import ProviderError, ProviderNotConfigured, generate_text
 from .store import StudioStore
@@ -413,19 +415,61 @@ def build_authenticated_server(
             "response": probe["response"],
         }
 
+
+    @mcp.tool()
+    def image_credit_balance() -> dict:
+        """Read image credits only for the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        return build_image_manager(tenant_id).credit_balance(tenant_id)
+
+    @mcp.tool()
+    def create_image_job(
+        catalog_model_id: str,
+        prompt: str,
+        idempotency_key: str,
+    ) -> dict:
+        """Explicitly create and execute one paid image job in the caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        try:
+            job = manager.create_job(
+                tenant_id=tenant_id,
+                catalog_model_id=catalog_model_id,
+                prompt=prompt,
+                idempotency_key=idempotency_key,
+            )
+            result = manager.execute_job(tenant_id, job["job_id"])
+            return {
+                "job": result,
+                "assets": manager.list_assets(tenant_id) if result["status"] == "succeeded" else [],
+                "credit_balance": manager.credit_balance(tenant_id),
+            }
+        except ImagePipelineError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def read_image_job(job_id: str) -> dict:
+        """Read an image job only within the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        try:
+            return {"job": manager.get_job(tenant_id, job_id)}
+        except ImagePipelineError:
+            return {"found": False, "job_id": job_id}
+
+    @mcp.tool()
+    def list_image_assets(limit: int = 50) -> dict:
+        """List image assets only within the authenticated caller's tenant."""
+        tenant_id = current_request_tenant_id()
+        manager = build_image_manager(tenant_id)
+        return {"assets": manager.list_assets(tenant_id, limit=limit)}
+
     return mcp
 
 
 
-def build_oidc_authenticated_server_from_env(
-    *, store: StudioStore | None = None
-) -> FastMCP:
-    """Build an authenticated server from explicit OIDC environment settings.
-
-    Required variables: MEHR_OIDC_ISSUER_URL, MEHR_OIDC_JWKS_URL,
-    MEHR_OIDC_AUDIENCE, and MEHR_MCP_RESOURCE_URL. This function never starts
-    a listener; deployment code must choose and secure its HTTP hosting layer.
-    """
+def build_oidc_auth_components_from_env() -> tuple[OIDCJWTTokenVerifier, AuthSettings]:
+    """Create the shared OIDC verifier and SDK auth settings from environment."""
     import os
 
     issuer_url = os.getenv("MEHR_OIDC_ISSUER_URL", "").strip()
@@ -436,7 +480,6 @@ def build_oidc_authenticated_server_from_env(
         "MEHR_OIDC_REQUIRED_SCOPES", "studio:access"
     ).split()
     tenant_claim = os.getenv("MEHR_OIDC_TENANT_CLAIM", "tenant_id").strip()
-
     missing = [
         name
         for name, value in (
@@ -449,7 +492,6 @@ def build_oidc_authenticated_server_from_env(
     ]
     if missing:
         raise ValueError("Missing OIDC configuration: " + ", ".join(missing))
-
     verifier = OIDCJWTTokenVerifier(
         issuer_url=issuer_url,
         jwks_url=jwks_url,
@@ -464,6 +506,14 @@ def build_oidc_authenticated_server_from_env(
         required_scopes=required_scopes,
         validate_token_resource=True,
     )
+    return verifier, auth_settings
+
+
+def build_oidc_authenticated_server_from_env(
+    *, store: StudioStore | None = None
+) -> FastMCP:
+    """Build the authenticated MCP server without starting a listener."""
+    verifier, auth_settings = build_oidc_auth_components_from_env()
     return build_authenticated_server(
         token_verifier=verifier,
         auth_settings=auth_settings,
