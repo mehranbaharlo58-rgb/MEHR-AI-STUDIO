@@ -1,6 +1,7 @@
 """Tests for the local Persian construction report browser app."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
@@ -211,9 +212,11 @@ def test_ai_rewrite_uses_existing_compatible_provider_and_persists_result(client
 
 
 def test_ai_status_does_not_expose_provider_secret(client, monkeypatch):
-    monkeypatch.setattr(site_app.settings, "provider_base_url", "http://localhost:11434/v1")
-    monkeypatch.setattr(site_app.settings, "provider_api_key", "private-test-key")
-    monkeypatch.setattr(site_app.settings, "provider_model", "local-model")
+    monkeypatch.setattr(site_app, "settings", SimpleNamespace(
+        provider_base_url="http://localhost:11434/v1",
+        provider_api_key="private-test-key",
+        provider_model="local-model",
+    ))
     response = client.get("/api/ai/status")
     assert response.status_code == 200
     assert response.json() == {
