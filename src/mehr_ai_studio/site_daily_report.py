@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 
 _TEXT_LIMITS = {
+    "report_date": 10,
     "project_name": 200,
     "site_location": 200,
     "supervisor": 160,
