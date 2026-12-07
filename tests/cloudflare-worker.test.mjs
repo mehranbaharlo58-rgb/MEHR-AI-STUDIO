@@ -2,6 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../cloudflare/worker.mjs";
 
+import { readFileSync } from "node:fs";
+
+test("preview configuration keeps the AI binding and preview vars explicit", () => {
+  const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  assert.equal(config.previews?.vars?.ALLOWED_ORIGIN, config.vars?.ALLOWED_ORIGIN);
+  assert.equal(config.previews?.vars?.AI_MODEL, config.vars?.AI_MODEL);
+  assert.equal(config.previews?.ai?.binding, config.ai?.binding);
+});
+
+
 const calls = [];
 const env = {
   ALLOWED_ORIGIN: "https://mehranbaharlo58-rgb.github.io",

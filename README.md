@@ -37,7 +37,7 @@ pytest -q
 python -m build
 ```
 
-Run the MCP server with `python -m mehr_ai_studio` or the installed `mehr-ai-studio` command. It uses stdio by default.
+Run the MCP server with `python -m mehr_ai_studio` or the installed `mehr-ai-studio` command. It uses stdio by default.\n\n### Local DWG workspace and token-free AI\nInstall Ollama locally and pull at least one chat model (for example, `ollama pull qwen2.5:7b`). Start Ollama, then from the repository root run `pip install -e .` and `mehr-ai-studio-local`. Open `http://127.0.0.1:8765/` and enter the DWG workspace. The local API discovers installed Ollama models automatically; set `MEHR_LOCAL_AI_MODEL` to pin one. No API token is used or required. The server binds to loopback only and refuses public network binding. This path answers from the prompt and the workspace's basic record-count/selection metadata; it does not yet provide verified CAD geometry reasoning, OCS/WCS transforms, nested INSERT expansion, or BOQ. If Ollama is unavailable or no model is installed, the UI reports that state rather than fabricating an answer.\n\nEnvironment options: `MEHR_LOCAL_AI_BASE_URL` (loopback Ollama URL, default `http://127.0.0.1:11434`), `MEHR_LOCAL_AI_MODEL` (optional installed model name), `MEHR_LOCAL_PORT` (default `8765`), and `MEHR_UI_DIR` (optional UI directory override).
 
 For installation from the tested GitHub Actions wheel artifact and local MCP setup, see [Local MVP Quick Start](docs/LOCAL-MVP-QUICKSTART.md).
 
