@@ -169,7 +169,10 @@ def test_history_api_rejects_invalid_limit(client):
 
 
 
-def test_ai_rewrite_requires_explicit_provider_configuration(client):
+def test_ai_rewrite_requires_explicit_provider_configuration(client, monkeypatch):
+    monkeypatch.setattr(site_app, "settings", SimpleNamespace(
+        provider_base_url="", provider_api_key="", provider_model=""
+    ))
     response = client.post(
         "/api/reports/daily",
         json={
