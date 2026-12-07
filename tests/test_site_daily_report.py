@@ -86,3 +86,60 @@ def test_empty_optional_sections_are_explicit():
     )
     assert "ثبت نشده" in result["markdown"]
     assert "موردی گزارش نشده" in result["markdown"]
+
+
+@pytest.mark.parametrize(
+    ("field", "limit"),
+    [
+        ("project_name", 200),
+        ("site_location", 200),
+        ("supervisor", 160),
+        ("weather", 160),
+        ("notes", 4000),
+    ],
+)
+def test_rejects_text_fields_over_documented_limits(field, limit):
+    payload = {
+        "project_name": "پروژه",
+        "report_date": "2026-12-04",
+        "site_location": "گرگان",
+        "supervisor": "ناظر",
+        "work_items": ["فعالیت"],
+    }
+    payload[field] = "x" * (limit + 1)
+    with pytest.raises(ValueError, match="at most"):
+        generate_site_daily_report(**payload)
+
+
+def test_rejects_list_item_over_500_characters():
+    with pytest.raises(ValueError, match="items must be at most"):
+        generate_site_daily_report(
+            project_name="پروژه",
+            report_date="2026-12-04",
+            site_location="گرگان",
+            supervisor="ناظر",
+            work_items=["x" * 501],
+        )
+
+
+def test_rejects_more_than_100_list_items():
+    with pytest.raises(ValueError, match="at most 100 items"):
+        generate_site_daily_report(
+            project_name="پروژه",
+            report_date="2026-12-04",
+            site_location="گرگان",
+            supervisor="ناظر",
+            work_items=["فعالیت"] * 101,
+        )
+
+
+@pytest.mark.parametrize("date_value", ["20261204", "2026-W49-1", "2026-12-4"])
+def test_requires_exact_iso_calendar_date_format(date_value):
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        generate_site_daily_report(
+            project_name="پروژه",
+            report_date=date_value,
+            site_location="گرگان",
+            supervisor="ناظر",
+            work_items=["فعالیت"],
+        )
