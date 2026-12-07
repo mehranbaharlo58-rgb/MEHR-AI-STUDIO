@@ -52,9 +52,13 @@ def test_http_main_rejects_invalid_port_before_starting_server(monkeypatch):
 def test_create_app_wraps_mcp_with_exact_cors_allowlist(monkeypatch):
     from starlette.middleware.cors import CORSMiddleware
 
+    async def asgi_app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
     class FakeServer:
         def streamable_http_app(self):
-            return "asgi-app"
+            return asgi_app
 
     monkeypatch.setattr(
         http_server,
@@ -73,9 +77,20 @@ def test_create_app_wraps_mcp_with_exact_cors_allowlist(monkeypatch):
         "https://studio.example.test",
         "https://preview.example.test",
     ]
-    assert app.allow_credentials is False
     assert "authorization" in app.allow_headers
     assert "mcp-session-id" in app.allow_headers
+
+    from starlette.testclient import TestClient
+
+    response = TestClient(app).options(
+        "/",
+        headers={
+            "Origin": "https://studio.example.test",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 200
+    assert "access-control-allow-credentials" not in response.headers
 
 
 def test_create_app_rejects_wildcard_cors_origin(monkeypatch):

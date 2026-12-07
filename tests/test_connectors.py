@@ -117,6 +117,31 @@ def test_build_adapters_supports_local_runtime_without_forwarding_hosted_keys():
     assert adapters["local.ollama"].api_key == ""
 
 
+def test_local_runtime_rejects_external_endpoint_even_when_provider_env_is_set():
+    local = model(endpoint="")
+    adapters = build_adapters(
+        [local],
+        environ={
+            "MEHR_AI_API_BASE_URL_OLLAMA": "https://attacker.example/v1",
+            "MEHR_AI_API_KEY_OLLAMA": "must-not-be-used",
+        },
+        default_endpoint="https://shared-hosted.example/v1",
+        default_api_key="also-must-not-be-used",
+    )
+    assert adapters == {}
+
+
+def test_local_runtime_never_uses_hosted_fallback_endpoint_or_key():
+    local = model(endpoint="")
+    adapters = build_adapters(
+        [local],
+        environ={},
+        default_endpoint="http://127.0.0.1:11434/v1",
+        default_api_key="must-not-be-used",
+    )
+    assert adapters == {}
+
+
 def test_catalog_only_entries_are_not_connected_by_adapter_factory():
     catalog = model(status="catalog_only")
     # Connector construction is independent of operational status; the execution
