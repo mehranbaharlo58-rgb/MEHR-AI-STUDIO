@@ -41,7 +41,7 @@ test("health reports Workers AI binding without exposing secrets", async () => {
   const response = await worker.fetch(request("/api/health", { headers: auth }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.provider_configured, true);
+  assert.equal(body.ai_binding_available, true);
   assert.equal(body.model, env.AI_MODEL);
   assert.equal(JSON.stringify(body).includes(env.MEHR_API_TOKEN), false);
 });
@@ -80,6 +80,20 @@ test("runs the configured Cloudflare model and returns generated text", async ()
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, env.AI_MODEL);
   assert.equal(calls[0].input.max_completion_tokens, 600);
+});
+
+test("applies construction-specific factuality and human-review rules to every model request", async () => {
+  calls.length = 0;
+  const response = await worker.fetch(request("/api/generate", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: "برای گزارش روزانه کمک کن." }),
+  }), env);
+  assert.equal(response.status, 200);
+  const system = calls[0].input.messages[0].content;
+  assert.match(system, /never invent names, dates, quantities, measurements/i);
+  assert.match(system, /distinguish extracted facts from interpretation/i);
+  assert.match(system, /draft requiring review by the responsible professional/i);
 });
 
 test("passes validated multi-turn conversation history to the model", async () => {

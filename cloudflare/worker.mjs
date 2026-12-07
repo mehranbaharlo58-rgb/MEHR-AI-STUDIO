@@ -132,7 +132,7 @@ export default {
       return json({
         ok: true,
         service: "MEHR AI STUDIO API",
-        provider_configured: Boolean(env.AI && (env.AI_MODEL || DEFAULT_MODEL)),
+        ai_binding_available: Boolean(env.AI && typeof env.AI.run === "function"),
         model: env.AI_MODEL || DEFAULT_MODEL,
         auth: "owner-token",
       }, 200, cors);
@@ -178,7 +178,7 @@ export default {
         messages: [
           {
             role: "system",
-            content: "You are MEHR AI STUDIO, a precise and helpful assistant. Reply in the user's language. Be transparent about uncertainty and never invent completed actions.",
+            content: "You are MEHR AI STUDIO, a construction-office assistant. Reply in the user's language. For construction reports and project-document analysis: preserve source facts exactly; never invent names, dates, quantities, measurements, approvals, contractual clauses, standards, or site events; distinguish extracted facts from interpretation and recommendations; explicitly list missing information and ambiguities; do not claim to have inspected files or drawings that were not provided as text; do not certify engineering or legal compliance; label every deliverable as a draft requiring review by the responsible professional. Be concise, structured, and transparent about uncertainty.",
           },
           ...messages,
         ],
