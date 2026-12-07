@@ -12,6 +12,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from .site_daily_report import generate_site_daily_report
+from .site_report_history import SiteReportHistory
 
 MAX_REQUEST_BYTES = 64 * 1024
 
@@ -187,7 +188,48 @@ async def create_daily_report(request: Request) -> Response:
             {"ok": False, "error": "validation_error", "message": str(exc)},
             status_code=HTTPStatus.BAD_REQUEST,
         ))
+    try:
+        saved = SiteReportHistory().save(result, payload)
+    except (OSError, sqlite3.Error, ValueError):
+        return _response_headers(JSONResponse(
+            {"ok": False, "error": "persistence_error",
+             "message": "گزارش تولید شد اما ذخیره‌سازی محلی انجام نشد."},
+            status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
+        ))
+    result["history"] = saved
     return _response_headers(JSONResponse(result))
+
+
+async def list_daily_reports(request: Request) -> Response:
+    raw_limit = request.query_params.get("limit", "20")
+    try:
+        limit = int(raw_limit)
+        reports = SiteReportHistory().list_recent(limit)
+    except (ValueError, OSError, sqlite3.Error):
+        return _response_headers(JSONResponse(
+            {"ok": False, "error": "invalid_history_request",
+             "message": "درخواست سوابق معتبر نیست."},
+            status_code=HTTPStatus.BAD_REQUEST,
+        ))
+    return _response_headers(JSONResponse({"ok": True, "reports": reports}))
+
+
+async def get_daily_report(request: Request) -> Response:
+    try:
+        record = SiteReportHistory().get(request.path_params["report_id"])
+    except (OSError, sqlite3.Error):
+        return _response_headers(JSONResponse(
+            {"ok": False, "error": "history_unavailable",
+             "message": "خواندن سوابق محلی ممکن نیست."},
+            status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
+        ))
+    if record is None:
+        return _response_headers(JSONResponse(
+            {"ok": False, "error": "report_not_found",
+             "message": "گزارش موردنظر پیدا نشد."},
+            status_code=HTTPStatus.NOT_FOUND,
+        ))
+    return _response_headers(JSONResponse({"ok": True, "report": record}))
 
 
 async def health(_: Request) -> Response:
@@ -196,7 +238,7 @@ async def health(_: Request) -> Response:
 
 app = Starlette(routes=[
     Route("/", index, methods=["GET"]),
-    Route("/api/reports/daily", create_daily_report, methods=["POST"]),
+    Route("/api/reports/daily", create_daily_report, methods=["POST"]),\n    Route("/api/reports/daily", list_daily_reports, methods=["GET"]),\n    Route("/api/reports/daily/{report_id:str}", get_daily_report, methods=["GET"]),
     Route("/health", health, methods=["GET"]),
 ])
 
