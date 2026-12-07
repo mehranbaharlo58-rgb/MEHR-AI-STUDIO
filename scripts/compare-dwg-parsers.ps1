@@ -14,7 +14,19 @@ if ([System.IO.Path]::GetExtension($dwg).ToLowerInvariant() -ne ".dwg") {
     throw "Input must be a .dwg file."
 }
 
-$dwgreadCommand = Get-Command "dwgread" -ErrorAction Stop
+# Prefer the explicit executable path used by native DWG intake. Fall back to PATH.
+$dwgreadPath = $env:MEHR_DWGREAD_BIN
+if ([string]::IsNullOrWhiteSpace($dwgreadPath)) {
+    $dwgreadCommand = Get-Command "dwgread" -ErrorAction Stop
+    $dwgreadPath = $dwgreadCommand.Source
+}
+else {
+    if (-not (Test-Path -LiteralPath $dwgreadPath -PathType Leaf)) {
+        throw "MEHR_DWGREAD_BIN does not point to an existing executable: $dwgreadPath"
+    }
+    $dwgreadPath = (Resolve-Path -LiteralPath $dwgreadPath).Path
+}
+
 $dotnetCommand = Get-Command "dotnet" -ErrorAction Stop
 
 $pythonCandidates = @(
@@ -95,7 +107,8 @@ try {
     }
 
     Write-Output "1/4 Exporting the stable DWG snapshot through LibreDWG..."
-    & $dwgreadCommand.Source --format JSON -o $libreJson $snapshotDwg
+    Write-Output "LibreDWG executable: $dwgreadPath"
+    & $dwgreadPath --format JSON -o $libreJson $snapshotDwg
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $libreJson -PathType Leaf)) {
         throw "LibreDWG export failed (exit code: $LASTEXITCODE)."
     }
