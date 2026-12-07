@@ -12,10 +12,10 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from .config import settings
+from .provider import ProviderError, ProviderNotConfigured, generate_text
 from .site_daily_report import generate_site_daily_report
 from .site_report_history import SiteReportHistory
-from .provider import ProviderError, ProviderNotConfigured, generate_text
-from .config import settings
 
 MAX_REQUEST_BYTES = 64 * 1024
 
