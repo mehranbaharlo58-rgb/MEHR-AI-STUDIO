@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 from http import HTTPStatus
 
 from starlette.applications import Starlette
@@ -82,6 +83,10 @@ form{margin-top:18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,
 <div class="actions"><button class="btn primary" id="copy" type="button">کپی گزارش</button><button class="btn secondary" id="download" type="button">ذخیره فایل متنی</button></div>
 <pre id="output"></pre>
 </section>
+<section class="panel" id="history-panel">
+<h2>سوابق گزارش‌های ذخیره‌شده</h2>
+<div id="history-list" aria-live="polite">در حال دریافت سوابق…</div>
+</section>
 </main>
 <script>
 const form=document.getElementById('report-form');
@@ -93,6 +98,24 @@ let latestReport='';
 const today=new Date();
 document.getElementById('report_date').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
 function value(id){return document.getElementById(id).value.trim()}
+async function loadHistory(){
+ const host=document.getElementById('history-list');
+ try{
+  const response=await fetch('/api/reports/daily?limit=20');const data=await response.json();
+  if(!response.ok)throw new Error(data.message||'خطا در دریافت سوابق');
+  host.replaceChildren();
+  if(!data.reports.length){host.textContent='هنوز گزارشی ذخیره نشده است.';return}
+  for(const item of data.reports){
+   const button=document.createElement('button');button.type='button';button.className='btn secondary';
+   button.style.margin='4px';button.textContent=item.report_date+' · '+item.project_name+' · '+item.site_location;
+   button.addEventListener('click',async()=>{
+    const detail=await fetch('/api/reports/daily/'+encodeURIComponent(item.report_id));const result=await detail.json();
+    if(!detail.ok){statusEl.textContent=result.message||'خطا در دریافت گزارش';return}
+    latestReport=result.report.markdown;output.textContent=latestReport;output.style.display='block';resultPanel.style.display='block';statusEl.textContent='گزارش ذخیره‌شده بارگذاری شد.';
+   });host.append(button);
+  }
+ }catch(error){host.textContent=error.message||'دریافت سوابق ممکن نشد.'}
+}
 function lines(id){return value(id).split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
 form.addEventListener('submit',async event=>{
  event.preventDefault();
@@ -105,7 +128,7 @@ form.addEventListener('submit',async event=>{
   const response=await fetch('/api/reports/daily',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||'خطا در تولید گزارش');
-  latestReport=data.markdown;output.textContent=latestReport;output.style.display='block';resultPanel.style.display='block';statusEl.textContent='گزارش با موفقیت تولید شد.';
+  latestReport=data.markdown;output.textContent=latestReport;output.style.display='block';resultPanel.style.display='block';statusEl.textContent='گزارش تولید و در سوابق محلی ذخیره شد.';loadHistory();
  }catch(error){statusEl.textContent=error.message||'ارتباط با سرویس برقرار نشد.'}
  finally{button.disabled=false}
 });
@@ -118,6 +141,7 @@ document.getElementById('download').addEventListener('click',()=>{
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='mehr-site-daily-report.md';a.click();URL.revokeObjectURL(url);
 });
 form.addEventListener('reset',()=>{resultPanel.style.display='none';latestReport='';statusEl.textContent='فرم پاک شد.'});
+loadHistory();
 </script>
 </body>
 </html>"""
