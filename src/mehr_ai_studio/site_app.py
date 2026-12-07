@@ -199,7 +199,7 @@ async def create_daily_report(request: Request) -> Response:
     allowed = {
         "project_name", "report_date", "site_location", "supervisor", "work_items",
         "workforce", "equipment", "materials", "weather", "safety_observations",
-        "incidents", "delays", "next_day_plan", "notes",
+        "incidents", "delays", "next_day_plan", "notes", "use_ai",
     }
     unknown = set(payload) - allowed
     if unknown:
@@ -207,13 +207,48 @@ async def create_daily_report(request: Request) -> Response:
             {"ok": False, "error": "unknown_fields", "message": "فیلدهای ناشناخته در درخواست وجود دارد."},
             status_code=HTTPStatus.BAD_REQUEST,
         ))
+    use_ai = payload.get("use_ai", False)
+    if not isinstance(use_ai, bool):
+        return _response_headers(JSONResponse(
+            {"ok": False, "error": "validation_error", "message": "use_ai must be a boolean"},
+            status_code=HTTPStatus.BAD_REQUEST,
+        ))
+    report_payload = {key: value for key, value in payload.items() if key != "use_ai"}
     try:
-        result = generate_site_daily_report(**payload)
+        result = generate_site_daily_report(**report_payload)
     except (TypeError, ValueError) as exc:
         return _response_headers(JSONResponse(
             {"ok": False, "error": "validation_error", "message": str(exc)},
             status_code=HTTPStatus.BAD_REQUEST,
         ))
+    if use_ai:
+        try:
+            ai_result = generate_text(
+                prompt=(
+                    "بازنویسی حرفه‌ای گزارش روزانه کارگاه به فارسی. فقط متن داده‌شده را روان "
+                    "کن؛ هیچ عدد، نام، فعالیت، تاریخ، مقدار یا واقعیتی را اضافه، حذف یا تغییر "
+                    "نده. اگر داده‌ای مبهم است، بدون حدس حفظ کن. خروجی فقط Markdown باشد.\n\n"
+                    + result["markdown"]
+                ),
+                system="تو ویراستار فنی گزارش‌های کارگاهی هستی. هیچ واقعیتی را جعل یا استنتاج نکن.",
+            )
+            result["markdown"] = ai_result["text"]
+            result["generation_mode"] = "ai_rewritten"
+            result["provider_model"] = ai_result.get("model")
+        except ProviderNotConfigured:
+            return _response_headers(JSONResponse(
+                {"ok": False, "error": "provider_not_configured",
+                 "message": "ارائه‌دهنده هوش مصنوعی تنظیم نشده است."},
+                status_code=HTTPStatus.SERVICE_UNAVAILABLE,
+            ))
+        except ProviderError:
+            return _response_headers(JSONResponse(
+                {"ok": False, "error": "provider_error",
+                 "message": "ارتباط با ارائه‌دهنده هوش مصنوعی ناموفق بود."},
+                status_code=HTTPStatus.BAD_GATEWAY,
+            ))
+    else:
+        result["generation_mode"] = "deterministic"
     try:
         saved = SiteReportHistory().save(result, payload)
     except (OSError, sqlite3.Error, ValueError):
