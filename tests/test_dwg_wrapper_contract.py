@@ -12,7 +12,7 @@ def test_cross_parser_wrapper_uses_one_snapshot_for_both_parsers() -> None:
     libre_calls = [
         line.strip()
         for line in lines
-        if "$dwgreadCommand.Source --format JSON" in line
+        if "& $dwgreadPath --format JSON" in line
     ]
     acadsharp_calls = [
         line.strip()
@@ -24,3 +24,6 @@ def test_cross_parser_wrapper_uses_one_snapshot_for_both_parsers() -> None:
     assert len(acadsharp_calls) == 1
     assert libre_calls[0].endswith("$snapshotDwg")
     assert acadsharp_calls[0].endswith("$snapshotDwg")
+    assert any("$env:MEHR_DWGREAD_BIN" in line for line in lines)
+    assert any('Get-Command "dwgread"' in line for line in lines)
+    assert any("does not point to an existing executable" in line for line in lines)
