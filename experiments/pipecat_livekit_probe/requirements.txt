@@ -1,0 +1,1 @@
+pipecat-ai[livekit]>=1.2,<2

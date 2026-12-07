@@ -1,0 +1,38 @@
+name: Pipecat LiveKit probe
+
+on:
+  push:
+    branches: [feat/pipecat-livekit-spike]
+    paths:
+      - "experiments/pipecat_livekit_probe/**"
+      - ".github/workflows/pipecat-livekit-probe.yml"
+      - "tests/test_pipecat_livekit_probe.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - "experiments/pipecat_livekit_probe/**"
+      - ".github/workflows/pipecat-livekit-probe.yml"
+      - "tests/test_pipecat_livekit_probe.py"
+
+permissions:
+  contents: read
+
+jobs:
+  import-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install isolated Pipecat LiveKit dependency
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r experiments/pipecat_livekit_probe/requirements.txt
+      - name: Compile experiment
+        run: python -m compileall -q experiments/pipecat_livekit_probe
+      - name: Verify Pipecat and LiveKit runtime imports
+        run: |
+          python -c "from pipecat.pipeline.pipeline import Pipeline; from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy; from pipecat.processors.frame_processor import FrameDirection, FrameProcessor; from pipecat.transports.livekit.transport import LiveKitParams, LiveKitTransport; from pipecat.workers.runner import WorkerRunner; from experiments.pipecat_livekit_probe.runner import MediaFrameCounter; print('Pipecat LiveKit probe imports OK')"
