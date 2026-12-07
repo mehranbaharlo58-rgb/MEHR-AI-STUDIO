@@ -4,17 +4,17 @@ MEHR AI STUDIO 0.4.1 is currently distributed as a GitHub Actions artifact, not 
 
 ## 1. Download the tested package
 
-1. Open the [successful CI run for the current PR head](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/45021476184).
+1. Open the [successful CI run for the validated executable commit](https://github.com/mehranbaharlo58-rgb/MEHR-AI-STUDIO/actions/runs/47774728094).
 2. Download the `mehr-ai-studio-distributions` artifact and extract the ZIP.
 3. Use the `.whl` file inside the extracted folder.
 
 Verified artifact metadata:
-- Artifact ID: `14754111037`
-- SHA-256: `a4ffb9b3271bef30454fae52a3eaaf7311dc26549cd955d5cdbff4f5332c1f23`
-- CI run: `45021476184` (run #257)
-- CI commit: `ae8aedc25058d8dc6b94fc24fd9fb64f94338b43`
-- Size: 58,203 bytes
-- Expires: `2026-12-06 12:17:35 UTC`
+- Artifact ID: `16039128184`
+- SHA-256: `a3296fe11afdb635fd50014e8ab164a8683aaf6061bc5dcedf5cbbfa42b50461`
+- CI run: `47774728094` (run #3088)
+- CI commit: `97c5741361de297f43a07fc0ba894257fdea9f3c`
+- Size: 124,134 bytes
+- Expires: `2026-12-21 07:48:00 UTC`
 
 After downloading the ZIP, verify its integrity before extracting:
 
@@ -26,7 +26,7 @@ Get-FileHash .\\mehr-ai-studio-distributions.zip -Algorithm SHA256
 sha256sum mehr-ai-studio-distributions.zip
 ```
 
-The computed hash must match the SHA-256 value above.
+The computed hash must match the SHA-256 value above. This is the artifact archive digest reported by GitHub for the current run.
 
 ## 2. Install
 
@@ -61,6 +61,16 @@ mehr-ai-studio
 ```
 
 The server uses MCP over stdio. Do not run it in a terminal and expect a chat interface; configure your MCP-compatible client to launch this command as a local stdio server. The exact client configuration format depends on the client.
+
+## 3A. Open the Persian construction report browser UI
+
+For the local construction daily-report MVP, start the browser interface in a second terminal:
+
+```bash
+mehr-ai-studio-site
+```
+
+Open `http://127.0.0.1:8765` on the same computer. This is a local-only, single-user interface. It does not expose a public or LAN service. You can generate a Persian daily report, copy it, save it as Markdown, and reopen recent reports from local SQLite history. The database defaults to `~/.mehr-ai-studio/site-reports.sqlite3`; set `MEHR_SITE_REPORT_DB` before launch to override the path. PDF export is not included.
 
 ### MCP client configuration template
 
@@ -113,7 +123,7 @@ Set these environment variables in the environment inherited by the MCP client:
 - `AI_BASE_URL`: OpenAI-compatible API base URL, normally ending in `/v1`.
 - `AI_API_KEY`: provider API key.
 - `AI_MODEL`: model identifier.
-- `AI_TIMEOUT_SECONDS`: optional request timeout; default is 45 seconds.
+- `AI_TIMEOUT_SECONDS`: optional request timeout; default is 45 seconds.\n\nIn the browser UI, AI rewriting is an explicit opt-in checkbox and is off by default. When selected, the report text is sent to the configured provider using the existing OpenAI-compatible adapter. The provider may be local (for example, an OpenAI-compatible local runtime) or remote. Review AI-rewritten output for factual accuracy; deterministic formatting remains the default. The `/api/ai/status` endpoint reports whether provider settings are present without returning the API key.
 
 Optional retry controls:
 - `AI_MAX_ATTEMPTS`: 1–5; default 3.
@@ -123,7 +133,7 @@ Without provider credentials, local storage, brief creation, and structural asse
 
 ## Scope and limitations
 
-- Local, single-user MCP server; no hosted service or browser-based studio UI is included.
+- The MCP server is local and single-user. A local Persian browser interface is included for daily reports with local SQLite history; no hosted service or public browser studio is included.
 - SQLite data is stored locally and is not encrypted at rest by this application.
 - Structural assessment does not fact-check, verify originality, or establish legal compliance.
 - A configured external provider receives prompts and any context sent with them.
