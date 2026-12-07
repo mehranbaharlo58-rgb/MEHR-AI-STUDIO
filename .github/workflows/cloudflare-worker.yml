@@ -4,15 +4,25 @@ on:
     paths:
       - "cloudflare/**"
       - "tests/cloudflare-worker.test.mjs"
+      - "tests/d1-gateway.test.mjs"
+      - "tests/d1-local-smoke.sql"
+      - "tests/d1-legacy-staging-setup.sql"
+      - "tests/d1-worker-integration.mjs"
       - "tests/ui-script.test.mjs"
       - "ui/**"
       - "wrangler.jsonc"
+      - "wrangler.d1-staging.jsonc"
       - ".github/workflows/cloudflare-worker.yml"
   pull_request:
     paths:
       - "cloudflare/**"
       - "tests/cloudflare-worker.test.mjs"
+      - "tests/d1-gateway.test.mjs"
+      - "tests/d1-local-smoke.sql"
+      - "tests/d1-legacy-staging-setup.sql"
+      - "tests/d1-worker-integration.mjs"
       - "wrangler.jsonc"
+      - "wrangler.d1-staging.jsonc"
       - ".github/workflows/cloudflare-worker.yml"
   workflow_dispatch:
 
@@ -23,8 +33,54 @@ jobs:
   worker-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: node --test tests/cloudflare-worker.test.mjs tests/ui-script.test.mjs
+      - name: Pin and verify Wrangler CLI
+        run: |
+          npx --yes wrangler@4.170.0 --version
+      - name: Validate isolated staging Worker config without deploying
+        run: |
+          npx --yes wrangler@4.170.0 deploy --dry-run --config wrangler.d1-staging.jsonc --env staging
+      - name: Reproduce the existing staging tenant schema before migrations
+        run: |
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --file tests/d1-legacy-staging-setup.sql
+      - name: Apply D1 migrations to an ephemeral local database
+        run: |
+          npx --yes wrangler@4.170.0 d1 migrations apply mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging
+      - name: Verify all local D1 migrations are applied
+        run: |
+          npx --yes wrangler@4.170.0 d1 migrations list mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging
+      - name: Exercise local D1 credit-accounting triggers
+        run: |
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --file tests/d1-local-smoke.sql
+          RESULT=$(npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "SELECT CASE WHEN (SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('image_credit_accounts','image_credit_ledger','image_jobs','image_assets','hoosha_media_jobs','workflow_spend_reservations','tenant_request_nonces'))=7 AND (SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_image_credit_grant_applies_account','trg_image_job_success_settles_credits','trg_image_job_preprovider_failure_releases_credits'))=3 THEN 'd1_v2_schema_ok' ELSE 'd1_v2_schema_missing' END AS result;")
+          echo "$RESULT"
+          grep -q "d1_v2_schema_ok" <<< "$RESULT"
+          RESULT=$(npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "SELECT CASE WHEN (SELECT available FROM image_credit_accounts WHERE tenant_id='ci-d1-smoke')=6 AND (SELECT reserved FROM image_credit_accounts WHERE tenant_id='ci-d1-smoke')=0 AND (SELECT status FROM image_jobs WHERE job_id='ci-job-success')='succeeded' AND (SELECT status FROM image_jobs WHERE job_id='ci-job-failure')='failed' AND (SELECT count(*) FROM image_credit_ledger WHERE tenant_id='ci-d1-smoke' AND event_type='settle')=1 AND (SELECT count(*) FROM image_credit_ledger WHERE tenant_id='ci-d1-smoke' AND event_type='release')=1 THEN 'd1_credit_triggers_ok' ELSE 'd1_credit_triggers_failed' END AS result;")
+          echo "$RESULT"
+          grep -q "d1_credit_triggers_ok" <<< "$RESULT"
+      - name: Run real local Worker and D1 integration suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > .dev.vars.staging <<'VARS'
+          GATEWAY_TOKEN=ci-gateway-token-0123456789-abcdefghijklmnop
+          TENANT_SIGNING_SECRET=ci-tenant-signing-secret-0123456789-abcdefghijklmnop
+          OWNER_TOKEN=ci-owner-token-0123456789-abcdefghijklmnop
+          VARS
+          export GATEWAY_TOKEN=ci-gateway-token-0123456789-abcdefghijklmnop
+          export TENANT_SIGNING_SECRET=ci-tenant-signing-secret-0123456789-abcdefghijklmnop
+          export OWNER_TOKEN=ci-owner-token-0123456789-abcdefghijklmnop
+          cleanup() {
+            if [[ -f /tmp/mehr-d1-worker.pid ]]; then kill "$(cat /tmp/mehr-d1-worker.pid)" 2>/dev/null || true; fi
+            rm -f .dev.vars.staging
+          }
+          trap cleanup EXIT
+          npx --yes wrangler@4.170.0 d1 execute mehr-ai-studio-staging-isolated --local --persist-to .wrangler/d1-ci --config wrangler.d1-staging.jsonc --env staging --command "INSERT INTO tenants(tenant_id,label,status) VALUES ('ci-tenant-a','CI tenant A','active'),('ci-tenant-b','CI tenant B','active'),('ci-tenant-concurrency','CI concurrency tenant','active'),('ci-tenant-image-failure','CI image failure tenant','active');"
+          npx --yes wrangler@4.170.0 dev --local --config wrangler.d1-staging.jsonc --env staging --ip 127.0.0.1 --port 8787 --persist-to .wrangler/d1-ci > /tmp/mehr-d1-worker.log 2>&1 &
+          echo $! > /tmp/mehr-d1-worker.pid
+          node tests/d1-worker-integration.mjs || { cat /tmp/mehr-d1-worker.log; exit 1; }
+      - run: node --check cloudflare/d1-gateway.mjs
+      - run: node --test tests/cloudflare-worker.test.mjs tests/d1-gateway.test.mjs tests/ui-script.test.mjs
