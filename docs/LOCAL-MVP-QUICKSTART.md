@@ -70,7 +70,7 @@ For the local construction daily-report MVP, start the browser interface in a se
 mehr-ai-studio-site
 ```
 
-Open `http://127.0.0.1:8765` on the same computer. This is a local-only, single-user interface. It does not expose a public or LAN service. You can generate a Persian daily report, copy it, or save it as Markdown. It does not yet save report history or create PDF files.
+Open `http://127.0.0.1:8765` on the same computer. This is a local-only, single-user interface. It does not expose a public or LAN service. You can generate a Persian daily report, copy it, save it as Markdown, and reopen recent reports from local SQLite history. The database defaults to `~/.mehr-ai-studio/site-reports.sqlite3`; set `MEHR_SITE_REPORT_DB` before launch to override the path. PDF export is not included.
 
 ### MCP client configuration template
 
@@ -123,7 +123,7 @@ Set these environment variables in the environment inherited by the MCP client:
 - `AI_BASE_URL`: OpenAI-compatible API base URL, normally ending in `/v1`.
 - `AI_API_KEY`: provider API key.
 - `AI_MODEL`: model identifier.
-- `AI_TIMEOUT_SECONDS`: optional request timeout; default is 45 seconds.
+- `AI_TIMEOUT_SECONDS`: optional request timeout; default is 45 seconds.\n\nIn the browser UI, AI rewriting is an explicit opt-in checkbox and is off by default. When selected, the report text is sent to the configured provider using the existing OpenAI-compatible adapter. The provider may be local (for example, an OpenAI-compatible local runtime) or remote. Review AI-rewritten output for factual accuracy; deterministic formatting remains the default. The `/api/ai/status` endpoint reports whether provider settings are present without returning the API key.
 
 Optional retry controls:
 - `AI_MAX_ATTEMPTS`: 1–5; default 3.
