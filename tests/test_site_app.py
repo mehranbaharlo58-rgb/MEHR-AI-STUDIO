@@ -165,3 +165,59 @@ def test_history_api_rejects_invalid_limit(client):
     response = client.get("/api/reports/daily?limit=0")
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_history_request"
+
+
+
+def test_ai_rewrite_requires_explicit_provider_configuration(client):
+    response = client.post(
+        "/api/reports/daily",
+        json={
+            "project_name": "پروژه",
+            "report_date": "2026-12-06",
+            "site_location": "گرگان",
+            "supervisor": "ناظر",
+            "work_items": ["اجرای فونداسیون"],
+            "use_ai": True,
+        },
+    )
+    assert response.status_code == 503
+    assert response.json()["error"] == "provider_not_configured"
+
+
+def test_ai_rewrite_uses_existing_compatible_provider_and_persists_result(client, monkeypatch):
+    monkeypatch.setattr(
+        site_app,
+        "generate_text",
+        lambda prompt, system: {"text": "# گزارش بازنویسی‌شده", "model": "mock-model"},
+    )
+    response = client.post(
+        "/api/reports/daily",
+        json={
+            "project_name": "پروژه",
+            "report_date": "2026-12-06",
+            "site_location": "گرگان",
+            "supervisor": "ناظر",
+            "work_items": ["اجرای فونداسیون"],
+            "use_ai": True,
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["generation_mode"] == "ai_rewritten"
+    assert result["provider_model"] == "mock-model"
+    assert result["markdown"] == "# گزارش بازنویسی‌شده"
+    detail = client.get(f"/api/reports/daily/{result['history']['report_id']}")
+    assert detail.json()["report"]["markdown"] == "# گزارش بازنویسی‌شده"
+
+
+def test_ai_status_does_not_expose_provider_secret(client, monkeypatch):
+    monkeypatch.setattr(site_app.settings, "provider_base_url", "http://localhost:11434/v1")
+    monkeypatch.setattr(site_app.settings, "provider_api_key", "private-test-key")
+    monkeypatch.setattr(site_app.settings, "provider_model", "local-model")
+    response = client.get("/api/ai/status")
+    assert response.status_code == 200
+    assert response.json() == {
+        "ok": True, "configured": True,
+        "mode": "openai_compatible", "model": "local-model",
+    }
+    assert "private-test-key" not in response.text
