@@ -3,8 +3,19 @@
 This module formats operator-supplied facts. It does not infer, verify, or
 certify site conditions, quantities, safety compliance, or legal compliance.
 """
+import re
 from datetime import date
 from typing import Any
+
+_TEXT_LIMITS = {
+    "project_name": 200,
+    "site_location": 200,
+    "supervisor": 160,
+    "weather": 160,
+    "notes": 4000,
+}
+_MAX_LIST_ITEMS = 100
+_MAX_LIST_ITEM_LENGTH = 500
 
 
 def _clean_text(value: str, field: str, *, required: bool = False) -> str:
@@ -13,15 +24,25 @@ def _clean_text(value: str, field: str, *, required: bool = False) -> str:
     cleaned = value.strip()
     if required and not cleaned:
         raise ValueError(f"{field} is required")
+    limit = _TEXT_LIMITS[field]
+    if len(cleaned) > limit:
+        raise ValueError(f"{field} must be at most {limit} characters")
     return cleaned
 
 
 def _clean_list(values: list[str], field: str) -> list[str]:
     if not isinstance(values, list):
         raise TypeError(f"{field} must be a list of strings")
+    if len(values) > _MAX_LIST_ITEMS:
+        raise ValueError(f"{field} must contain at most {_MAX_LIST_ITEMS} items")
     if any(not isinstance(item, str) for item in values):
         raise TypeError(f"{field} must contain only strings")
-    return [item.strip() for item in values if item.strip()]
+    cleaned = [item.strip() for item in values if item.strip()]
+    if any(len(item) > _MAX_LIST_ITEM_LENGTH for item in cleaned):
+        raise ValueError(
+            f"{field} items must be at most {_MAX_LIST_ITEM_LENGTH} characters"
+        )
+    return cleaned
 
 
 def generate_site_daily_report(
@@ -46,8 +67,11 @@ def generate_site_daily_report(
     supervisor = _clean_text(supervisor, "supervisor", required=True)
     weather = _clean_text(weather, "weather")
     notes = _clean_text(notes, "notes")
+    date_value = _clean_text(report_date, "report_date", required=True)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_value):
+        raise ValueError("report_date must use YYYY-MM-DD format")
     try:
-        parsed_date = date.fromisoformat(_clean_text(report_date, "report_date", required=True))
+        parsed_date = date.fromisoformat(date_value)
     except ValueError as exc:
         raise ValueError("report_date must use YYYY-MM-DD format") from exc
 
