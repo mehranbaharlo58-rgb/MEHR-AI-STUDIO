@@ -319,6 +319,7 @@ function refreshIdleLock() {
 function lockVault() {
   if (!memoryStore || !vaultUnlocked) return;
   modelApiToken = "";
+  modelClient?.clear?.();
   modelClient = null;
   chatHistory.length = 0;
   memoryStore.lock();
