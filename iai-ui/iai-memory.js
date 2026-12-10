@@ -116,7 +116,7 @@ export class IaiMemoryStore {
     const done = transactionDone(tx);
     const store = tx.objectStore(RECORDS);
     const record = await requestResult(store.get(id));
-    if (!record || record.userId !== USER_ID || record.deletedAt) {
+    if (!record || record.userId !== this.userId || record.deletedAt) {
       tx.abort();
       try { await done; } catch {}
       throw new Error("حافظه پیدا نشد.");
@@ -132,7 +132,7 @@ export class IaiMemoryStore {
   async export() {
     const tx = this.db.transaction(RECORDS, "readonly");
     const done = transactionDone(tx);
-    const rows = await requestResult(tx.objectStore(RECORDS).index("by-user").getAll(USER_ID));
+    const rows = await requestResult(tx.objectStore(RECORDS).index("by-user").getAll(this.userId));
     await done;
     return rows;
   }
