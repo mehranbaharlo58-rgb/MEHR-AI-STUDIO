@@ -21,6 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install UI test dependencies
+        working-directory: iai-ui
+        run: npm install --no-audit --no-fund
+      - name: Run IndexedDB lifecycle tests
+        working-directory: iai-ui
+        run: npm test
       - name: Check JavaScript module syntax
         run: |
           node <<'NODE'
