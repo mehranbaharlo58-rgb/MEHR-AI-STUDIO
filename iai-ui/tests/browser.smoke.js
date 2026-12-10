@@ -68,6 +68,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#vaultGate").waitFor({ state: "hidden", timeout: 12000 }).catch(async error => { throw new Error("Vault unlock failed: " + await page.locator("#vaultError").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message); });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
 
+    assert.equal(await page.locator("#chatModelToken").getAttribute("type"), "password");
+    await page.locator(".connect-first-run").waitFor({ state: "visible" });
     await page.locator("#chatModelToken").fill("t".repeat(40));
     await page.locator("#chatConnectButton").click();
     await page.getByText(/اتصال تأیید شد/).waitFor();
