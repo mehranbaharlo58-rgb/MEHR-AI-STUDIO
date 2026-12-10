@@ -136,6 +136,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#styleTone").selectOption("آموزشی و مرحله‌ای");
     await page.locator("#styleForm button").click();
     await page.getByText("پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد.").waitFor();
+    await page.locator('.nav button[data-page="اتصال‌ها"]').click();
+    await page.locator("#modelApiToken").fill("t".repeat(40));
+    await page.locator("#testModelConnection").click();
+    await page.getByText(/اتصال تأیید شد/).waitFor();
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("درخواست با زمینه شخصی");
     await page.locator("#fullChatForm button.send").click();
