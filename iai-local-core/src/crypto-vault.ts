@@ -26,6 +26,12 @@ function fromBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), character => character.charCodeAt(0));
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 export class IaiCryptoVault {
   private key: CryptoKey | null = null;
   private metadata: VaultMetadata | null = null;
@@ -65,9 +71,9 @@ export class IaiCryptoVault {
     const key = this.requireKey();
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(associatedData) },
+      { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(new TextEncoder().encode(associatedData)) },
       key,
-      new TextEncoder().encode(plaintext)
+      toArrayBuffer(new TextEncoder().encode(plaintext))
     );
     return {
       version: 1,
@@ -86,11 +92,11 @@ export class IaiCryptoVault {
       const plaintext = await crypto.subtle.decrypt(
         {
           name: "AES-GCM",
-          iv: fromBase64(payload.iv),
-          additionalData: new TextEncoder().encode(associatedData)
+          iv: toArrayBuffer(fromBase64(payload.iv)),
+          additionalData: toArrayBuffer(new TextEncoder().encode(associatedData))
         },
         key,
-        fromBase64(payload.ciphertext)
+        toArrayBuffer(fromBase64(payload.ciphertext))
       );
       return new TextDecoder().decode(plaintext);
     } catch {
@@ -129,7 +135,7 @@ export class IaiCryptoVault {
     return crypto.subtle.deriveKey(
       {
         name: "PBKDF2",
-        salt: fromBase64(metadata.salt),
+        salt: toArrayBuffer(fromBase64(metadata.salt)),
         iterations: metadata.iterations,
         hash: "SHA-256"
       },
