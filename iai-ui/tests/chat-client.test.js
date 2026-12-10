@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createIaiChatClient } from "../iai-chat-client.js";
+
+const endpoint = "https://iai.example.workers.dev";
+const token = "x".repeat(40);
+const response = (payload, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => payload
+});
+
+test("health uses bearer authorization and rejects credential persistence", async () => {
+  let request;
+  const client = createIaiChatClient({
+    endpoint, token,
+    fetchImpl: async (url, init) => {
+      request = { url, init };
+      return response({ ok: true, provider_configured: true, model: "test-model" });
+    }
+  });
+  assert.deepEqual(await client.health(), { model: "test-model" });
+  assert.equal(request.url, endpoint + "/api/health");
+  assert.equal(request.init.headers.Authorization, "Bearer " + token);
+  assert.equal(request.init.credentials, "omit");
+  assert.equal(request.init.cache, "no-store");
+});
+
+test("send posts only bounded user and assistant messages", async () => {
+  let body;
+  const client = createIaiChatClient({
+    endpoint, token,
+    fetchImpl: async (_url, init) => {
+      body = JSON.parse(init.body);
+      return response({ ok: true, generated: { text: "پاسخ معتبر", model: "test-model" } });
+    }
+  });
+  const result = await client.send([
+    { role: "user", content: "سلام" }
+  ]);
+  assert.deepEqual(result, { text: "پاسخ معتبر", model: "test-model" });
+  assert.deepEqual(body, { messages: [{ role: "user", content: "سلام" }] });
+});
+
+test("rejects non-HTTPS endpoints, short secrets, malformed messages and excessive history", async () => {
+  assert.throws(() => createIaiChatClient({ endpoint: "http://remote.example", token }), /HTTPS/);
+  assert.throws(() => createIaiChatClient({ endpoint, token: "short" }), /۳۲/);
+  const client = createIaiChatClient({ endpoint, token, fetchImpl: async () => response({ ok: true }) });
+  await assert.rejects(client.send([{ role: "system", content: "not allowed" }]), /ساختار پیام/);
+  await assert.rejects(client.send(Array.from({ length: 21 }, () => ({ role: "user", content: "x" }))), /تعداد پیام/);
+  await assert.rejects(client.send([{ role: "assistant", content: "wrong final role" }]), /حجم یا ترتیب/);
+});
+
+test("maps server failures to safe messages without exposing response bodies", async () => {
+  const client = createIaiChatClient({
+    endpoint, token,
+    fetchImpl: async () => response({ ok: false, error: "unauthorized", private: "secret detail" }, 401)
+  });
+  await assert.rejects(client.health(), error => {
+    assert.match(error.message, /کلید دسترسی رد شد/);
+    assert.equal(error.message.includes("secret detail"), false);
+    assert.equal(error.message.includes(token), false);
+    return true;
+  });
+});
+
+test("network errors do not expose request credentials", async () => {
+  const client = createIaiChatClient({
+    endpoint, token,
+    fetchImpl: async () => { throw new Error("network leaked " + token); }
+  });
+  await assert.rejects(client.health(), error => {
+    assert.match(error.message, /ارتباط امن/);
+    assert.equal(error.message.includes(token), false);
+    return true;
+  });
+});
