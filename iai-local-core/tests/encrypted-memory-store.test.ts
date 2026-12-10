@@ -183,6 +183,52 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
 });
 
 
+
+test("communication profiles are encrypted and require explicit approval", async () => {
+  await deleteDb("iai-encrypted-memory");
+  const store = await IaiEncryptedMemoryStore.open("profile-user");
+  try {
+    await store.createVault("profile encryption test passphrase");
+    const profile = {
+      userId: "profile-user", language: "fa", dialect: "Persian",
+      accentFeatures: ["precise"], vocabulary: ["private-vocabulary"],
+      preferredPhrases: ["private-phrase"], formality: 0.8,
+      responseLength: "short" as const, tonePreferences: ["direct"],
+      confidence: 0.9, updatedAt: 10, consentStatus: "approved" as const
+    };
+    await assert.rejects(
+      store.saveCommunicationProfile({ ...profile, consentStatus: "pending" }),
+      /Explicit approval required/
+    );
+    await assert.rejects(
+      store.saveCommunicationProfile({ ...profile, userId: "another-user" }),
+      /User scope mismatch/
+    );
+    await store.saveCommunicationProfile(profile);
+    const restored = await store.getCommunicationProfile();
+    assert.equal(restored?.vocabulary[0], "private-vocabulary");
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("iai-encrypted-memory", 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const tx = db.transaction("communicationProfiles", "readonly");
+      const row = await new Promise<any>((resolve, reject) => {
+        const request = tx.objectStore("communicationProfiles").get("profile-user");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const raw = JSON.stringify(row);
+      assert.equal(raw.includes("private-vocabulary"), false);
+      assert.equal(raw.includes("private-phrase"), false);
+      assert.ok(row.payload.ciphertext);
+    } finally { db.close(); }
+    store.lock();
+    await assert.rejects(store.getCommunicationProfile(), /Vault is locked/);
+  } finally { store.close(); }
+});
+
 test("locked vault cannot change consent or create deletion tombstones", async () => {
   await deleteDb("iai-encrypted-memory");
   const store = await IaiEncryptedMemoryStore.open("locked-mutation-user");
