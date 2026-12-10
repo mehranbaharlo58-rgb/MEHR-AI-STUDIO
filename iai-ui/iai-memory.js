@@ -83,7 +83,7 @@ export class IaiMemoryStore {
     }
     const now = Date.now();
     const record = {
-      id: existing?.id || (crypto.randomUUID ? crypto.randomUUID() : "mem-" + now + "-" + Math.random().toString(16).slice(2)),
+      id: existing?.id || (globalThis.crypto?.randomUUID?.() || "mem-" + now + "-" + Math.random().toString(16).slice(2)),
       userId: USER_ID, kind: "fact", content: cleanContent, contentHash: hash,
       source: "user_explicit", confidence: 1, createdAt: existing?.createdAt || now,
       updatedAt: now, revision: (existing?.revision || 0) + 1,
