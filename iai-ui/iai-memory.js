@@ -36,6 +36,14 @@ export class IaiMemoryStore {
     return this.core.migrateLegacy("iai-local-core");
   }
 
+  async getAppData(key) {
+    return this.core.getAppData(key);
+  }
+
+  async saveAppData(key, value) {
+    return this.core.saveAppData(key, value);
+  }
+
   async getCommunicationProfile() {
     return this.core.getCommunicationProfile();
   }
