@@ -30,6 +30,7 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     assert.equal((await store.list()).length, 1);
     assert.equal((await otherUserStore.list()).length, 1);
     assert.equal(pending[0].status, "pending");
+    assert.equal((await store.search("محتوای")).length, 0);
 
     await assert.rejects(
       store.add("عنوان تکراری", "محتوای حافظه برای آزمون"),
@@ -39,6 +40,8 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     const approved = await store.approve(created.id);
     assert.equal(approved.status, "approved");
     assert.equal((await store.list())[0].status, "approved");
+    assert.equal((await store.search("محتوای")).length, 1);
+    assert.match(await store.activeProjection(), /محتوای حافظه/);
 
     await store.remove(created.id);
     assert.equal((await store.list()).length, 0);
