@@ -62,7 +62,7 @@ test("browser persists pending memory and requires explicit approval", async () 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#menuBtn").click();
-    await page.locator(".nav button[data-page="حافظه"]").click();
+    await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Mobile viewport test");
     await page.locator("#memoryText").fill("Mobile browser layout keeps the consent flow usable.");
     await page.locator("#memoryForm button").click();
