@@ -119,7 +119,9 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator('.nav button[data-page="مهارت‌ها"]').click();
     await page.getByText("Encrypted skill", { exact: true }).waitFor();
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
-    await page.getByText("Encrypted file reference", { exact: true }).waitFor();
+    await page.locator("#fileForm").waitFor();
+    const reloadedFileText = await page.locator("#pageView").innerText();
+    assert.ok(reloadedFileText.includes("Encrypted file reference"), "Encrypted file reference missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
