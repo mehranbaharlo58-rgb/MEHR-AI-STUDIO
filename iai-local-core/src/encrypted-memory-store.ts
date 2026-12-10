@@ -15,7 +15,7 @@ interface StoredRecord {
   payload: EncryptedPayload;
 }
 interface PrivateFields { content: string; tags: string[]; sourceRef?: string }
-interface VaultRow { userId: string; metadata: VaultMetadata }
+interface VaultRow { userId: string; metadata: VaultMetadata; verifier: EncryptedPayload }
 interface MigrationRow { userId: string; source: string; completedAt: number; recordCount: number }
 interface LegacyRecord extends MemoryRecord {}
 
@@ -71,9 +71,10 @@ export class IaiEncryptedMemoryStore {
     await completed;
     if (existing) throw new Error("Vault already exists; unlock it instead");
     const metadata = await this.vault.create(passphrase);
+    const verifier = await this.vault.encrypt("IAI_VAULT_OK", `iai-vault-check:${this.userId}`);
     const write = this.db.transaction(VAULTS, "readwrite");
     const writeDone = done(write);
-    write.objectStore(VAULTS).add({ userId: this.userId, metadata } satisfies VaultRow);
+    write.objectStore(VAULTS).add({ userId: this.userId, metadata, verifier } satisfies VaultRow);
     await writeDone;
   }
 
@@ -84,6 +85,13 @@ export class IaiEncryptedMemoryStore {
     await completed;
     if (!row) throw new Error("Vault not initialized");
     await this.vault.unlock(passphrase, row.metadata);
+    try {
+      const check = await this.vault.decrypt(row.verifier, `iai-vault-check:${this.userId}`);
+      if (check !== "IAI_VAULT_OK") throw new Error("Vault verification failed");
+    } catch (error) {
+      this.vault.lock();
+      throw error;
+    }
   }
 
   lock(): void { this.vault.lock(); }
