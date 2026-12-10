@@ -240,7 +240,7 @@ async function showPage(n){
  pageView.classList.add("active");pageView.innerHTML=template(n);wire(n);
 }
 function wire(n){
- const submit=(id,fn)=>{const el=document.getElementById(id);if(el)el.onsubmit=e=>{e.preventDefault();fn()}};
+ const submit=(id,fn)=>{const el=document.getElementById(id);if(el)el.onsubmit=async e=>{e.preventDefault();try{await fn()}catch(error){console.error("IAI UI action failed:",error);const card=el.closest(".pagecard")||pageView;let message=card.querySelector(".action-error");if(!message){message=document.createElement("p");message.className="action-error";card.appendChild(message)}message.textContent=error.message||"عملیات ناموفق بود."}}};
  submit("memoryForm",async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در این مرورگر در دسترس نیست.");await memoryStore.add(memoryTitle.value,memoryText.value);await showPage(n)}catch(error){alert(error.message)}});
  submit("skillForm",async()=>{const a=getData("skills");a.unshift({name:skillName.value.trim(),desc:skillDesc.value.trim()});await saveData("skills",a);await showPage(n)});
  submit("fileForm",async()=>{const a=getData("files");a.unshift({name:fileName.value.trim(),note:fileNote.value.trim()});await saveData("files",a);await showPage(n)});
