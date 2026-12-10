@@ -40,8 +40,8 @@ function toView(record) {
   };
 }
 export class IaiMemoryStore {
-  constructor(db) { this.db = db; }
-  static async open() {
+  constructor(db, userId = USER_ID) { this.db = db; this.userId = userId; }
+  static async open(userId = USER_ID) {
     if (!globalThis.indexedDB) throw new Error("مرورگر از IndexedDB پشتیبانی نمی‌کند.");
     const opening = indexedDB.open(DB_NAME, DB_VERSION);
     opening.onupgradeneeded = () => {
@@ -59,12 +59,12 @@ export class IaiMemoryStore {
         db.createObjectStore("communicationProfiles", { keyPath: "userId" });
       }
     };
-    return new IaiMemoryStore(await requestResult(opening));
+    return new IaiMemoryStore(await requestResult(opening), userId);
   }
   async list() {
     const tx = this.db.transaction(RECORDS, "readonly");
     const done = transactionDone(tx);
-    const rows = await requestResult(tx.objectStore(RECORDS).index("by-user").getAll(USER_ID));
+    const rows = await requestResult(tx.objectStore(RECORDS).index("by-user").getAll(this.userId));
     await done;
     return rows.filter(row => !row.deletedAt).sort((a,b) => b.updatedAt-a.updatedAt).map(toView);
   }
@@ -76,7 +76,7 @@ export class IaiMemoryStore {
     const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const done = transactionDone(tx);
     const store = tx.objectStore(RECORDS);
-    const existing = await requestResult(store.index("by-user-hash").get([USER_ID, hash]));
+    const existing = await requestResult(store.index("by-user-hash").get([this.userId, hash]));
     if (existing && !existing.deletedAt) {
       await done;
       throw new Error("این محتوا قبلاً ثبت شده است.");
@@ -84,7 +84,7 @@ export class IaiMemoryStore {
     const now = Date.now();
     const record = {
       id: existing?.id || (globalThis.crypto?.randomUUID?.() || "mem-" + now + "-" + Math.random().toString(16).slice(2)),
-      userId: USER_ID, kind: "fact", content: cleanContent, contentHash: hash,
+      userId: this.userId, kind: "fact", content: cleanContent, contentHash: hash,
       source: "user_explicit", confidence: 1, createdAt: existing?.createdAt || now,
       updatedAt: now, revision: (existing?.revision || 0) + 1,
       consentStatus: "pending", tags: ["iai-title:" + cleanTitle]
@@ -99,7 +99,7 @@ export class IaiMemoryStore {
     const done = transactionDone(tx);
     const store = tx.objectStore(RECORDS);
     const record = await requestResult(store.get(id));
-    if (!record || record.userId !== USER_ID || record.deletedAt) {
+    if (!record || record.userId !== this.userId || record.deletedAt) {
       tx.abort();
       try { await done; } catch {}
       throw new Error("حافظه پیدا نشد.");
@@ -126,7 +126,7 @@ export class IaiMemoryStore {
     record.updatedAt = deletedAt;
     record.revision += 1;
     store.put(record);
-    tx.objectStore(TOMBSTONES).put({ id, userId: USER_ID, deletedAt, revision: record.revision });
+    tx.objectStore(TOMBSTONES).put({ id, userId: this.userId, deletedAt, revision: record.revision });
     await done;
   }
   async export() {
