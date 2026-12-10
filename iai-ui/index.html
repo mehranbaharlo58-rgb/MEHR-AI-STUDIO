@@ -548,7 +548,14 @@ async function sendChatMessage(value,container,button){
   }
   const result=await modelClient.send(outbound);pending.textContent=result.text;chatHistory.push({role:"assistant",content:result.text});while(chatHistory.length>20)chatHistory.shift()
  }
- catch(error){pending.textContent=error.message||"ارتباط با موتور هوش مصنوعی برقرار نشد.";chatHistory.pop()}
+ catch(error){
+  pending.textContent=error.message||"ارتباط با موتور هوش مصنوعی برقرار نشد.";chatHistory.pop();
+  if(/نشست گفتگو منقضی شده/.test(error.message||"")){
+   modelClient?.clear?.();modelClient=null;chatHistory.length=0;
+   await showPage("گفتگو");
+   const status=document.getElementById("chatConnectStatus");if(status)status.textContent="نشست قبلی منقضی شد؛ برای ادامه، اعتبارسنجی را دوباره انجام بده.";
+  }
+ }
  finally{if(button)button.disabled=false;container.scrollTop=container.scrollHeight}
 }
 </script>
