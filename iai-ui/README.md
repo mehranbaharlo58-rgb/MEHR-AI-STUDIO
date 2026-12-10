@@ -36,4 +36,4 @@ Then open `http://localhost:8000/iai-ui/`.
 
 ## Data and security
 
-This is a prototype, not a production application. IndexedDB data is not encrypted at rest. Do not enter confidential or sensitive information. Legacy memory entries from the earlier localStorage prototype are not migrated automatically; export them separately before clearing browser data. The local preview uses a fixed local user scope and is not an authentication boundary.
+This is a prototype, not a production application. The browser UI now delegates persistence and consent operations to the same TypeScript `IaiMemoryStore` implementation used by the local-core package; the browser build compiles that source before launch. IndexedDB data is not encrypted at rest. Do not enter confidential or sensitive information. Legacy memory entries from the earlier localStorage prototype are not migrated automatically; export them separately before clearing browser data. The local preview uses a fixed local user scope and is not an authentication boundary.
