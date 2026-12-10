@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d14">
+<title>IAI — Created by Mehran</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--bg:#090d14;--panel:#101722;--panel2:#141e2b;--line:#263342;--muted:#8998a9;--text:#eaf1f7;--teal:#58d7c8;--teal2:#9bf0df;--gold:#d8c49a;--shadow:0 18px 55px #0007}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 72% -10%,#17323a66,transparent 34%),radial-gradient(ellipse at 10% 90%,#1a273b55,transparent 30%),var(--bg);color:var(--text);font-family:Vazirmatn,system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh;gap:18px;padding:18px;max-width:1600px;margin:auto}
+.sidebar,.panel,.topbar,.composer{background:linear-gradient(145deg,#151f2bdf,#0f1722ee);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.sidebar{border-radius:24px;padding:22px 16px;display:flex;flex-direction:column;gap:24px;min-height:calc(100vh - 36px)}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 6px 18px;border-bottom:1px solid #263342}
+.logo{width:42px;height:42px;border-radius:15px;background:linear-gradient(145deg,#9af0df,#287f7d);display:grid;place-items:center;color:#071419;font-weight:800;font-size:20px;box-shadow:0 8px 28px #58d7c844}
+.brandname{font-weight:800;letter-spacing:2px;font-size:18px}.byline{color:var(--muted);font-size:10px;letter-spacing:.5px}
+.navtitle{font-size:10px;color:#718194;padding:0 12px;margin-bottom:8px;letter-spacing:1.4px}
+.nav{display:grid;gap:6px}.nav button{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid transparent;border-radius:13px;background:transparent;color:#aebbc8;text-align:right;transition:.2s}
+.nav button:hover{background:#1b2935;color:white}.nav button.active{background:linear-gradient(90deg,#183b3c99,#1a2937);border-color:#3c7775;color:var(--teal2)}
+.ico{width:20px;text-align:center;font-size:16px}.side-bottom{margin-top:auto}.profile{display:flex;align-items:center;gap:11px;padding:13px;border-radius:16px;background:#0b121b;border:1px solid #263342}.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#263b47;color:var(--teal2);font-weight:700}.profile strong{font-size:12px}.profile small{display:block;color:var(--muted);font-size:10px}
+.main{min-width:0;display:flex;flex-direction:column;gap:18px}.topbar{border-radius:20px;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}.greeting small{color:var(--muted);font-size:11px}.greeting h1{font-size:20px;margin:2px 0 0;font-weight:600}.top-actions{display:flex;gap:9px;align-items:center}.status{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #27534e;border-radius:30px;color:#a1e6d7;font-size:11px;background:#102725}.dot{width:7px;height:7px;background:#5ed9ad;border-radius:50%;box-shadow:0 0 12px #5ed9ad}.iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#121d29;color:#b7c4d1}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}
+.panel{border-radius:22px;padding:22px;position:relative;overflow:hidden}.welcome{min-height:245px;background:radial-gradient(circle at 8% 20%,#2b77724d,transparent 33%),linear-gradient(125deg,#142632,#101722 70%)}.eyebrow{color:var(--teal);font-size:10px;letter-spacing:1.7px;font-weight:700}.welcome h2{font-size:25px;line-height:1.7;margin:12px 0 5px;font-weight:600}.welcome p{color:#9eacba;font-size:12px;line-height:2;margin:0;max-width:530px}.orb{position:absolute;left:7%;top:16%;width:150px;height:150px;border-radius:50%;border:1px solid #58d7c855;background:radial-gradient(circle at 35% 32%,#8af0df66,#1a595a55 34%,#0b1721 70%);box-shadow:inset 0 0 35px #58d7c833,0 0 65px #58d7c822}.orb:before,.orb:after{content:"";position:absolute;inset:-18px;border:1px solid #58d7c833;border-radius:50%;transform:rotateX(68deg) rotateZ(25deg)}.orb:after{inset:-30px;transform:rotateX(68deg) rotateZ(-28deg)}
+.quick{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}.chip{border:1px solid #34535a;background:#12252b;color:#c6eee7;border-radius:30px;padding:8px 13px;font-size:10px}.chip:hover{background:#1c3d40}
+.focus{display:flex;flex-direction:column;justify-content:space-between}.focushead{display:flex;justify-content:space-between;align-items:center}.focus h3{margin:12px 0 5px;font-size:16px}.focus p{color:var(--muted);font-size:11px;line-height:1.9;margin:0}.focus .metric{font-size:31px;color:var(--teal2);font-weight:600;direction:ltr;text-align:right}.progress{height:5px;background:#263340;border-radius:10px;overflow:hidden;margin-top:10px}.progress span{display:block;width:34%;height:100%;background:linear-gradient(90deg,#348f8a,#8de8d6);border-radius:10px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px}.section-head h3{font-size:14px;font-weight:600;margin:0}.section-head span{font-size:10px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.module{padding:16px;min-height:125px;transition:.2s}.module:hover{transform:translateY(-3px);border-color:#477a78}.module .moduleico{width:34px;height:34px;border-radius:12px;background:#193238;color:var(--teal2);display:grid;place-items:center;font-size:17px;margin-bottom:12px}.module strong{font-size:12px;display:block}.module small{color:var(--muted);font-size:10px;display:block;margin-top:5px;line-height:1.7}
+.workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.75fr);gap:18px}.chat{min-height:300px;display:flex;flex-direction:column}.chat-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}.chat-head h3{font-size:14px;margin:0}.chat-head small{color:var(--muted);font-size:10px}.chatbody{padding:22px 4px;flex:1;display:flex;flex-direction:column;gap:15px}.airow{display:flex;gap:10px;align-items:flex-start}.mini-logo{width:28px;height:28px;flex:none;border-radius:10px;background:#1b4545;color:var(--teal2);display:grid;place-items:center;font-size:12px}.bubble{background:#172431;border:1px solid #283d4a;padding:12px 14px;border-radius:15px 4px 15px 15px;font-size:11px;line-height:2;color:#c8d4df;max-width:90%}.bubble strong{color:#e8f4f2}.suggestions{display:flex;gap:7px;flex-wrap:wrap}.suggestions button{background:#111d29;border:1px solid #2c3b49;color:#aebdca;border-radius:20px;padding:7px 10px;font-size:10px}.composer{border-radius:17px;padding:9px;display:flex;gap:9px;align-items:center;box-shadow:none}.composer input{background:transparent;border:0;outline:0;color:white;flex:1;min-width:0;font-size:11px;padding:9px}.send{border:0;background:linear-gradient(135deg,#80e6d4,#3faaa4);color:#071719;border-radius:12px;padding:10px 16px;font-size:11px;font-weight:700}
+.memorylist{display:grid;gap:10px;margin-top:14px}.memoryitem{display:flex;gap:10px;align-items:flex-start;padding:11px;border-radius:13px;background:#111c28;border:1px solid #243341}.memoryitem i{font-style:normal;color:var(--teal);font-size:15px}.memoryitem strong{display:block;font-size:11px}.memoryitem small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.footer{font-size:9px;color:#718092;text-align:center;padding:4px}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero,.workspace{grid-template-columns:1fr}.orb{opacity:.55}}
+@media(max-width:700px){.app{display:block;padding:9px}.sidebar{min-height:0;padding:12px;border-radius:18px;margin-bottom:10px}.brand{border:0;padding:2px}.navtitle,.nav,.side-bottom{display:none}.sidebar.open .nav{display:grid}.sidebar.open .navtitle{display:block}.topbar{padding:13px;border-radius:16px}.greeting h1{font-size:16px}.status{font-size:0;padding:9px}.status .dot{margin:0}.hero,.workspace{gap:10px}.panel{padding:16px;border-radius:17px}.welcome h2{font-size:21px}.orb{width:100px;height:100px;left:5%;top:24%}.grid{gap:9px}.module{min-height:112px;padding:13px}.main{gap:11px}.topbar,.section-head{margin:0}.section-head{margin-top:6px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="logo">I</div><div><div class="brandname">I A I</div><div class="byline">CREATED BY MEHRAN</div></div></div>
+  <div><div class="navtitle">فضای کاری</div><nav class="nav" id="nav">
+    <button class="active" data-page="خانه"><span class="ico">⌂</span>خانه و داشبورد</button>
+    <button data-page="گفتگو"><span class="ico">◉</span>گفتگوی هوشمند</button>
+    <button data-page="حافظه"><span class="ico">▤</span>حافظه شخصی</button>
+    <button data-page="مهارت‌ها"><span class="ico">◇</span>مهارت‌ها و گردش‌کار</button>
+    <button data-page="دانش و فایل‌ها"><span class="ico">▧</span>دانش و فایل‌ها</button>
+  </nav></div>
+  <div><div class="navtitle">شخصی‌سازی</div><nav class="nav">
+    <button data-page="شخصیت"><span class="ico">✧</span>شخصیت و ادبیات</button>
+    <button data-page="صدا"><span class="ico">♫</span>صدا و مکالمه</button>
+    <button data-page="اتصال‌ها"><span class="ico">⌁</span>اتصال‌ها و همگام‌سازی</button>
+    <button data-page="تنظیمات"><span class="ico">⚙</span>تنظیمات</button>
+  </nav></div>
+  <div class="side-bottom"><div class="profile"><div class="avatar">M</div><div><strong>فضای شخصی مهران</strong><small>حساب محلی · خصوصی</small></div></div></div>
+</aside>
+<main class="main">
+<header class="topbar"><div class="greeting"><small>فضای هوشمند شخصی شما</small><h1>خوش آمدی، مهران</h1></div><div class="top-actions"><div class="status"><span class="dot"></span>حافظه محلی فعال</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button><button class="iconbtn" aria-label="اعلان‌ها">♧</button></div></header>
+<section class="hero">
+  <div class="panel welcome"><div class="eyebrow">PERSONAL AI OPERATING SYSTEM</div><h2>یک هوش مصنوعی؛<br>با ذهن و سبک کاری تو.</h2><p>IAI با شناخت ترجیحات، دانش و گردش‌کارهای تأییدشده‌ات، به‌تدریج با شیوه کار تو هماهنگ می‌شود؛ آنلاین و با داده‌های ذخیره‌شده، آفلاین.</p><div class="quick"><button class="chip" data-prompt="یک گفتگوی جدید شروع کن">＋ گفتگوی جدید</button><button class="chip" data-prompt="حافظه‌های تأییدشده من را مرور کن">مرور حافظه</button><button class="chip" data-prompt="مهارت‌های ذخیره‌شده را نشان بده">مهارت‌های من</button></div><div class="orb"></div></div>
+  <div class="panel focus"><div class="focushead"><span class="eyebrow">YOUR AI CORE</span><span style="color:var(--gold);font-size:11px">نسخه شخصی</span></div><div><div class="metric">IAI<span style="font-size:12px;color:var(--muted)"> / CORE</span></div><h3>هسته هوشمندی شخصی</h3><p>حافظه، مهارت‌ها و سبک ارتباطی در یک فضای یکپارچه.</p><div class="progress"><span></span></div><p style="margin-top:8px">زیرساخت اولیه در حال توسعه</p></div></div>
+</section>
+<section><div class="section-head"><h3>ماژول‌های اصلی</h3><span>فضای کاری یکپارچه</span></div><div class="grid">
+  <button class="panel module" data-page="گفتگو"><div class="moduleico">◉</div><strong>گفتگوی هوشمند</strong><small>تعامل متنی و صوتی با دستیار شخصی</small></button>
+  <button class="panel module" data-page="حافظه"><div class="moduleico">▤</div><strong>حافظه شخصی</strong><small>حافظه دستگاه، سوابق و اطلاعات تأییدشده</small></button>
+  <button class="panel module" data-page="مهارت‌ها"><div class="moduleico">◇</div><strong>مهارت و یادگیری</strong><small>ثبت تجربه و ساخت گردش‌کارهای قابل استفاده</small></button>
+  <button class="panel module" data-page="دانش و فایل‌ها"><div class="moduleico">▧</div><strong>مرکز دانش</strong><small>اسناد، فایل‌ها و جست‌وجوی دانش شخصی</small></button>
+</div></section>
+<section class="workspace">
+  <div class="panel chat"><div class="chat-head"><div><h3>گفتگوی سریع</h3><small>پاسخ‌گو در فضای شخصی IAI</small></div><span class="status"><span class="dot"></span>آماده</span></div>
+    <div class="chatbody" id="chatbody"><div class="airow"><div class="mini-logo">I</div><div class="bubble"><strong>من IAI هستم.</strong><br>از اینجا می‌توانی گفتگو را شروع کنی. ترجیحات و اطلاعات جدید فقط با تأیید تو وارد حافظه می‌شوند.</div></div><div class="suggestions"><button data-prompt="امروز روی چه کاری تمرکز کنم؟">برنامه‌ریزی کار</button><button data-prompt="یک مهارت جدید از این گفتگو استخراج کن و برای تأیید نشان بده">یادگیری یک مهارت</button><button data-prompt="حافظه آفلاین من چگونه کار می‌کند؟">حافظه آفلاین</button></div></div>
+    <form class="composer" id="chatForm"><button type="button" class="iconbtn" title="میکروفون" aria-label="میکروفون">♫</button><input id="message" placeholder="پیامت را برای IAI بنویس..." autocomplete="off"><button class="send" type="submit">ارسال ←</button></form>
+  </div>
+  <div class="panel"><div class="section-head"><h3>حافظه و شخصی‌سازی</h3><span>کنترل در اختیار تو</span></div><div class="memorylist">
+    <div class="memoryitem"><i>◈</i><div><strong>حافظه محلی</strong><small>اطلاعات شخصی روی دستگاه نگهداری می‌شود.</small></div></div>
+    <div class="memoryitem"><i>✧</i><div><strong>سبک ارتباطی</strong><small>ادبیات، واژگان و لحن با تأیید تو تنظیم می‌شود.</small></div></div>
+    <div class="memoryitem"><i>⌁</i><div><strong>همگام‌سازی ایمیل</strong><small>اتصال Gmail پس از اجازه و انتخاب داده‌ها.</small></div></div>
+    <div class="memoryitem"><i>◌</i><div><strong>حالت آفلاین</strong><small>دسترسی به داده‌های از قبل ذخیره‌شده.</small></div></div>
+  </div></div>
+</section>
+<div class="footer">IAI · CREATED BY MEHRAN · PERSONAL DATA STAYS UNDER YOUR CONTROL</div>
+</main>
+</div>
+<script>
+const navButtons=[...document.querySelectorAll("[data-page]")];
+navButtons.forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));const match=document.querySelector('.nav button[data-page="'+b.dataset.page+'"]');if(match)match.classList.add("active");if(b.dataset.page!=="خانه")document.querySelector(".greeting h1").textContent=b.dataset.page;document.getElementById("sidebar").classList.remove("open")}));
+document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+const input=document.getElementById("message"),body=document.getElementById("chatbody");
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.prompt;input.focus()}));
+document.getElementById("chatForm").addEventListener("submit",e=>{e.preventDefault();const value=input.value.trim();if(!value)return;const row=document.createElement("div");row.className="bubble";row.style.cssText="align-self:flex-start;background:#203b3a;border-color:#376d68";row.textContent=value;body.appendChild(row);input.value="";const hint=document.createElement("div");hint.className="bubble";hint.textContent="رابط گفتگو در این پیش‌نمایش نمایشی است؛ اتصال به موتور پاسخ‌گویی در برنامه اصلی انجام می‌شود.";body.appendChild(hint);body.scrollTop=body.scrollHeight});
+</script>
+</body></html>
