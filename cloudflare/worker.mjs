@@ -204,6 +204,15 @@ export default {
       }, 200, cors);
     }
 
+    if (url.pathname === "/api/config" && request.method === "GET") {
+      const hostname = new URL(request.url).hostname;
+      const hosts = (env.TURNSTILE_HOSTNAMES || "").split(",").map(value => value.trim()).filter(Boolean);
+      if (!env.TURNSTILE_SITEKEY || !hosts.includes(hostname)) {
+        return json({ ok: true, guest_enabled: false }, 200, cors);
+      }
+      return json({ ok: true, guest_enabled: true, turnstile_sitekey: env.TURNSTILE_SITEKEY, turnstile_action: TURNSTILE_ACTION }, 200, cors);
+    }
+
     if (url.pathname === "/api/session" && request.method === "POST") {
       if (!env.IAI_SESSION_SIGNING_SECRET || env.IAI_SESSION_SIGNING_SECRET.length < 32 ||
           !env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAMES || !env.SESSION_LIMITER) {
