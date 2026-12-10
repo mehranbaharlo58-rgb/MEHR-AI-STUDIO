@@ -64,7 +64,7 @@ test("encrypted vault locks, authenticates, and stores no memory plaintext", asy
     assert.equal(created.consentStatus, "pending");
 
     const rawDb = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("iai-encrypted-memory", 2);
+      const request = indexedDB.open("iai-encrypted-memory", 3);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -105,7 +105,7 @@ test("encrypted vault locks, authenticates, and stores no memory plaintext", asy
     assert.equal((await store.getCommunicationProfile()).vocabulary[0], "private profile vocabulary");
     store.lock();
     const profileDb = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("iai-encrypted-memory", 2);
+      const request = indexedDB.open("iai-encrypted-memory", 3);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -144,7 +144,7 @@ test("legacy memory and approved profile migrate, verify, and preserve plaintext
     assert.equal(repeated.migratedProfiles, 1);
 
     const rawDb = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("iai-encrypted-memory", 2);
+      const request = indexedDB.open("iai-encrypted-memory", 3);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
