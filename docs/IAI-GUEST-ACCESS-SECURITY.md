@@ -19,7 +19,7 @@ Remove the requirement for visitors to possess the owner's `MEHR_API_TOKEN` whil
 
 Public variable:
 - `TURNSTILE_SITEKEY` — public widget sitekey.
-- `TURNSTILE_HOSTNAMES` — exact comma-separated production hostnames.
+- `TURNSTILE_HOSTNAMES` — exact comma-separated browser page hostnames returned by Turnstile (currently `mehranbaharlo58-rgb.github.io`), not the Worker API hostname.
 - `ALLOWED_ORIGIN` — exact browser origin (already configured).
 
 Worker secrets (never commit or expose):
