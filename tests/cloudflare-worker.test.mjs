@@ -276,3 +276,26 @@ test("guest generation is blocked when its rate limiter denies the request", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("public config exposes only the public sitekey when guest access is enabled", async () => {
+  const response = await worker.fetch(request("/api/config"), {
+    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "worker.test"
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.guest_enabled, true);
+  assert.equal(body.turnstile_sitekey, "public-site-key");
+  assert.equal(JSON.stringify(body).includes(env.MEHR_API_TOKEN), false);
+  assert.equal(JSON.stringify(body).includes("test-turnstile-secret"), false);
+});
+
+test("public config keeps guest access disabled when the hostname is not allowlisted", async () => {
+  const response = await worker.fetch(request("/api/config"), {
+    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "another.example"
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.guest_enabled, false);
+  assert.equal(body.turnstile_sitekey, undefined);
+});
