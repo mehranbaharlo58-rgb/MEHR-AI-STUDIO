@@ -29,6 +29,16 @@ interface MigrationRow { userId: string; source: string; completedAt: number; re
 interface StoredProfile { userId: string; updatedAt: number; consentStatus: "approved"; payload: EncryptedPayload }
 interface StoredAppData { userId: string; key: string; updatedAt: number; payload: EncryptedPayload }
 interface LegacyRecord extends MemoryRecord {}
+export interface IaiBackupSnapshot {
+  format: "iai-user-data";
+  version: 1;
+  userId: string;
+  createdAt: string;
+  memories: MemoryRecord[];
+  tombstones: MemoryTombstone[];
+  profile?: CommunicationProfile;
+  appData: Array<{ key: string; value: unknown }>;
+}
 
 function req<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -343,6 +353,100 @@ export class IaiEncryptedMemoryStore {
     await completed;
     rows.sort((a, b) => b.updatedAt - a.updatedAt);
     return Promise.all(rows.map(row => this.decode(row)));
+  }
+
+  async createBackupSnapshot(): Promise<IaiBackupSnapshot> {
+    this.assertUnlocked();
+    const memories = await this.exportUser();
+    const tombstoneTx = this.db.transaction(TOMBSTONES, "readonly");
+    const tombstoneDone = done(tombstoneTx);
+    const tombstones = await req(tombstoneTx.objectStore(TOMBSTONES).index("by-user").getAll(this.userId)) as MemoryTombstone[];
+    await tombstoneDone;
+    const profile = await this.getCommunicationProfile();
+    const appTx = this.db.transaction(APP_DATA, "readonly");
+    const appDone = done(appTx);
+    const appRows = await req(appTx.objectStore(APP_DATA).index("by-user").getAll(this.userId)) as StoredAppData[];
+    await appDone;
+    const appData = await Promise.all(appRows.map(async row => ({
+      key: row.key,
+      value: JSON.parse(await this.vault.decrypt(row.payload, "iai-app-data:v1:" + this.userId + ":" + row.key)) as unknown
+    })));
+    return { format: "iai-user-data", version: 1, userId: this.userId, createdAt: new Date().toISOString(), memories, tombstones, profile, appData };
+  }
+
+  async restoreBackupSnapshot(snapshot: IaiBackupSnapshot): Promise<{ memories: number; tombstones: number; appData: number; profile: boolean }> {
+    this.assertUnlocked();
+    if (!snapshot || snapshot.format !== "iai-user-data" || snapshot.version !== 1 ||
+        snapshot.userId !== this.userId || !Array.isArray(snapshot.memories) ||
+        !Array.isArray(snapshot.tombstones) || !Array.isArray(snapshot.appData) ||
+        !Number.isFinite(Date.parse(snapshot.createdAt))) throw new Error("Backup snapshot is invalid or belongs to another user");
+
+    const check = this.db.transaction([RECORDS, TOMBSTONES, PROFILES, APP_DATA], "readonly");
+    const checkDone = done(check);
+    const [existingRecords, existingTombstones, existingProfile, existingAppData] = await Promise.all([
+      req(check.objectStore(RECORDS).index("by-user").getAllKeys(this.userId)),
+      req(check.objectStore(TOMBSTONES).index("by-user").getAllKeys(this.userId)),
+      req(check.objectStore(PROFILES).get(this.userId)),
+      req(check.objectStore(APP_DATA).index("by-user").getAllKeys(this.userId))
+    ]);
+    await checkDone;
+    if ((existingRecords as IDBValidKey[]).length || (existingTombstones as IDBValidKey[]).length || existingProfile ||
+        (existingAppData as IDBValidKey[]).length) throw new Error("Restore requires an empty user data space; existing data was not changed");
+
+    const seenIds = new Set<string>();
+    const preparedRecords: StoredRecord[] = [];
+    for (const record of snapshot.memories) {
+      if (!record || record.userId !== this.userId || !record.id || seenIds.has(record.id) ||
+          typeof record.content !== "string" || !record.content.trim() || !Array.isArray(record.tags) ||
+          !Number.isFinite(record.createdAt) || !Number.isFinite(record.updatedAt) || !Number.isInteger(record.revision) ||
+          !["pending", "approved", "rejected"].includes(record.consentStatus)) throw new Error("Backup memory record failed validation");
+      seenIds.add(record.id);
+      const fields: PrivateFields = { content: record.content.normalize("NFC").trim(), tags: [...new Set(record.tags)], sourceRef: record.sourceRef };
+      const payload = await this.vault.encrypt(JSON.stringify(fields), aad(this.userId, record.id));
+      const verified = JSON.parse(await this.vault.decrypt(payload, aad(this.userId, record.id))) as PrivateFields;
+      if (verified.content !== fields.content) throw new Error("Backup memory verification failed");
+      preparedRecords.push({
+        id: record.id, userId: this.userId, kind: record.kind, source: record.source, confidence: record.confidence,
+        createdAt: record.createdAt, updatedAt: record.updatedAt, revision: record.revision,
+        consentStatus: record.consentStatus, deletedAt: record.deletedAt, payload
+      });
+    }
+    const preparedTombstones: MemoryTombstone[] = snapshot.tombstones.map(item => {
+      if (!item || item.userId !== this.userId || !item.id || !Number.isFinite(item.deletedAt) || !Number.isInteger(item.revision)) {
+        throw new Error("Backup tombstone failed validation");
+      }
+      return { id: item.id, userId: this.userId, deletedAt: item.deletedAt, revision: item.revision };
+    });
+    if (new Set(preparedTombstones.map(item => item.id)).size !== preparedTombstones.length) throw new Error("Backup contains duplicate tombstones");
+    if (snapshot.profile && (snapshot.profile.userId !== this.userId || snapshot.profile.consentStatus !== "approved")) {
+      throw new Error("Backup profile failed consent or identity validation");
+    }
+    const preparedProfile: StoredProfile | undefined = snapshot.profile ? {
+      userId: this.userId, updatedAt: snapshot.profile.updatedAt, consentStatus: "approved",
+      payload: await this.vault.encrypt(JSON.stringify(snapshot.profile), "iai-profile:v1:" + this.userId)
+    } : undefined;
+    const preparedAppData: StoredAppData[] = [];
+    const seenKeys = new Set<string>();
+    for (const item of snapshot.appData) {
+      if (!item || typeof item.key !== "string" || !item.key.trim() || item.key.length > 120 || seenKeys.has(item.key)) {
+        throw new Error("Backup app data failed validation");
+      }
+      seenKeys.add(item.key);
+      const serialized = JSON.stringify(item.value);
+      if (serialized === undefined) throw new Error("Backup app data is not JSON-serializable");
+      preparedAppData.push({
+        userId: this.userId, key: item.key, updatedAt: Date.now(),
+        payload: await this.vault.encrypt(serialized, "iai-app-data:v1:" + this.userId + ":" + item.key)
+      });
+    }
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, PROFILES, APP_DATA], "readwrite");
+    const completed = done(tx);
+    preparedRecords.forEach(item => tx.objectStore(RECORDS).add(item));
+    preparedTombstones.forEach(item => tx.objectStore(TOMBSTONES).add(item));
+    if (preparedProfile) tx.objectStore(PROFILES).add(preparedProfile);
+    preparedAppData.forEach(item => tx.objectStore(APP_DATA).add(item));
+    await completed;
+    return { memories: preparedRecords.length, tombstones: preparedTombstones.length, appData: preparedAppData.length, profile: Boolean(preparedProfile) };
   }
 
   async migrateLegacy(sourceDatabase = "iai-local-core"): Promise<{ migrated: number; migratedProfiles: number; alreadyComplete: boolean }> {
