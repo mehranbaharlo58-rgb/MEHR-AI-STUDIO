@@ -225,7 +225,7 @@ export default {
         return json({ ok: false, error: "guest_access_not_configured" }, 503, cors);
       }
       const ip = request.headers.get("CF-Connecting-IP") || "";
-      if (!ip || !await limited(env.SESSION_LIMITER, ip)) return json({ ok: false, error: "session_rate_limited" }, 429, cors);
+      if (!ip || !await limited(env.SESSION_LIMITER, "ip:" + ip)) return json({ ok: false, error: "session_rate_limited" }, 429, cors);
       let raw;
       try { raw = await readLimitedText(request, 4096); }
       catch { return json({ ok: false, error: "invalid_request" }, 400, cors); }
@@ -246,7 +246,7 @@ export default {
     if (guest) {
       const ip = request.headers.get("CF-Connecting-IP") || "";
       const sessionKey = bearer(request).split(".")[0].slice(0, 80);
-      if (!ip || !env.GENERATION_LIMITER || !await limited(env.GENERATION_LIMITER, ip + ":" + sessionKey)) {
+      if (!ip || !env.GENERATION_LIMITER || !await limited(env.GENERATION_LIMITER, "ip:" + ip) || !await limited(env.GENERATION_LIMITER, "session:" + sessionKey)) {
         return json({ ok: false, error: "generation_rate_limited" }, 429, cors);
       }
     }
