@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { chromium } from "playwright";
+
+const root = process.cwd();
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8"
+};
+
+test("browser persists pending memory and requires explicit approval", async () => {
+  const server = createServer(async (req, res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+      const file = resolve(root, relative);
+      if (file !== root && !file.startsWith(root + sep)) {
+        res.writeHead(403).end("Forbidden");
+        return;
+      }
+      const body = await readFile(file);
+      res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end("Not found");
+    }
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  try {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
+    await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
+
+    await page.locator('[data-page="حافظه"]').click();
+    await page.locator("#memoryTitle").fill("Browser smoke test");
+    await page.locator("#memoryText").fill("Persisted memory requires explicit approval.");
+    await page.locator("#memoryForm button").click();
+    await page.getByText("در انتظار تأیید", { exact: true }).waitFor();
+
+    await page.locator("[data-am]").click();
+    await page.getByText("تأییدشده", { exact: true }).waitFor();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
+    await page.locator('[data-page="حافظه"]').click();
+    await page.getByText("Browser smoke test", { exact: true }).waitFor();
+    await page.getByText("تأییدشده", { exact: true }).waitFor();
+
+    await page.locator("[data-dm]").click();
+    await page.getByText("هنوز حافظه‌ای ثبت نشده است.", { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+    await browser.close();
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+});
