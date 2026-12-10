@@ -20,7 +20,7 @@ Then open `http://localhost:8000/iai-ui/`.
 - New memory records default to `pending`; only explicit approval changes them to `approved`.
 - User-scoped reads, duplicate-content detection, soft deletion with tombstones, and JSON export.
 - Skills, file metadata, and communication preferences remain in localStorage.
-- JSON export and local preview-data reset.
+- JSON export and local preview-data reset.\n- Automated IndexedDB lifecycle test using fake-indexeddb (pending, approval, duplicate rejection, soft delete, tombstone cleanup).
 
 ## Not implemented / not verified
 
@@ -28,7 +28,7 @@ Then open `http://localhost:8000/iai-ui/`.
 - Encryption at rest, account authentication, cross-device sync, Gmail OAuth.
 - Actual file upload, document parsing, voice capture, speech recognition, or speech synthesis.
 - Offline LLM inference.
-- Automated browser/device interaction tests and real-device validation.
+- Automated browser/device interaction tests and real-device validation (the storage lifecycle is covered by a Node test).
 
 ## Data and security
 
