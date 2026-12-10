@@ -132,6 +132,9 @@ function refreshIdleLock() {
 }
 function lockVault() {
   if (!memoryStore || !vaultUnlocked) return;
+  modelApiToken = "";
+  modelClient = null;
+  chatHistory.length = 0;
   memoryStore.lock();
   vaultUnlocked = false;
   memoryRows = [];
@@ -261,7 +264,7 @@ function wire(n){
  const importBackup=document.getElementById("importEncryptedBackup");
  const backupFile=document.getElementById("backupFile");
  if(importBackup&&backupFile){importBackup.onclick=()=>backupFile.click();backupFile.onchange=async()=>{try{const file=backupFile.files?.[0];if(!file)return;if(file.size>50*1024*1024)throw new Error("حداکثر اندازه فایل پشتیبان ۵۰ مگابایت است.");const passphrase=prompt("عبارت عبور فایل پشتیبان را وارد کن:");if(passphrase===null)return;const serialized=await file.text();const snapshot=await IaiEncryptedBackupCodec.restore(serialized,passphrase);const result=await memoryStore.restoreBackupSnapshot(snapshot);await loadEncryptedAppData();alert("بازیابی و راستی‌آزمایی انجام شد: "+result.memories+" حافظه، "+result.tombstones+" سابقه حذف، "+result.appData+" داده برنامه.");await showPage("تنظیمات");}catch(error){alert(error.message||"بازیابی پشتیبان ناموفق بود.");}finally{backupFile.value="";}}}
- const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));appDataCache.skills=[];appDataCache.files=[];vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
+ const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));appDataCache.skills=[];appDataCache.files=[];modelApiToken="";modelClient=null;chatHistory.length=0;vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));const m=document.querySelector('.nav button[data-page="'+b.dataset.page+'"]');if(m)m.classList.add("active");showPage(b.dataset.page);document.getElementById("sidebar").classList.remove("open")}));
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
