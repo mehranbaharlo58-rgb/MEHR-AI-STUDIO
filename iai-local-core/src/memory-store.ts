@@ -72,12 +72,13 @@ export class IaiMemoryStore {
       sourceRef: input.sourceRef, tags: [...new Set(input.tags ?? [])]
     };
     store.put(record);
-    await done(tx);
+    await completed;
     return record;
   }
 
   async setConsent(id: string, userId: string, status: "approved" | "rejected"): Promise<MemoryRecord> {
     const tx = this.db.transaction(RECORDS, "readwrite");
+    const completed = done(tx);
     const store = tx.objectStore(RECORDS);
     const record = await req(store.get(id)) as MemoryRecord | undefined;
     if (!record || record.userId !== userId || record.deletedAt) {
@@ -87,7 +88,7 @@ export class IaiMemoryStore {
     record.updatedAt = Date.now();
     record.revision += 1;
     store.put(record);
-    await done(tx);
+    await completed;
     return record;
   }
 
@@ -112,7 +113,7 @@ export class IaiMemoryStore {
     const store = tx.objectStore(RECORDS);
     const record = await req(store.get(id)) as MemoryRecord | undefined;
     if (!record || record.userId !== userId) {
-      tx.abort(); throw new Error("Memory not found");
+      tx.abort(); await completed.catch(() => undefined); throw new Error("Memory not found");
     }
     const tombstone = { id, userId, deletedAt: Date.now(), revision: record.revision + 1 };
     record.deletedAt = tombstone.deletedAt;
@@ -120,14 +121,15 @@ export class IaiMemoryStore {
     record.revision = tombstone.revision;
     store.put(record);
     tx.objectStore(TOMBSTONES).put(tombstone);
-    await done(tx);
+    await completed;
     return tombstone;
   }
 
   async activeProjection(userId: string, maxChars = 6000): Promise<string> {
     const tx = this.db.transaction(RECORDS, "readonly");
+    const completed = done(tx);
     const rows = await req(tx.objectStore(RECORDS).index("by-user").getAll(userId)) as MemoryRecord[];
-    await done(tx);
+    await completed;
     const priority: Record<MemoryRecord["kind"], number> = {
       profile: 0, preference: 1, project: 2, skill: 3, workflow: 4,
       fact: 5, interaction_summary: 6, document_chunk: 7
@@ -157,15 +159,17 @@ export class IaiMemoryStore {
 
   async getCommunicationProfile(userId: string): Promise<CommunicationProfile | undefined> {
     const tx = this.db.transaction(PROFILES, "readonly");
+    const completed = done(tx);
     const profile = await req(tx.objectStore(PROFILES).get(userId)) as CommunicationProfile | undefined;
-    await done(tx);
+    await completed;
     return profile;
   }
 
   async exportUser(userId: string): Promise<MemoryRecord[]> {
     const tx = this.db.transaction(RECORDS, "readonly");
+    const completed = done(tx);
     const rows = await req(tx.objectStore(RECORDS).index("by-user").getAll(userId)) as MemoryRecord[];
-    await done(tx);
+    await completed;
     return rows;
   }
 
