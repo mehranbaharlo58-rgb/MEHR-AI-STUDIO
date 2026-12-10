@@ -129,6 +129,8 @@ function lockVault() {
   memoryStore.lock();
   vaultUnlocked = false;
   memoryRows = [];
+  appDataCache.skills = [];
+  appDataCache.files = [];
   pageView.innerHTML = "";
   pageView.classList.remove("active");
   vaultGate.hidden = false;
@@ -178,6 +180,7 @@ vaultForm.addEventListener("submit", async event => {
       else migrationMessage = "مهاجرت کامل نشد و داده قدیمی دست‌نخورده باقی ماند: "+migrationError.message;
     }
     if (migrationMessage) console.info("IAI migration:", migrationMessage);
+    await loadEncryptedAppData();
     refreshIdleLock();
     await showPage("خانه");
   } catch (error) {
@@ -191,8 +194,24 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) lockV
 
 const pageView=document.getElementById("pageView");
 const homeSections=[...document.querySelectorAll("main>.hero,main>section:not(.pageview)")];
-const getData=k=>{try{return JSON.parse(localStorage.getItem("iai_"+k)||"[]")}catch{return []}};
-const saveData=(k,v)=>localStorage.setItem("iai_"+k,JSON.stringify(v));
+const appDataCache={skills:[],files:[]};
+const getData=k=>Array.isArray(appDataCache[k])?appDataCache[k]:[];
+const saveData=async(k,v)=>{appDataCache[k]=v;await memoryStore.saveAppData(k,v)};
+async function loadEncryptedAppData(){
+  for(const key of ["skills","files"]){
+    let value=await memoryStore.getAppData(key);
+    if(value===undefined){
+      let legacy=[];
+      try{legacy=JSON.parse(localStorage.getItem("iai_"+key)||"[]")}catch{}
+      if(Array.isArray(legacy)&&legacy.length){
+        await memoryStore.saveAppData(key,legacy);
+        value=await memoryStore.getAppData(key);
+        if(JSON.stringify(value)!==JSON.stringify(legacy))throw new Error("Encrypted migration verification failed for "+key);
+      }else value=[];
+    }
+    appDataCache[key]=Array.isArray(value)?value:[];
+  }
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const head=(t,s)=>'<div class="pagehead"><div><h2>'+t+'</h2><p>'+s+'</p></div><span class="tag">فضای شخصی</span></div>';
 function template(n){
@@ -210,7 +229,7 @@ function template(n){
 }
 if(n==="صدا")return head(n,"وضعیت قابلیت‌های صوتی.")+'<div class="pagecard"><div class="itemrow">ورودی صوتی <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تبدیل متن به گفتار <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تطبیق لحن گفتار <span class="tag">در نقشه راه</span></div><div class="notice">در این پیش‌نمایش ضبط یا ارسال صدا انجام نمی‌شود.</div></div>';
  if(n==="اتصال‌ها")return head(n,"اتصال سرویس‌ها پس از OAuth امن و رضایت صریح.")+'<div class="pagecard"><div class="itemrow"><span><b>Gmail</b><br><small>خواندن ایمیل‌های انتخاب‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>فضای ابری</b><br><small>همگام‌سازی رمزنگاری‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>مدل هوش مصنوعی</b><br><small>اتصال ارائه‌دهنده مدل</small></span><span class="tag">متصل نیست</span></div><div class="notice">کلید API یا رمز عبور را در این صفحه وارد نکن.</div></div>';
- if(n==="تنظیمات")return head(n,"کنترل داده‌ها و وضعیت خزانه رمزنگاری‌شده.")+'<div class="pagecard"><div class="itemrow">ذخیره‌سازی حافظه <span class="tag">AES-256-GCM</span></div><div class="itemrow">قفل خودکار پس از بی‌فعالیتی <span class="tag">۵ دقیقه</span></div><div class="itemrow">همگام‌سازی ابری <span class="tag">غیرفعال</span></div><button class="action secondary" id="lockVault">قفل‌کردن خزانه</button> <button class="action secondary" id="exportData">خروجی JSON رمزگشایی‌شده</button> <button class="action secondary" id="clearData">حذف دائمی داده‌های این کاربر</button><div class="notice">خروجی JSON به‌صورت متن آشکار دانلود می‌شود؛ آن را در محل امن نگهداری کن. قفل خزانه کلید را از حافظه نشست پاک می‌کند. فراموشی عبارت عبور قابل بازیابی نیست.</div></div>';
+ if(n==="تنظیمات")return head(n,"کنترل داده‌ها و وضعیت خزانه رمزنگاری‌شده.")+'<div class="pagecard"><div class="itemrow">ذخیره‌سازی داده‌های شخصی <span class="tag">AES-256-GCM</span></div><div class="itemrow">قفل خودکار پس از بی‌فعالیتی <span class="tag">۵ دقیقه</span></div><div class="itemrow">همگام‌سازی ابری <span class="tag">غیرفعال</span></div><button class="action secondary" id="lockVault">قفل‌کردن خزانه</button> <button class="action secondary" id="exportData">خروجی JSON رمزگشایی‌شده</button> <button class="action secondary" id="clearData">حذف دائمی داده‌های این کاربر</button><div class="notice">محتوای حافظه، پروفایل ارتباطی، مهارت‌ها و مراجع فایل رمزنگاری می‌شوند. کپی‌های قدیمی localStorage پس از مهاجرت حذف نمی‌شوند؛ پس از بررسی خروجی رمزنگاری‌شده می‌توان آن‌ها را با پاک‌سازی داده‌های پیش‌نمایش حذف کرد. خروجی JSON رمزگشایی‌شده است و باید در محل امن نگهداری شود. فراموشی عبارت عبور قابل بازیابی نیست.</div></div>';
  return head("خانه","داشبورد اصلی");
 }
 async function showPage(n){
@@ -223,14 +242,14 @@ async function showPage(n){
 function wire(n){
  const submit=(id,fn)=>{const el=document.getElementById(id);if(el)el.onsubmit=e=>{e.preventDefault();fn()}};
  submit("memoryForm",async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در این مرورگر در دسترس نیست.");await memoryStore.add(memoryTitle.value,memoryText.value);await showPage(n)}catch(error){alert(error.message)}});
- submit("skillForm",()=>{const a=getData("skills");a.unshift({name:skillName.value.trim(),desc:skillDesc.value.trim()});saveData("skills",a);showPage(n)});
- submit("fileForm",()=>{const a=getData("files");a.unshift({name:fileName.value.trim(),note:fileNote.value.trim()});saveData("files",a);showPage(n)});
+ submit("skillForm",async()=>{const a=getData("skills");a.unshift({name:skillName.value.trim(),desc:skillDesc.value.trim()});await saveData("skills",a);await showPage(n)});
+ submit("fileForm",async()=>{const a=getData("files");a.unshift({name:fileName.value.trim(),note:fileNote.value.trim()});await saveData("files",a);await showPage(n)});
  submit("styleForm",async()=>{try{await memoryStore.saveCommunicationProfile({language:styleLang.value,accentFeatures:[],vocabulary:[],preferredPhrases:[],formality:styleTone.value==="رسمی"?0.9:0.65,responseLength:styleLength.value==="خلاصه و اجرایی"?"short":styleLength.value==="تفصیلی"?"detailed":"balanced",tonePreferences:[styleTone.value],confidence:1,updatedAt:Date.now()});communicationProfile=await memoryStore.getCommunicationProfile();styleSaved.textContent="پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد."}catch(error){styleSaved.textContent=error.message}});
  submit("fullChatForm",()=>{const v=fullMessage.value.trim();if(!v)return;const d=document.createElement("div");d.className="bubble";d.textContent=v;fullChat.appendChild(d);const a=document.createElement("div");a.className="bubble";a.textContent="مدل پاسخ‌گو متصل نیست؛ پیام فقط در همین صفحه نمایش داده شد.";fullChat.appendChild(a);fullMessage.value=""});
- pageView.querySelectorAll("[data-am]").forEach(b=>b.onclick=async()=>{try{await memoryStore.approve(b.dataset.am);await showPage(n)}catch(error){alert(error.message)}});pageView.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{try{await memoryStore.remove(b.dataset.dm);await showPage(n)}catch(error){alert(error.message)}});[["ds","skills"],["df","files"]].forEach(([attr,key])=>pageView.querySelectorAll("[data-"+attr+"]").forEach(b=>b.onclick=()=>{const a=getData(key);a.splice(+b.dataset[attr],1);saveData(key,a);showPage(n)}));
+ pageView.querySelectorAll("[data-am]").forEach(b=>b.onclick=async()=>{try{await memoryStore.approve(b.dataset.am);await showPage(n)}catch(error){alert(error.message)}});pageView.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{try{await memoryStore.remove(b.dataset.dm);await showPage(n)}catch(error){alert(error.message)}});[["ds","skills"],["df","files"]].forEach(([attr,key])=>pageView.querySelectorAll("[data-"+attr+"]").forEach(b=>b.onclick=async()=>{const a=getData(key);a.splice(+b.dataset[attr],1);await saveData(key,a);await showPage(n)}));
  const lock=document.getElementById("lockVault");if(lock)lock.onclick=()=>lockVault();
  const ex=document.getElementById("exportData");if(ex)ex.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");const d={memories:await memoryStore.export(),communicationProfile:await memoryStore.getCommunicationProfile(),skills:getData("skills"),files:getData("files")};const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="iai-local-data.json";a.click();URL.revokeObjectURL(a.href)}catch(error){alert(error.message)}};
- const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
+ const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));appDataCache.skills=[];appDataCache.files=[];vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));const m=document.querySelector('.nav button[data-page="'+b.dataset.page+'"]');if(m)m.classList.add("active");showPage(b.dataset.page);document.getElementById("sidebar").classList.remove("open")}));
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
