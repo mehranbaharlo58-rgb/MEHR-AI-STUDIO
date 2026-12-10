@@ -41,6 +41,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   try {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
     await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
@@ -69,7 +70,12 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#fileName").fill("Encrypted file reference");
     await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
     await page.locator("#fileForm button").click();
-    await page.getByText("Encrypted file reference", { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const text = document.querySelector("#pageView")?.innerText || "";
+      return text.includes("Encrypted file reference") || text.includes("IAI UI action failed") || text.includes("عملیات ناموفق بود");
+    }, { timeout: 7000 });
+    const filePageText = await page.locator("#pageView").innerText();
+    assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
