@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d14">
+<title>IAI — Created by Mehran</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--bg:#090d14;--panel:#101722;--panel2:#141e2b;--line:#263342;--muted:#8998a9;--text:#eaf1f7;--teal:#58d7c8;--teal2:#9bf0df;--gold:#d8c49a;--shadow:0 18px 55px #0007}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 72% -10%,#17323a66,transparent 34%),radial-gradient(ellipse at 10% 90%,#1a273b55,transparent 30%),var(--bg);color:var(--text);font-family:Vazirmatn,system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh;gap:18px;padding:18px;max-width:1600px;margin:auto}
+.sidebar,.panel,.topbar,.composer{background:linear-gradient(145deg,#151f2bdf,#0f1722ee);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.sidebar{border-radius:24px;padding:22px 16px;display:flex;flex-direction:column;gap:24px;min-height:calc(100vh - 36px)}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 6px 18px;border-bottom:1px solid #263342}
+.logo{width:42px;height:42px;border-radius:15px;background:linear-gradient(145deg,#9af0df,#287f7d);display:grid;place-items:center;color:#071419;font-weight:800;font-size:20px;box-shadow:0 8px 28px #58d7c844}
+.brandname{font-weight:800;letter-spacing:2px;font-size:18px}.byline{color:var(--muted);font-size:10px;letter-spacing:.5px}
+.navtitle{font-size:10px;color:#718194;padding:0 12px;margin-bottom:8px;letter-spacing:1.4px}
+.nav{display:grid;gap:6px}.nav button{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid transparent;border-radius:13px;background:transparent;color:#aebbc8;text-align:right;transition:.2s}
+.nav button:hover{background:#1b2935;color:white}.nav button.active{background:linear-gradient(90deg,#183b3c99,#1a2937);border-color:#3c7775;color:var(--teal2)}
+.ico{width:20px;text-align:center;font-size:16px}.side-bottom{margin-top:auto}.profile{display:flex;align-items:center;gap:11px;padding:13px;border-radius:16px;background:#0b121b;border:1px solid #263342}.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#263b47;color:var(--teal2);font-weight:700}.profile strong{font-size:12px}.profile small{display:block;color:var(--muted);font-size:10px}
+.main{min-width:0;display:flex;flex-direction:column;gap:18px}.topbar{border-radius:20px;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}.greeting small{color:var(--muted);font-size:11px}.greeting h1{font-size:20px;margin:2px 0 0;font-weight:600}.top-actions{display:flex;gap:9px;align-items:center}.status{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #27534e;border-radius:30px;color:#a1e6d7;font-size:11px;background:#102725}.dot{width:7px;height:7px;background:#5ed9ad;border-radius:50%;box-shadow:0 0 12px #5ed9ad}.iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#121d29;color:#b7c4d1}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:18px}
+.panel{border-radius:22px;padding:22px;position:relative;overflow:hidden}.welcome{min-height:245px;background:radial-gradient(circle at 8% 20%,#2b77724d,transparent 33%),linear-gradient(125deg,#142632,#101722 70%)}.eyebrow{color:var(--teal);font-size:10px;letter-spacing:1.7px;font-weight:700}.welcome h2{font-size:25px;line-height:1.7;margin:12px 0 5px;font-weight:600}.welcome p{color:#9eacba;font-size:12px;line-height:2;margin:0;max-width:530px}.orb{position:absolute;left:7%;top:16%;width:150px;height:150px;border-radius:50%;border:1px solid #58d7c855;background:radial-gradient(circle at 35% 32%,#8af0df66,#1a595a55 34%,#0b1721 70%);box-shadow:inset 0 0 35px #58d7c833,0 0 65px #58d7c822}.orb:before,.orb:after{content:"";position:absolute;inset:-18px;border:1px solid #58d7c833;border-radius:50%;transform:rotateX(68deg) rotateZ(25deg)}.orb:after{inset:-30px;transform:rotateX(68deg) rotateZ(-28deg)}
+.quick{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}.chip{border:1px solid #34535a;background:#12252b;color:#c6eee7;border-radius:30px;padding:8px 13px;font-size:10px}.chip:hover{background:#1c3d40}
+.focus{display:flex;flex-direction:column;justify-content:space-between}.focushead{display:flex;justify-content:space-between;align-items:center}.focus h3{margin:12px 0 5px;font-size:16px}.focus p{color:var(--muted);font-size:11px;line-height:1.9;margin:0}.focus .metric{font-size:31px;color:var(--teal2);font-weight:600;direction:ltr;text-align:right}.progress{height:5px;background:#263340;border-radius:10px;overflow:hidden;margin-top:10px}.progress span{display:block;width:34%;height:100%;background:linear-gradient(90deg,#348f8a,#8de8d6);border-radius:10px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px}.section-head h3{font-size:14px;font-weight:600;margin:0}.section-head span{font-size:10px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.module{padding:16px;min-height:125px;transition:.2s}.module:hover{transform:translateY(-3px);border-color:#477a78}.module .moduleico{width:34px;height:34px;border-radius:12px;background:#193238;color:var(--teal2);display:grid;place-items:center;font-size:17px;margin-bottom:12px}.module strong{font-size:12px;display:block}.module small{color:var(--muted);font-size:10px;display:block;margin-top:5px;line-height:1.7}
+.workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.75fr);gap:18px}.chat{min-height:300px;display:flex;flex-direction:column}.chat-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}.chat-head h3{font-size:14px;margin:0}.chat-head small{color:var(--muted);font-size:10px}.chatbody{padding:22px 4px;flex:1;display:flex;flex-direction:column;gap:15px}.airow{display:flex;gap:10px;align-items:flex-start}.mini-logo{width:28px;height:28px;flex:none;border-radius:10px;background:#1b4545;color:var(--teal2);display:grid;place-items:center;font-size:12px}.bubble{background:#172431;border:1px solid #283d4a;padding:12px 14px;border-radius:15px 4px 15px 15px;font-size:11px;line-height:2;color:#c8d4df;max-width:90%}.bubble strong{color:#e8f4f2}.suggestions{display:flex;gap:7px;flex-wrap:wrap}.suggestions button{background:#111d29;border:1px solid #2c3b49;color:#aebdca;border-radius:20px;padding:7px 10px;font-size:10px}.composer{border-radius:17px;padding:9px;display:flex;gap:9px;align-items:center;box-shadow:none}.composer input{background:transparent;border:0;outline:0;color:white;flex:1;min-width:0;font-size:11px;padding:9px}.send{border:0;background:linear-gradient(135deg,#80e6d4,#3faaa4);color:#071719;border-radius:12px;padding:10px 16px;font-size:11px;font-weight:700}
+.memorylist{display:grid;gap:10px;margin-top:14px}.memoryitem{display:flex;gap:10px;align-items:flex-start;padding:11px;border-radius:13px;background:#111c28;border:1px solid #243341}.memoryitem i{font-style:normal;color:var(--teal);font-size:15px}.memoryitem strong{display:block;font-size:11px}.memoryitem small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.pageview{display:none;min-height:62vh}.pageview.active{display:block}.pagehead{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 16px}.pagehead h2{font-size:19px;margin:0}.pagehead p{font-size:11px;color:var(--muted);margin:5px 0}.pagegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pagecard{background:linear-gradient(145deg,#151f2bdf,#0f1722ee);border:1px solid var(--line);border-radius:19px;padding:18px}.pagecard h3{font-size:13px;margin:0 0 12px}.pagecard p,.pagecard small{font-size:11px;line-height:2;color:var(--muted)}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:10px;color:#aebbc8}.field input,.field textarea,.field select{width:100%;border:1px solid #2b3b4a;background:#0c141e;border-radius:11px;padding:11px;color:#eaf1f7;outline:0;font:inherit;font-size:11px}.field textarea{min-height:95px;resize:vertical}.action{border:1px solid #3d7772;background:#173638;color:#c9f3eb;border-radius:11px;padding:9px 14px;font-size:11px}.action.secondary{background:#121e29;border-color:#344554;color:#bdcbd7}.itemrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #253342;padding:11px 0;font-size:11px}.itemrow:last-child{border:0}.tag{font-size:9px;color:#a4e5d8;background:#153332;border:1px solid #2d5e59;border-radius:20px;padding:4px 8px}.empty{padding:22px;text-align:center;border:1px dashed #354555;border-radius:14px;color:var(--muted);font-size:11px}.switchrow{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #253342;font-size:11px}.notice{padding:11px;border-radius:12px;background:#292416;border:1px solid #5b4b2c;color:#d9c79e;font-size:10px;line-height:1.8;margin:12px 0}.footer{font-size:9px;color:#718092;text-align:center;padding:4px}
+@media(max-width:700px){.pagegrid{grid-template-columns:1fr}.pagehead{align-items:flex-start}}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero,.workspace{grid-template-columns:1fr}.orb{opacity:.55}}
+@media(max-width:700px){.app{display:block;padding:9px}.sidebar{min-height:0;padding:12px;border-radius:18px;margin-bottom:10px}.brand{border:0;padding:2px}.navtitle,.nav,.side-bottom{display:none}.sidebar.open .nav{display:grid}.sidebar.open .navtitle{display:block}.topbar{padding:13px;border-radius:16px}.greeting h1{font-size:16px}.status{font-size:0;padding:9px}.status .dot{margin:0}.hero,.workspace{gap:10px}.panel{padding:16px;border-radius:17px}.welcome h2{font-size:21px}.orb{width:100px;height:100px;left:5%;top:24%}.grid{gap:9px}.module{min-height:112px;padding:13px}.main{gap:11px}.topbar,.section-head{margin:0}.section-head{margin-top:6px}}
+
+.vault-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#05090fd9;backdrop-filter:blur(18px)}.vault-gate[hidden]{display:none}.vault-card{width:min(460px,100%);padding:26px;border:1px solid #35645f;border-radius:22px;background:linear-gradient(145deg,#172633,#0b121c);box-shadow:0 25px 90px #000b}.vault-card h2{font-size:20px;margin:8px 0}.vault-card p{font-size:11px;color:#aebbc8;line-height:2}.vault-card .field{margin:14px 0}.vault-card .action{width:100%;margin-top:8px}.vault-card .vault-error{min-height:20px;color:#e5b6a6;font-size:10px;line-height:1.8}.vault-card .vault-meta{color:#8fa0af;font-size:9px}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="logo">I</div><div><div class="brandname">I A I</div><div class="byline">CREATED BY MEHRAN</div></div></div>
+  <div><div class="navtitle">فضای کاری</div><nav class="nav" id="nav">
+    <button class="active" data-page="خانه"><span class="ico">⌂</span>خانه و داشبورد</button>
+    <button data-page="گفتگو"><span class="ico">◉</span>گفتگوی هوشمند</button>
+    <button data-page="حافظه"><span class="ico">▤</span>حافظه شخصی</button>
+    <button data-page="مهارت‌ها"><span class="ico">◇</span>مهارت‌ها و گردش‌کار</button>
+    <button data-page="دانش و فایل‌ها"><span class="ico">▧</span>دانش و فایل‌ها</button>
+  </nav></div>
+  <div><div class="navtitle">شخصی‌سازی</div><nav class="nav">
+    <button data-page="شخصیت"><span class="ico">✧</span>شخصیت و ادبیات</button>
+    <button data-page="صدا"><span class="ico">♫</span>صدا و مکالمه</button>
+    <button data-page="اتصال‌ها"><span class="ico">⌁</span>اتصال‌ها و همگام‌سازی</button>
+    <button data-page="تنظیمات"><span class="ico">⚙</span>تنظیمات</button>
+  </nav></div>
+  <div class="side-bottom"><div class="profile"><div class="avatar">M</div><div><strong>فضای شخصی مهران</strong><small>حساب محلی · خصوصی</small></div></div></div>
+</aside>
+<main class="main">
+<header class="topbar"><div class="greeting"><small>فضای هوشمند شخصی شما</small><h1>خوش آمدی، مهران</h1></div><div class="top-actions"><div class="status" id="storageStatus"><span class="dot"></span>در حال بررسی ذخیره‌سازی</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button><button class="iconbtn" aria-label="اعلان‌ها">♧</button></div></header>
+<section class="hero">
+  <div class="panel welcome"><div class="eyebrow">PERSONAL AI OPERATING SYSTEM</div><h2>یک هوش مصنوعی؛<br>با ذهن و سبک کاری تو.</h2><p>IAI با شناخت ترجیحات، دانش و گردش‌کارهای تأییدشده‌ات، به‌تدریج با شیوه کار تو هماهنگ می‌شود؛ آنلاین و با داده‌های ذخیره‌شده، آفلاین.</p><div class="quick"><button class="chip" data-prompt="یک گفتگوی جدید شروع کن">＋ گفتگوی جدید</button><button class="chip" data-prompt="حافظه‌های تأییدشده من را مرور کن">مرور حافظه</button><button class="chip" data-prompt="مهارت‌های ذخیره‌شده را نشان بده">مهارت‌های من</button></div><div class="orb"></div></div>
+  <div class="panel focus"><div class="focushead"><span class="eyebrow">YOUR AI CORE</span><span style="color:var(--gold);font-size:11px">نسخه شخصی</span></div><div><div class="metric">IAI<span style="font-size:12px;color:var(--muted)"> / CORE</span></div><h3>هسته هوشمندی شخصی</h3><p>حافظه، مهارت‌ها و سبک ارتباطی در یک فضای یکپارچه.</p><div class="progress"><span></span></div><p style="margin-top:8px">زیرساخت اولیه در حال توسعه</p></div></div>
+</section>
+<section><div class="section-head"><h3>ماژول‌های اصلی</h3><span>فضای کاری یکپارچه</span></div><div class="grid">
+  <button class="panel module" data-page="گفتگو"><div class="moduleico">◉</div><strong>گفتگوی هوشمند</strong><small>تعامل متنی و صوتی با دستیار شخصی</small></button>
+  <button class="panel module" data-page="حافظه"><div class="moduleico">▤</div><strong>حافظه شخصی</strong><small>حافظه دستگاه، سوابق و اطلاعات تأییدشده</small></button>
+  <button class="panel module" data-page="مهارت‌ها"><div class="moduleico">◇</div><strong>مهارت و یادگیری</strong><small>ثبت تجربه و ساخت گردش‌کارهای قابل استفاده</small></button>
+  <button class="panel module" data-page="دانش و فایل‌ها"><div class="moduleico">▧</div><strong>مرکز دانش</strong><small>اسناد، فایل‌ها و جست‌وجوی دانش شخصی</small></button>
+</div></section>
+<section class="workspace">
+  <div class="panel chat"><div class="chat-head"><div><h3>گفتگوی سریع</h3><small>پاسخ‌گو در فضای شخصی IAI</small></div><span class="status"><span class="dot"></span>آماده</span></div>
+    <div class="chatbody" id="chatbody"><div class="airow"><div class="mini-logo">I</div><div class="bubble"><strong>من IAI هستم.</strong><br>از اینجا می‌توانی گفتگو را شروع کنی. ترجیحات و اطلاعات جدید فقط با تأیید تو وارد حافظه می‌شوند.</div></div><div class="suggestions"><button data-prompt="امروز روی چه کاری تمرکز کنم؟">برنامه‌ریزی کار</button><button data-prompt="یک مهارت جدید از این گفتگو استخراج کن و برای تأیید نشان بده">یادگیری یک مهارت</button><button data-prompt="حافظه آفلاین من چگونه کار می‌کند؟">حافظه آفلاین</button></div></div>
+    <form class="composer" id="chatForm"><button type="button" class="iconbtn" title="میکروفون" aria-label="میکروفون">♫</button><input id="message" placeholder="پیامت را برای IAI بنویس..." autocomplete="off"><button class="send" type="submit">ارسال ←</button></form>
+  </div>
+  <div class="panel"><div class="section-head"><h3>حافظه و شخصی‌سازی</h3><span>کنترل در اختیار تو</span></div><div class="memorylist">
+    <div class="memoryitem"><i>◈</i><div><strong>حافظه محلی</strong><small>اطلاعات شخصی روی دستگاه نگهداری می‌شود.</small></div></div>
+    <div class="memoryitem"><i>✧</i><div><strong>سبک ارتباطی</strong><small>ادبیات، واژگان و لحن با تأیید تو تنظیم می‌شود.</small></div></div>
+    <div class="memoryitem"><i>⌁</i><div><strong>همگام‌سازی ایمیل</strong><small>اتصال Gmail پس از اجازه و انتخاب داده‌ها.</small></div></div>
+    <div class="memoryitem"><i>◌</i><div><strong>حالت آفلاین</strong><small>دسترسی به داده‌های از قبل ذخیره‌شده.</small></div></div>
+  </div></div>
+</section>
+<section class="pageview" id="pageView"></section><div class="footer">IAI · CREATED BY MEHRAN · PERSONAL DATA STAYS UNDER YOUR CONTROL</div>
+</main>
+</div>
+<div class="vault-gate" id="vaultGate" role="dialog" aria-modal="true" aria-labelledby="vaultTitle">
+  <div class="vault-card">
+    <div class="eyebrow">IAI · ENCRYPTED PERSONAL VAULT</div>
+    <h2 id="vaultTitle">خزانه امن حافظه</h2>
+    <p id="vaultDescription">برای دسترسی به حافظه شخصی، خزانه رمزنگاری‌شده را باز کن.</p>
+    <form id="vaultForm">
+      <div class="field"><label for="vaultPassphrase">عبارت عبور</label><input id="vaultPassphrase" type="password" minlength="12" autocomplete="current-password" required placeholder="حداقل ۱۲ نویسه"></div>
+      <div class="field" id="vaultConfirmField" hidden><label for="vaultConfirm">تکرار عبارت عبور</label><input id="vaultConfirm" type="password" minlength="12" autocomplete="new-password" placeholder="عبارت عبور را تکرار کن"></div>
+      <button class="action" id="vaultSubmit" type="submit">باز کردن خزانه</button>
+      <div class="vault-error" id="vaultError" role="alert"></div>
+    </form>
+    <div class="vault-meta">AES-256-GCM · PBKDF2-SHA256 · 310,000 iterations · کلید فقط در حافظه نشست</div>
+  </div>
+</div>
+<script type="module">
+import { IaiMemoryStore } from "./iai-memory.js";
+import { IaiEncryptedBackupCodec } from "./vendor/iai-core/encrypted-backup.js";
+let memoryStore;
+let memoryRows = [];
+let communicationProfile = null;
+let vaultUnlocked = false;
+let idleLockTimer;
+const IDLE_LOCK_MS = 5 * 60 * 1000;
+const vaultGate = document.getElementById("vaultGate");
+const vaultForm = document.getElementById("vaultForm");
+const vaultError = document.getElementById("vaultError");
+function showVaultGate(existing) {
+  vaultGate.hidden = false;
+  document.getElementById("vaultTitle").textContent = existing ? "خزانه امن را باز کن" : "ساخت خزانه امن";
+  document.getElementById("vaultDescription").textContent = existing
+    ? "عبارت عبور خزانه این دستگاه را وارد کن. پس از بارگذاری مجدد، بازکردن خزانه دوباره لازم است."
+    : "یک عبارت عبور قوی و یکتا بساز. این عبارت روی سرور ارسال یا ذخیره نمی‌شود؛ فراموشی آن به معنی از دست رفتن دسترسی به داده‌هاست.";
+  document.getElementById("vaultConfirmField").hidden = existing;
+  document.getElementById("vaultConfirm").required = !existing;
+  document.getElementById("vaultSubmit").textContent = existing ? "باز کردن خزانه" : "ایجاد خزانه رمزنگاری‌شده";
+  document.getElementById("vaultPassphrase").value = "";
+  document.getElementById("vaultConfirm").value = "";
+  vaultError.textContent = "";
+}
+function refreshIdleLock() {
+  if (!vaultUnlocked) return;
+  clearTimeout(idleLockTimer);
+  idleLockTimer = setTimeout(lockVault, IDLE_LOCK_MS);
+}
+function lockVault() {
+  if (!memoryStore || !vaultUnlocked) return;
+  memoryStore.lock();
+  vaultUnlocked = false;
+  memoryRows = [];
+  appDataCache.skills = [];
+  appDataCache.files = [];
+  pageView.innerHTML = "";
+  pageView.classList.remove("active");
+  vaultGate.hidden = false;
+  showVaultGate(true);
+  const status=document.getElementById("storageStatus");
+  if(status)status.innerHTML='<span class="dot"></span>خزانه قفل شد';
+}
+const memoryReady = IaiMemoryStore.open().then(async store => {
+  memoryStore = store;
+  const exists = await store.hasVault();
+  const status=document.getElementById("storageStatus");
+  if(status)status.innerHTML='<span class="dot"></span>خزانه رمزنگاری‌شده · '+(exists?"قفل":"راه‌اندازی نشده");
+  showVaultGate(exists);
+  return true;
+}).catch(error => {
+  console.error("IAI encrypted storage unavailable:", error);
+  const status=document.getElementById("storageStatus");
+  if(status)status.textContent="ذخیره‌سازی امن در دسترس نیست";
+  showVaultGate(false);
+  vaultError.textContent="مرورگر از ذخیره‌سازی امن پشتیبانی نمی‌کند: "+error.message;
+  return false;
+});
+vaultForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const ready = await memoryReady;
+  if (!ready) return;
+  const passphrase = document.getElementById("vaultPassphrase").value;
+  const confirm = document.getElementById("vaultConfirm").value;
+  const existing = await memoryStore.hasVault();
+  if (!existing && passphrase !== confirm) { vaultError.textContent="عبارت‌های عبور یکسان نیستند."; return; }
+  const submit = document.getElementById("vaultSubmit");
+  submit.disabled = true;
+  vaultError.textContent="در حال مشتق‌سازی کلید و بررسی خزانه…";
+  try {
+    if (existing) await memoryStore.unlock(passphrase);
+    else await memoryStore.createVault(passphrase);
+    vaultUnlocked = true;
+    vaultGate.hidden = true;
+    const status=document.getElementById("storageStatus");
+    if(status)status.innerHTML='<span class="dot"></span>خزانه رمزنگاری‌شده باز است';
+    let migrationMessage = "";
+    try {
+      const result = await memoryStore.migrateLegacy();
+      migrationMessage = result.alreadyComplete ? "مهاجرت قبلی قبلاً انجام شده است." : "مهاجرت امن انجام شد: "+result.migrated+" حافظه و "+result.migratedProfiles+" پروفایل تأییدشده.";
+    } catch (migrationError) {
+      if (migrationError?.name === "AbortError") migrationMessage = "داده قدیمی برای مهاجرت پیدا نشد؛ داده‌ای حذف نشد.";
+      else migrationMessage = "مهاجرت کامل نشد و داده قدیمی دست‌نخورده باقی ماند: "+migrationError.message;
+    }
+    if (migrationMessage) console.info("IAI migration:", migrationMessage);
+    await loadEncryptedAppData();
+    refreshIdleLock();
+    await showPage("خانه");
+  } catch (error) {
+    vaultError.textContent = error.message || "بازکردن خزانه ناموفق بود.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+["pointerdown","keydown","touchstart"].forEach(name => document.addEventListener(name, refreshIdleLock, {passive:true}));
+document.addEventListener("visibilitychange", () => { if (document.hidden) lockVault(); });
+
+const pageView=document.getElementById("pageView");
+const homeSections=[...document.querySelectorAll("main>.hero,main>section:not(.pageview)")];
+const appDataCache={skills:[],files:[]};
+const getData=k=>Array.isArray(appDataCache[k])?appDataCache[k]:[];
+const saveData=async(k,v)=>{appDataCache[k]=v;await memoryStore.saveAppData(k,v)};
+async function loadEncryptedAppData(){
+  for(const key of ["skills","files"]){
+    let value=await memoryStore.getAppData(key);
+    if(value===undefined){
+      let legacy=[];
+      try{legacy=JSON.parse(localStorage.getItem("iai_"+key)||"[]")}catch{}
+      if(Array.isArray(legacy)&&legacy.length){
+        await memoryStore.saveAppData(key,legacy);
+        value=await memoryStore.getAppData(key);
+        if(JSON.stringify(value)!==JSON.stringify(legacy))throw new Error("Encrypted migration verification failed for "+key);
+      }else value=[];
+    }
+    appDataCache[key]=Array.isArray(value)?value:[];
+  }
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const head=(t,s)=>'<div class="pagehead"><div><h2>'+t+'</h2><p>'+s+'</p></div><span class="tag">فضای شخصی</span></div>';
+function template(n){
+ const mem=memoryRows,skills=getData("skills"),files=getData("files");
+ if(n==="گفتگو")return head(n,"پیش‌نمایش رابط؛ اتصال مدل هنوز انجام نشده است.")+'<div class="pagecard"><div class="chatbody" id="fullChat"><div class="bubble">این نسخه به موتور پاسخ‌گو متصل نیست. پیام‌ها فقط در همین صفحه نمایش داده می‌شوند.</div></div><form class="composer" id="fullChatForm"><input id="fullMessage" placeholder="پیام خود را بنویس..."><button class="send">ارسال</button></form></div>';
+ if(n==="حافظه")return head(n,"حافظه پیشنهادی تا زمان تأیید تو فعال نمی‌شود.")+'<div class="pagegrid"><div class="pagecard"><h3>ثبت حافظه پیشنهادی</h3><form id="memoryForm"><div class="field"><label>عنوان</label><input id="memoryTitle" required maxlength="100"></div><div class="field"><label>محتوا</label><textarea id="memoryText" required maxlength="2000"></textarea></div><button class="action">ارسال برای تأیید</button></form><div class="notice">هر مورد ابتدا در وضعیت «در انتظار تأیید» قرار می‌گیرد. فقط موارد تأییدشده در حافظه فعال محسوب می‌شوند. محتوا و برچسب‌ها با AES-256-GCM رمزنگاری می‌شوند. کلید با PBKDF2-SHA256 مشتق و فقط در نشست جاری نگهداری می‌شود. مهاجرت از حافظه قبلی بدون حذف منبع انجام می‌شود.</div></div><div class="pagecard"><h3>مدیریت حافظه · '+mem.length+'</h3>'+(mem.length?mem.map((m,i)=>'<div class="itemrow"><span><b>'+esc(m.title)+'</b><br><small>'+esc(m.text)+'</small><br><span class="tag">'+(m.status==="approved"?"تأییدشده":m.status==="rejected"?"ردشده":"در انتظار تأیید")+'</span></span><span>'+(m.status!=="approved"?'<button class="action" data-am="'+esc(m.id)+'">تأیید</button> ':"")+'<button class="action secondary" data-dm="'+esc(m.id)+'">حذف</button></span></div>').join(""):'<div class="empty">هنوز حافظه‌ای ثبت نشده است.</div>')+'</div></div>';
+ if(n==="مهارت‌ها")return head(n,"ثبت و مدیریت دانش و روش‌های کاری.")+'<div class="pagegrid"><div class="pagecard"><h3>افزودن مهارت</h3><form id="skillForm"><div class="field"><label>نام مهارت</label><input id="skillName" required maxlength="100"></div><div class="field"><label>شرح یا دستورالعمل</label><textarea id="skillDesc" required maxlength="2000"></textarea></div><button class="action">ثبت مهارت</button></form></div><div class="pagecard"><h3>کتابخانه مهارت‌ها · '+skills.length+'</h3>'+(skills.length?skills.map((s,i)=>'<div class="itemrow"><span><b>'+esc(s.name)+'</b><br><small>'+esc(s.desc)+'</small></span><button class="action secondary" data-ds="'+i+'">حذف</button></div>').join(""):'<div class="empty">مهارتی ثبت نشده است.</div>')+'</div></div>';
+ if(n==="دانش و فایل‌ها")return head(n,"در این مرحله فقط فراداده اسناد ذخیره می‌شود؛ آپلود و استخراج محتوا متصل نیست.")+'<div class="pagecard"><h3>افزودن مرجع فایل</h3><form id="fileForm"><div class="field"><label>نام سند</label><input id="fileName" required maxlength="180"></div><div class="field"><label>یادداشت</label><textarea id="fileNote" maxlength="1500"></textarea></div><button class="action">ثبت مرجع</button></form><div class="notice">فایل واقعی آپلود نمی‌شود؛ این بخش فقط فراداده مرجع را ذخیره می‌کند.</div>'+(files.length?files.map((x,i)=>'<div class="itemrow"><span>'+esc(x.name)+'<br><small>'+esc(x.note||"بدون یادداشت")+'</small></span><button class="action secondary" data-df="'+i+'">حذف</button></div>').join(""):'<div class="empty">هنوز مرجعی ثبت نشده است.</div>')+'</div>';
+ if(n==="شخصیت"){
+  const p=communicationProfile;
+  const lang=p?.language||"فارسی", tone=p?.tonePreferences?.[0]||"مستقیم و فنی";
+  const length=p?.responseLength==="short"?"خلاصه و اجرایی":p?.responseLength==="detailed"?"تفصیلی":"متعادل";
+  return head(n,"پروفایل ارتباطی با تأیید صریح تو و به‌صورت رمزنگاری‌شده ذخیره می‌شود.")+
+  '<div class="pagecard"><form id="styleForm"><div class="field"><label>زبان پاسخ</label><select id="styleLang"><option '+(lang==="فارسی"?"selected":"")+' value="فارسی">فارسی</option><option '+(lang==="English"?"selected":"")+' value="English">English</option><option '+(lang==="دو زبانه"?"selected":"")+' value="دو زبانه">دو زبانه</option></select></div><div class="field"><label>لحن</label><select id="styleTone"><option '+(tone==="مستقیم و فنی"?"selected":"")+' value="مستقیم و فنی">مستقیم و فنی</option><option '+(tone==="رسمی"?"selected":"")+' value="رسمی">رسمی</option><option '+(tone==="آموزشی و مرحله‌ای"?"selected":"")+' value="آموزشی و مرحله‌ای">آموزشی و مرحله‌ای</option><option '+(tone==="خلاق و اکتشافی"?"selected":"")+' value="خلاق و اکتشافی">خلاق و اکتشافی</option></select></div><div class="field"><label>طول پاسخ</label><select id="styleLength"><option '+(length==="خلاصه و اجرایی"?"selected":"")+' value="خلاصه و اجرایی">خلاصه و اجرایی</option><option '+(length==="متعادل"?"selected":"")+' value="متعادل">متعادل</option><option '+(length==="تفصیلی"?"selected":"")+' value="تفصیلی">تفصیلی</option></select></div><button class="action">تأیید و ذخیره رمزنگاری‌شده</button></form><p id="styleSaved"></p><div class="notice">ذخیره این فرم به معنی رضایت صریح برای نگهداری همین ترجیحات در پروفایل شخصی رمزنگاری‌شده است.</div></div>';
+}
+if(n==="صدا")return head(n,"وضعیت قابلیت‌های صوتی.")+'<div class="pagecard"><div class="itemrow">ورودی صوتی <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تبدیل متن به گفتار <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تطبیق لحن گفتار <span class="tag">در نقشه راه</span></div><div class="notice">در این پیش‌نمایش ضبط یا ارسال صدا انجام نمی‌شود.</div></div>';
+ if(n==="اتصال‌ها")return head(n,"اتصال سرویس‌ها پس از OAuth امن و رضایت صریح.")+'<div class="pagecard"><div class="itemrow"><span><b>Gmail</b><br><small>خواندن ایمیل‌های انتخاب‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>فضای ابری</b><br><small>همگام‌سازی رمزنگاری‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>مدل هوش مصنوعی</b><br><small>اتصال ارائه‌دهنده مدل</small></span><span class="tag">متصل نیست</span></div><div class="notice">کلید API یا رمز عبور را در این صفحه وارد نکن.</div></div>';
+ if(n==="تنظیمات")return head(n,"کنترل داده‌ها و وضعیت خزانه رمزنگاری‌شده.")+'<div class="pagecard"><div class="itemrow">ذخیره‌سازی داده‌های شخصی <span class="tag">AES-256-GCM</span></div><div class="itemrow">قفل خودکار پس از بی‌فعالیتی <span class="tag">۵ دقیقه</span></div><div class="itemrow">همگام‌سازی ابری <span class="tag">غیرفعال</span></div><button class="action secondary" id="lockVault">قفل‌کردن خزانه</button> <button class="action secondary" id="exportEncryptedBackup">ساخت پشتیبان رمزنگاری‌شده</button> <button class="action secondary" id="importEncryptedBackup">بازیابی پشتیبان رمزنگاری‌شده</button><input id="backupFile" type="file" accept=".json,application/json" hidden><button class="action secondary" id="exportData">خروجی JSON رمزگشایی‌شده</button> <button class="action secondary" id="clearData">حذف دائمی داده‌های این کاربر</button><div class="notice">پشتیبان قابل‌حمل با AES-256-GCM و عبارت عبور مستقل رمزنگاری می‌شود. بازیابی فقط در فضای داده خالی انجام می‌شود و داده موجود را بازنویسی نمی‌کند. عبارت عبور پشتیبان را جداگانه و امن نگهداری کن. خروجی JSON رمزگشایی‌شده همچنان ناامن است.</div></div>';
+ return head("خانه","داشبورد اصلی");
+}
+async function showPage(n){
+ document.querySelector(".greeting h1").textContent=n==="خانه"?"خوش آمدی، مهران":n;
+ homeSections.forEach(s=>s.style.display=n==="خانه"?"":"none");
+ if(n==="خانه"){pageView.classList.remove("active");pageView.innerHTML="";return}
+ if(n==="حافظه"||n==="شخصیت"){const ready=await memoryReady;if(!ready||!vaultUnlocked){showVaultGate(memoryStore?await memoryStore.hasVault().catch(()=>false):false);return}if(n==="حافظه")memoryRows=await memoryStore.list();if(n==="شخصیت")communicationProfile=await memoryStore.getCommunicationProfile();}
+ pageView.classList.add("active");pageView.innerHTML=template(n);wire(n);
+}
+function wire(n){
+ const submit=(id,fn)=>{const el=document.getElementById(id);if(el)el.onsubmit=async e=>{e.preventDefault();try{await fn()}catch(error){console.error("IAI UI action failed:",error);const card=el.closest(".pagecard")||pageView;let message=card.querySelector(".action-error");if(!message){message=document.createElement("p");message.className="action-error";card.appendChild(message)}message.textContent=error.message||"عملیات ناموفق بود."}}};
+ submit("memoryForm",async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در این مرورگر در دسترس نیست.");await memoryStore.add(memoryTitle.value,memoryText.value);await showPage(n)}catch(error){alert(error.message)}});
+ submit("skillForm",async()=>{const a=getData("skills");a.unshift({name:skillName.value.trim(),desc:skillDesc.value.trim()});await saveData("skills",a);await showPage(n)});
+ submit("fileForm",async()=>{const a=getData("files");a.unshift({name:fileName.value.trim(),note:fileNote.value.trim()});await saveData("files",a);await showPage(n)});
+ submit("styleForm",async()=>{try{await memoryStore.saveCommunicationProfile({language:styleLang.value,accentFeatures:[],vocabulary:[],preferredPhrases:[],formality:styleTone.value==="رسمی"?0.9:0.65,responseLength:styleLength.value==="خلاصه و اجرایی"?"short":styleLength.value==="تفصیلی"?"detailed":"balanced",tonePreferences:[styleTone.value],confidence:1,updatedAt:Date.now()});communicationProfile=await memoryStore.getCommunicationProfile();styleSaved.textContent="پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد."}catch(error){styleSaved.textContent=error.message}});
+ submit("fullChatForm",()=>{const v=fullMessage.value.trim();if(!v)return;const d=document.createElement("div");d.className="bubble";d.textContent=v;fullChat.appendChild(d);const a=document.createElement("div");a.className="bubble";a.textContent="مدل پاسخ‌گو متصل نیست؛ پیام فقط در همین صفحه نمایش داده شد.";fullChat.appendChild(a);fullMessage.value=""});
+ pageView.querySelectorAll("[data-am]").forEach(b=>b.onclick=async()=>{try{await memoryStore.approve(b.dataset.am);await showPage(n)}catch(error){alert(error.message)}});pageView.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{try{await memoryStore.remove(b.dataset.dm);await showPage(n)}catch(error){alert(error.message)}});[["ds","skills"],["df","files"]].forEach(([attr,key])=>pageView.querySelectorAll("[data-"+attr+"]").forEach(b=>b.onclick=async()=>{const a=getData(key);a.splice(+b.dataset[attr],1);await saveData(key,a);await showPage(n)}));
+ const lock=document.getElementById("lockVault");if(lock)lock.onclick=()=>lockVault();
+ const ex=document.getElementById("exportData");if(ex)ex.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");const d={memories:await memoryStore.export(),communicationProfile:await memoryStore.getCommunicationProfile(),skills:getData("skills"),files:getData("files")};const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="iai-local-data.json";a.click();URL.revokeObjectURL(a.href)}catch(error){alert(error.message)}};
+ const encryptedBackup=document.getElementById("exportEncryptedBackup");
+ if(encryptedBackup)encryptedBackup.onclick=async()=>{try{if(!vaultUnlocked)throw new Error("ابتدا خزانه را باز کن.");const passphrase=prompt("یک عبارت عبور مستقل برای فایل پشتیبان (حداقل ۱۲ نویسه) وارد کن:");if(passphrase===null)return;const snapshot=await memoryStore.createBackupSnapshot();const backup=await IaiEncryptedBackupCodec.create(snapshot,passphrase);const url=URL.createObjectURL(new Blob([backup],{type:"application/json"}));const link=document.createElement("a");link.href=url;link.download="iai-encrypted-backup.iai.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);alert("پشتیبان رمزنگاری‌شده ساخته شد. فایل و عبارت عبور را جداگانه نگهداری کن.");}catch(error){alert(error.message)}};
+ const importBackup=document.getElementById("importEncryptedBackup");
+ const backupFile=document.getElementById("backupFile");
+ if(importBackup&&backupFile){importBackup.onclick=()=>backupFile.click();backupFile.onchange=async()=>{try{const file=backupFile.files?.[0];if(!file)return;if(file.size>50*1024*1024)throw new Error("حداکثر اندازه فایل پشتیبان ۵۰ مگابایت است.");const passphrase=prompt("عبارت عبور فایل پشتیبان را وارد کن:");if(passphrase===null)return;const serialized=await file.text();const snapshot=await IaiEncryptedBackupCodec.restore(serialized,passphrase);const result=await memoryStore.restoreBackupSnapshot(snapshot);await loadEncryptedAppData();alert("بازیابی و راستی‌آزمایی انجام شد: "+result.memories+" حافظه، "+result.tombstones+" سابقه حذف، "+result.appData+" داده برنامه.");await showPage("تنظیمات");}catch(error){alert(error.message||"بازیابی پشتیبان ناموفق بود.");}finally{backupFile.value="";}}}
+ const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));appDataCache.skills=[];appDataCache.files=[];vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
+}
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));const m=document.querySelector('.nav button[data-page="'+b.dataset.page+'"]');if(m)m.classList.add("active");showPage(b.dataset.page);document.getElementById("sidebar").classList.remove("open")}));
+document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
+const input=document.getElementById("message"),body=document.getElementById("chatbody");
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.prompt;input.focus()}));
+document.getElementById("chatForm").addEventListener("submit",e=>{e.preventDefault();const v=input.value.trim();if(!v)return;const row=document.createElement("div");row.className="bubble";row.style.cssText="align-self:flex-start;background:#203b3a;border-color:#376d68";row.textContent=v;body.appendChild(row);input.value="";const hint=document.createElement("div");hint.className="bubble";hint.textContent="موتور پاسخ‌گویی هنوز متصل نیست؛ این پیام فقط در پیش‌نمایش نمایش داده شد.";body.appendChild(hint);body.scrollTop=body.scrollHeight});
+</script>
+</body></html>

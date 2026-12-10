@@ -1,0 +1,62 @@
+name: IAI UI validation
+
+on:
+  push:
+    branches:
+      - feat/iai-neural-space-ui
+      - feat/iai-memory-indexeddb-integration
+      - feat/iai-ui-encrypted-vault-integration
+    paths:
+      - "iai-ui/**"
+      - ".github/workflows/iai-ui-validation.yml"
+  pull_request:
+    paths:
+      - "iai-ui/**"
+      - ".github/workflows/iai-ui-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install UI test dependencies
+        working-directory: iai-ui
+        run: npm install --no-audit --no-fund
+      - name: Build canonical TypeScript memory core and run IndexedDB lifecycle tests
+        working-directory: iai-ui
+        run: npm test
+      - name: Install Chromium for browser smoke tests
+        working-directory: iai-ui
+        run: npx playwright install chromium
+      - name: Run real-browser memory workflow
+        working-directory: iai-ui
+        run: npm run test:browser
+      - name: Check JavaScript module syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('iai-ui/index.html', 'utf8');
+          const match = html.match(/<script type="module">([\s\S]*?)<\/script>/i);
+          if (!match) throw new Error('JavaScript module script not found');
+          fs.writeFileSync('/tmp/iai-ui-inline.mjs', match[1]);
+          for (const marker of ['dir="rtl"', 'id="pageView"', 'data-am', 'memoryStore.add', 'memoryStore.approve', 'memoryStore.remove', 'exportData']) {
+            if (!html.includes(marker)) throw new Error('Missing required UI marker: ' + marker);
+          }
+          NODE
+          node --check /tmp/iai-ui-inline.mjs
+          node --check iai-ui/iai-memory.js
+      - name: Check essential layout and accessibility hooks
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('iai-ui/index.html', 'utf8');
+          const required = ['name="viewport"', 'id="menuBtn"', 'id="chatForm"', 'aria-label='];
+          for (const marker of required) {
+            if (!html.includes(marker)) throw new Error('Missing: ' + marker);
+          }
+          console.log('RTL shell, navigation, chat form and accessibility labels found.');
+          NODE

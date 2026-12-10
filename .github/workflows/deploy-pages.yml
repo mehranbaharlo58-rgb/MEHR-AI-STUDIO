@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "ui/**"
+      - "iai-ui/**"
+      - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    paths:
+      - "ui/**"
+      - "iai-ui/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -27,12 +33,24 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload static UI preview
+      - name: Build IAI browser core
+        working-directory: iai-ui
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:core
+      - name: Assemble static site
+        run: |
+          mkdir -p public/iai-ui/vendor
+          cp -R ui/. public/
+          cp iai-ui/index.html iai-ui/iai-memory.js public/iai-ui/
+          cp -R iai-ui/vendor/iai-core public/iai-ui/vendor/
+      - name: Upload static UI and IAI preview
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ui
+          path: public
 
   deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

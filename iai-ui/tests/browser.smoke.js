@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { chromium } from "playwright";
+
+const root = process.cwd();
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8"
+};
+
+test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory", async () => {
+  const server = createServer(async (req, res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+      const file = resolve(root, relative);
+      if (file !== root && !file.startsWith(root + sep)) {
+        res.writeHead(403).end("Forbidden");
+        return;
+      }
+      const body = await readFile(file);
+      res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end("Not found");
+    }
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await context.addInitScript(() => {
+    localStorage.setItem("iai_skills", JSON.stringify([{ name: "Legacy encrypted migration", desc: "Copied from old localStorage." }]));
+  });
+  const page = await context.newPage();
+  try {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultConfirm").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
+
+    await page.locator('.nav button[data-page="حافظه"]').click();
+    await page.locator("#memoryTitle").fill("Browser smoke test");
+    await page.locator("#memoryText").fill("Persisted memory requires explicit approval.");
+    await page.locator("#memoryForm button").click();
+    await page.getByText("در انتظار تأیید", { exact: true }).waitFor();
+
+    await page.locator("[data-am]").click();
+    await page.getByText("تأییدشده", { exact: true }).waitFor();
+
+    await page.locator('.nav button[data-page="مهارت‌ها"]').click();
+    await page.getByText("Legacy encrypted migration", { exact: true }).waitFor();
+    await page.locator("#skillName").fill("Encrypted skill");
+    await page.locator("#skillDesc").fill("This skill record is encrypted at rest.");
+    await page.locator("#skillForm button").click();
+    await page.getByText("Encrypted skill", { exact: true }).waitFor();
+
+    await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
+    await page.locator("#fileName").fill("Encrypted file reference");
+    await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
+    await page.locator("#fileForm button").click();
+    await page.waitForFunction(() => {
+      const text = document.querySelector("#pageView")?.innerText || "";
+      return text.includes("Encrypted file reference") || Boolean(document.querySelector("#pageView .action-error"));
+    }, { timeout: 7000 });
+    const filePageText = await page.locator("#pageView").innerText();
+    assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
+    const rawFileRecord = await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("iai-encrypted-memory", 3);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const tx = db.transaction("appData", "readonly");
+      const row = await new Promise((resolve, reject) => {
+        const request = tx.objectStore("appData").get(["local-preview-user", "files"]);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext) } : null;
+    });
+    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true });
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("wrong browser passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.getByText(/Unable to decrypt/).waitFor();
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
+    await page.locator('.nav button[data-page="شخصیت"]').click();
+    await page.locator("#styleTone").selectOption("آموزشی و مرحله‌ای");
+    await page.locator("#styleForm button").click();
+    await page.getByText("پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد.").waitFor();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator('.nav button[data-page="شخصیت"]').click();
+    await page.locator("#styleTone").waitFor();
+    assert.equal(await page.locator("#styleTone").inputValue(), "آموزشی و مرحله‌ای");
+    await page.locator('.nav button[data-page="مهارت‌ها"]').click();
+    await page.getByText("Encrypted skill", { exact: true }).waitFor();
+    await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
+    await page.locator("#fileForm").waitFor();
+    const reloadedFileText = await page.locator("#pageView").innerText();
+    assert.ok(reloadedFileText.includes("Encrypted file reference"), "Encrypted file reference missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
+
+    await page.locator('.nav button[data-page="حافظه"]').click();
+    await page.getByText("Browser smoke test", { exact: true }).waitFor();
+    await page.getByText("تأییدشده", { exact: true }).waitFor();
+
+    await page.locator("[data-dm]").click();
+    await page.getByText("هنوز حافظه‌ای ثبت نشده است.", { exact: true }).waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#menuBtn").click();
+    await page.locator('.nav button[data-page="حافظه"]').click();
+    await page.locator("#memoryTitle").fill("Mobile viewport test");
+    await page.locator("#memoryText").fill("Mobile browser layout keeps the consent flow usable.");
+    await page.locator("#memoryForm button").click();
+    await page.getByText("در انتظار تأیید", { exact: true }).waitFor();
+    await page.locator("[data-am]").click();
+    await page.getByText("تأییدشده", { exact: true }).waitFor();
+    await page.locator("[data-dm]").click();
+    await page.getByText("هنوز حافظه‌ای ثبت نشده است.", { exact: true }).waitFor();
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+    await browser.close();
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+});
