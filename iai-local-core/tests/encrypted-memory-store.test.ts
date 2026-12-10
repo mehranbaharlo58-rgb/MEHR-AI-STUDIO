@@ -135,3 +135,24 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
     } finally { source.close(); }
   } finally { encrypted.close(); }
 });
+
+
+test("locked vault cannot change consent or create deletion tombstones", async () => {
+  await deleteDb("iai-encrypted-memory");
+  const store = await IaiEncryptedMemoryStore.open("locked-mutation-user");
+  try {
+    await store.createVault("locked mutation test passphrase");
+    const record = await store.put({
+      userId: "locked-mutation-user", kind: "fact", content: "Must remain pending",
+      source: "user_explicit"
+    });
+    store.lock();
+    await assert.rejects(store.setConsent(record.id, "approved"), /Vault is locked/);
+    await assert.rejects(store.delete(record.id), /Vault is locked/);
+    await store.unlock("locked mutation test passphrase");
+    const unchanged = await store.list();
+    assert.equal(unchanged.length, 1);
+    assert.equal(unchanged[0].consentStatus, "pending");
+    assert.equal(unchanged[0].deletedAt, undefined);
+  } finally { store.close(); }
+});
