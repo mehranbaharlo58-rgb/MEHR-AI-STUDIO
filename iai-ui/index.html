@@ -86,7 +86,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
     <div class="eyebrow">IAI · ENCRYPTED PERSONAL VAULT</div>
     <h2 id="vaultTitle">خزانه امن حافظه</h2>
     <p id="vaultDescription">برای دسترسی به حافظه شخصی، خزانه رمزنگاری‌شده را باز کن.</p>
-    <form id="vaultForm">
+    <form id="vaultForm" novalidate>
       <div class="field"><label for="vaultPassphrase">عبارت عبور</label><input id="vaultPassphrase" type="password" minlength="12" autocomplete="current-password" required placeholder="حداقل ۱۲ نویسه"></div>
       <div class="field" id="vaultConfirmField" hidden><label for="vaultConfirm">تکرار عبارت عبور</label><input id="vaultConfirm" type="password" minlength="12" autocomplete="new-password" placeholder="عبارت عبور را تکرار کن"></div>
       <button class="action" id="vaultSubmit" type="submit">باز کردن خزانه</button>
@@ -120,6 +120,7 @@ function showVaultGate(existing) {
     : "یک عبارت عبور قوی و یکتا بساز. این عبارت روی سرور ارسال یا ذخیره نمی‌شود؛ فراموشی آن به معنی از دست رفتن دسترسی به داده‌هاست.";
   document.getElementById("vaultConfirmField").hidden = existing;
   document.getElementById("vaultConfirm").required = !existing;
+  document.getElementById("vaultPassphrase").autocomplete = existing ? "current-password" : "new-password";
   document.getElementById("vaultSubmit").textContent = existing ? "باز کردن خزانه" : "ایجاد خزانه رمزنگاری‌شده";
   document.getElementById("vaultPassphrase").value = "";
   document.getElementById("vaultConfirm").value = "";
@@ -166,10 +167,25 @@ vaultForm.addEventListener("submit", async event => {
   event.preventDefault();
   const ready = await memoryReady;
   if (!ready) return;
-  const passphrase = document.getElementById("vaultPassphrase").value;
-  const confirm = document.getElementById("vaultConfirm").value;
+  const passphraseInput = document.getElementById("vaultPassphrase");
+  const confirmInput = document.getElementById("vaultConfirm");
+  const passphrase = passphraseInput.value;
+  const confirm = confirmInput.value;
   const existing = await memoryStore.hasVault();
-  if (!existing && passphrase !== confirm) { vaultError.textContent="عبارت‌های عبور یکسان نیستند."; return; }
+  if (passphrase.length < 12) {
+    vaultError.textContent = "عبارت عبور باید حداقل ۱۲ نویسه داشته باشد.";
+    passphraseInput.focus();
+    return;
+  }
+  if (!existing && passphrase !== confirm) {
+    vaultError.textContent = "عبارت‌های عبور یکسان نیستند؛ هر دو فیلد را بررسی کن.";
+    confirmInput.focus();
+    return;
+  }
+  if (!globalThis.isSecureContext || !globalThis.crypto?.subtle) {
+    vaultError.textContent = "رمزنگاری امن در این محیط فعال نیست. صفحه را از نشانی HTTPS باز کن و مرورگر را به‌روز نگه دار.";
+    return;
+  }
   const submit = document.getElementById("vaultSubmit");
   submit.disabled = true;
   vaultError.textContent="در حال مشتق‌سازی کلید و بررسی خزانه…";
@@ -177,6 +193,8 @@ vaultForm.addEventListener("submit", async event => {
     if (existing) await memoryStore.unlock(passphrase);
     else await memoryStore.createVault(passphrase);
     vaultUnlocked = true;
+    passphraseInput.value = "";
+    confirmInput.value = "";
     vaultGate.hidden = true;
     const status=document.getElementById("storageStatus");
     if(status)status.innerHTML='<span class="dot"></span>خزانه رمزنگاری‌شده باز است';
@@ -193,7 +211,8 @@ vaultForm.addEventListener("submit", async event => {
     refreshIdleLock();
     await showPage("خانه");
   } catch (error) {
-    vaultError.textContent = error.message || "بازکردن خزانه ناموفق بود.";
+    console.error("IAI vault initialization failed:", error);
+    vaultError.textContent = error.message || "ساخت یا بازکردن خزانه ناموفق بود. داده‌های قبلی پاک نشده‌اند.";
   } finally {
     submit.disabled = false;
   }
