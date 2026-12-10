@@ -1,0 +1,28 @@
+name: IAI local core validation
+
+on:
+  push:
+    branches:
+      - feat/iai-local-core
+    paths:
+      - "iai-local-core/**"
+      - ".github/workflows/iai-core-validation.yml"
+  pull_request:
+    paths:
+      - "iai-local-core/**"
+      - ".github/workflows/iai-core-validation.yml"
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install TypeScript
+        working-directory: iai-local-core
+        run: npm install --no-audit --no-fund
+      - name: TypeScript strict typecheck
+        working-directory: iai-local-core
+        run: npm run typecheck
