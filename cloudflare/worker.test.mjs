@@ -90,3 +90,17 @@ test("tampered guest sessions cannot call the model", async () => {
   }), ENV);
   assert.equal(response.status, 401);
 });
+
+test("guest config stays disabled until secrets and both rate limiters are installed", async () => {
+  const incomplete = [
+    { ...ENV, TURNSTILE_SECRET: "" },
+    { ...ENV, IAI_SESSION_SIGNING_SECRET: "" },
+    { ...ENV, SESSION_LIMITER: undefined },
+    { ...ENV, GENERATION_LIMITER: undefined },
+  ];
+  for (const configuration of incomplete) {
+    const response = await worker.fetch(request("/api/config"), configuration);
+    assert.equal(response.status, 200);
+    assert.equal((await payload(response)).guest_enabled, false);
+  }
+});
