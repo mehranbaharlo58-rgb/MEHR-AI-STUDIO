@@ -66,6 +66,9 @@ test("TypeScript core enforces consent, user isolation and tombstone restoration
       });
       await done;
       assert.equal(currentTombstone, undefined);
+      await store.clearUserData(input.userId);
+      assert.equal((await store.exportUser(input.userId)).length, 0);
+      assert.equal((await store.exportUser("core-user-b")).length, 0);
     } finally {
       db.close();
     }
