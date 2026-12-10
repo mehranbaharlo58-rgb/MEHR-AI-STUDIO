@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/iai-local-core
+      - feat/iai-encrypted-memory-storage-v1
     paths:
       - "iai-local-core/**"
       - ".github/workflows/iai-core-validation.yml"
