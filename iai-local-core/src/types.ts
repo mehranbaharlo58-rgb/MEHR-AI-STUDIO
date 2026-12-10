@@ -28,7 +28,6 @@ export interface NewMemoryRecord {
   content: string;
   source: MemorySource;
   confidence?: number;
-  consentStatus?: ConsentStatus;
   sourceRef?: string;
   tags?: string[];
 }
