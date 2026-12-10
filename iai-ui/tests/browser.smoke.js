@@ -13,7 +13,7 @@ const mime = {
   ".json": "application/json; charset=utf-8"
 };
 
-test("browser persists pending memory and requires explicit approval", async () => {
+test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory", async () => {
   const server = createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
@@ -39,7 +39,12 @@ test("browser persists pending memory and requires explicit approval", async () 
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
-    await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultConfirm").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Browser smoke test");
@@ -51,7 +56,11 @@ test("browser persists pending memory and requires explicit approval", async () 
     await page.getByText("تأییدشده", { exact: true }).waitFor();
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
     await page.getByText("تأییدشده", { exact: true }).waitFor();
@@ -61,6 +70,10 @@ test("browser persists pending memory and requires explicit approval", async () 
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
     await page.locator("#menuBtn").click();
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Mobile viewport test");
