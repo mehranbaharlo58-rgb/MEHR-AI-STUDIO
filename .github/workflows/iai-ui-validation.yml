@@ -5,6 +5,7 @@ on:
     branches:
       - feat/iai-neural-space-ui
       - feat/iai-memory-indexeddb-integration
+      - feat/iai-ui-encrypted-vault-integration
     paths:
       - "iai-ui/**"
       - ".github/workflows/iai-ui-validation.yml"
