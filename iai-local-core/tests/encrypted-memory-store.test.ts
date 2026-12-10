@@ -133,16 +133,18 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
     });
     try {
       const read = destinationDb.transaction(["memory", "tombstones"], "readonly");
-      const deleted = await new Promise<any>((resolve, reject) => {
-        const request = read.objectStore("memory").get("legacy-deleted-2");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      const tombstone = await new Promise<any>((resolve, reject) => {
-        const request = read.objectStore("tombstones").get("legacy-deleted-2");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
+      const [deleted, tombstone] = await Promise.all([
+        new Promise<any>((resolve, reject) => {
+          const request = read.objectStore("memory").get("legacy-deleted-2");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+        new Promise<any>((resolve, reject) => {
+          const request = read.objectStore("tombstones").get("legacy-deleted-2");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        })
+      ]);
       assert.equal(deleted.deletedAt, 30);
       assert.equal(tombstone.revision, 3);
     } finally { destinationDb.close(); }
