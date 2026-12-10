@@ -98,10 +98,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator(".connect-first-run").waitFor({ state: "visible" });
     await page.locator("#chatModelToken").fill("t".repeat(40));
     await page.locator("#chatConnectButton").click();
-    await page.waitForFunction(() => { const value = document.querySelector("#chatConnectStatus")?.textContent || ""; return value && !value.includes("پس از تأیید اتصال"); }, null, { timeout: 8000 }).catch(async error => { throw new Error("Chat connection did not report a result: " + await page.locator("#chatConnectStatus").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message); });
-    const chatConnectionStatus = await page.locator("#chatConnectStatus").innerText();
-    assert.match(chatConnectionStatus, /اتصال تأیید شد/, "Chat connection failed: " + chatConnectionStatus + "; page errors: " + errors.join(" | "));
     await page.locator(".connect-first-run").waitFor({ state: "detached" });
+    await page.getByText("اتصال برقرار شد. گفتگو آماده است.", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
