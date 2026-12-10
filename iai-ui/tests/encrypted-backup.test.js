@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { indexedDB, IDBFactory } from "fake-indexeddb";
-globalThis.indexedDB = indexedDB;
+const originalIndexedDB = indexedDB;
+globalThis.indexedDB = originalIndexedDB;
 globalThis.crypto ??= webcrypto;
 
 const { IaiEncryptedBackupCodec } = await import("../vendor/iai-core/encrypted-backup.js");
