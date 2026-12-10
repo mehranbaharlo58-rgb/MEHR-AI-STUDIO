@@ -14,9 +14,17 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     request.onblocked = () => reject(new Error("Database deletion blocked"));
   });
 
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("iai-encrypted-memory");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Encrypted database deletion blocked"));
+  });
   const store = await IaiMemoryStore.open("user-a");
   const otherUserStore = await IaiMemoryStore.open("user-b");
   try {
+    await store.createVault("user a test vault passphrase");
+    await otherUserStore.createVault("user b test vault passphrase");
     const created = await store.add("عنوان آزمون", "محتوای حافظه برای آزمون");
     assert.equal(created.status, "pending");
     assert.equal(created.title, "عنوان آزمون");
