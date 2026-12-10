@@ -282,27 +282,73 @@ export class IaiEncryptedMemoryStore {
 
     let migrated = 0;
     for (const old of legacyRows) {
-      if (!old.deletedAt) {
-        const created = await this.put({
+      if (old.userId !== this.userId || !old.id || typeof old.content !== "string" || !old.content.trim()) {
+        throw new Error("Legacy record failed identity or content validation");
+      }
+      const privateFields: PrivateFields = {
+        content: old.content.normalize("NFC").trim(),
+        tags: Array.isArray(old.tags) ? [...new Set(old.tags)] : [],
+        sourceRef: old.sourceRef
+      };
+      const payload = await this.vault.encrypt(JSON.stringify(privateFields), aad(this.userId, old.id));
+
+      const existingRead = this.db.transaction(RECORDS, "readonly");
+      const existingDone = done(existingRead);
+      const existing = await req(existingRead.objectStore(RECORDS).get(old.id)) as StoredRecord | undefined;
+      await existingDone;
+      if (existing) {
+        if (existing.userId !== this.userId ||
+            (await this.decode(existing)).content !== privateFields.content) {
+          throw new Error("Migration record ID conflict; legacy data was left untouched");
+        }
+      } else {
+        const record: StoredRecord = {
+          id: old.id,
           userId: this.userId,
           kind: old.kind,
-          content: old.content,
           source: old.source,
           confidence: old.confidence,
-          sourceRef: old.sourceRef,
-          tags: old.tags
-        });
-        if (created.consentStatus !== old.consentStatus && old.consentStatus !== "pending") {
-          await this.setConsent(created.id, old.consentStatus as "approved" | "rejected");
+          createdAt: old.createdAt,
+          updatedAt: old.updatedAt,
+          revision: old.revision,
+          consentStatus: old.consentStatus,
+          deletedAt: old.deletedAt,
+          payload
+        };
+        const write = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
+        const writeDone = done(write);
+        write.objectStore(RECORDS).add(record);
+        if (old.deletedAt) {
+          write.objectStore(TOMBSTONES).put({
+            id: old.id,
+            userId: this.userId,
+            deletedAt: old.deletedAt,
+            revision: old.revision
+          } satisfies MemoryTombstone);
         }
+        await writeDone;
       }
       migrated += 1;
     }
 
-    const verified = await this.list();
-    if (verified.length < legacyRows.filter(row => !row.deletedAt).length) {
-      throw new Error("Migration verification failed; legacy data was left untouched");
+    const verifyRead = this.db.transaction(RECORDS, "readonly");
+    const verifyDone = done(verifyRead);
+    const destinationRows = await req(
+      verifyRead.objectStore(RECORDS).index("by-user").getAll(this.userId)
+    ) as StoredRecord[];
+    await verifyDone;
+    const destinationById = new Map(destinationRows.map(row => [row.id, row]));
+    for (const old of legacyRows) {
+      const destination = destinationById.get(old.id);
+      if (!destination) throw new Error("Migration verification failed; legacy data was left untouched");
+      const decoded = await this.decode(destination);
+      if (decoded.content !== old.content.normalize("NFC").trim() ||
+          decoded.consentStatus !== old.consentStatus ||
+          decoded.deletedAt !== old.deletedAt) {
+        throw new Error("Migration verification mismatch; legacy data was left untouched");
+      }
     }
+
     const write = this.db.transaction(MIGRATIONS, "readwrite");
     const writeDone = done(write);
     write.objectStore(MIGRATIONS).put({
