@@ -168,7 +168,7 @@ export class IaiEncryptedMemoryStore {
   }
 
   async search(query: string, limit = 20): Promise<MemoryRecord[]> {
-    const terms = query.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const rows = await this.list();
     return rows
       .filter(record => record.consentStatus === "approved")
@@ -244,7 +244,7 @@ export class IaiEncryptedMemoryStore {
       lines.push(line);
       size += line.length;
     }
-    return lines.join("\\n");
+    return lines.join("\n");
   }
 
   async exportUser(): Promise<MemoryRecord[]> { return this.list(); }
