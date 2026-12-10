@@ -174,5 +174,20 @@ export class IaiMemoryStore {
     return rows;
   }
 
+  async clearUserData(userId: string): Promise<void> {
+    if (!userId.trim()) throw new Error("userId is required");
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, PROFILES], "readwrite");
+    const completed = done(tx);
+    const records = tx.objectStore(RECORDS);
+    const tombstones = tx.objectStore(TOMBSTONES);
+    const profiles = tx.objectStore(PROFILES);
+    const recordKeys = await req(records.index("by-user").getAllKeys(userId)) as IDBValidKey[];
+    const tombstoneKeys = await req(tombstones.index("by-user").getAllKeys(userId)) as IDBValidKey[];
+    for (const key of recordKeys) records.delete(key);
+    for (const key of tombstoneKeys) tombstones.delete(key);
+    profiles.delete(userId);
+    await completed;
+  }
+
   close(): void { this.db.close(); }
 }
