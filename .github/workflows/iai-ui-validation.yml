@@ -30,7 +30,7 @@ jobs:
         run: npm test
       - name: Install Chromium for browser smoke tests
         working-directory: iai-ui
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run real-browser memory workflow
         working-directory: iai-ui
         run: npm run test:browser
