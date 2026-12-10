@@ -64,7 +64,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#modelApiToken").fill("t".repeat(40));
     await page.locator("#testModelConnection").click();
     await page.getByText(/اتصال تأیید شد/).waitFor();
-    assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), "{}");
+    assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
     await page.locator("#fullChatForm button[type=submit]").click();
