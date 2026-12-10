@@ -213,7 +213,16 @@ export default {
       let pageHostname;
       try { pageHostname = new URL(request.headers.get("Origin")).hostname; } catch { pageHostname = ""; }
       const hosts = (env.TURNSTILE_HOSTNAMES || "").split(",").map(value => value.trim()).filter(Boolean);
-      if (!env.TURNSTILE_SITEKEY || !hosts.includes(pageHostname)) {
+      const guestReady = Boolean(
+        env.TURNSTILE_SITEKEY &&
+        env.TURNSTILE_SECRET &&
+        env.IAI_SESSION_SIGNING_SECRET &&
+        env.IAI_SESSION_SIGNING_SECRET.length >= 32 &&
+        env.SESSION_LIMITER &&
+        env.GENERATION_LIMITER &&
+        hosts.includes(pageHostname)
+      );
+      if (!guestReady) {
         return json({ ok: true, guest_enabled: false }, 200, cors);
       }
       return json({ ok: true, guest_enabled: true, turnstile_sitekey: env.TURNSTILE_SITEKEY, turnstile_action: TURNSTILE_ACTION }, 200, cors);
@@ -221,7 +230,7 @@ export default {
 
     if (url.pathname === "/api/session" && request.method === "POST") {
       if (!env.IAI_SESSION_SIGNING_SECRET || env.IAI_SESSION_SIGNING_SECRET.length < 32 ||
-          !env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAMES || !env.SESSION_LIMITER) {
+          !env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAMES || !env.SESSION_LIMITER || !env.GENERATION_LIMITER) {
         return json({ ok: false, error: "guest_access_not_configured" }, 503, cors);
       }
       const ip = request.headers.get("CF-Connecting-IP") || "";
