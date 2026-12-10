@@ -32,7 +32,7 @@ test("encrypted memory persists ciphertext only, requires unlock, and enforces c
     assert.equal((await store.search("coordinates")).length, 0);
 
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("iai-encrypted-memory", 1);
+      const request = indexedDB.open("iai-encrypted-memory", 2);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -115,15 +115,31 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
   const encrypted = await IaiEncryptedMemoryStore.open("migration-user");
   try {
     await encrypted.createVault("migration passphrase is secure");
+    const profileWrite = legacy.transaction("communicationProfiles", "readwrite");
+    profileWrite.objectStore("communicationProfiles").put({
+      userId: "migration-user", language: "fa", dialect: "Persian",
+      accentFeatures: ["precise"], vocabulary: ["surveying"],
+      preferredPhrases: ["مختصر و فنی"], formality: 0.8, humorStyle: "none",
+      responseLength: "short", tonePreferences: ["direct"],
+      confidence: 0.9, updatedAt: 50, consentStatus: "approved"
+    });
+    await new Promise<void>((resolve, reject) => {
+      profileWrite.oncomplete = () => resolve();
+      profileWrite.onerror = () => reject(profileWrite.error);
+      profileWrite.onabort = () => reject(profileWrite.error);
+    });
     const first = await encrypted.migrateLegacy();
-    assert.deepEqual(first, { migrated: 2, alreadyComplete: false });
+    assert.deepEqual(first, { migrated: 2, migratedProfiles: 1, alreadyComplete: false });
     const migrated = await encrypted.list();
+    const migratedProfile = await encrypted.getCommunicationProfile();
+    assert.equal(migratedProfile?.language, "fa");
+    assert.equal(migratedProfile?.vocabulary[0], "surveying");
     assert.equal(migrated.length, 1);
     assert.equal(migrated[0].id, "legacy-memory-1");
     assert.equal(migrated[0].content, "Legacy private note");
     assert.equal(migrated[0].consentStatus, "approved");
     assert.deepEqual(migrated[0].tags, ["legacy-title"]);
-    assert.deepEqual(await encrypted.migrateLegacy(), { migrated: 2, alreadyComplete: true });
+    assert.deepEqual(await encrypted.migrateLegacy(), { migrated: 2, migratedProfiles: 1, alreadyComplete: true });
     const deletedRows = await encrypted.list();
     assert.equal(deletedRows.some(row => row.id === "legacy-deleted-2"), false);
     const destinationDb = await new Promise<IDBDatabase>((resolve, reject) => {
