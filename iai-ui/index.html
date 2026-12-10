@@ -33,12 +33,158 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
 @media(max-width:700px){.app{display:block;padding:9px}.sidebar{min-height:0;padding:12px;border-radius:18px;margin-bottom:10px}.brand{border:0;padding:2px}.navtitle,.nav,.side-bottom{display:none}.sidebar.open .nav{display:grid}.sidebar.open .navtitle{display:block}.topbar{padding:13px;border-radius:16px}.greeting h1{font-size:16px}.status{font-size:0;padding:9px}.status .dot{margin:0}.hero,.workspace{gap:10px}.panel{padding:16px;border-radius:17px}.welcome h2{font-size:21px}.orb{width:100px;height:100px;left:5%;top:24%}.grid{gap:9px}.module{min-height:112px;padding:13px}.main{gap:11px}.topbar,.section-head{margin:0}.section-head{margin-top:6px}}
 
 .vault-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#05090fd9;backdrop-filter:blur(18px)}.vault-gate[hidden]{display:none}.vault-card{width:min(460px,100%);padding:26px;border:1px solid #35645f;border-radius:22px;background:linear-gradient(145deg,#172633,#0b121c);box-shadow:0 25px 90px #000b}.vault-card h2{font-size:20px;margin:8px 0}.vault-card p{font-size:11px;color:#aebbc8;line-height:2}.vault-card .field{margin:14px 0}.vault-card .action{width:100%;margin-top:8px}.vault-card .vault-error{min-height:20px;color:#e5b6a6;font-size:10px;line-height:1.8}.vault-card .vault-meta{color:#8fa0af;font-size:9px}
+
+/* NEURAL SPACE × LUXURY MINIMAL — IAI visual system */
+:root{
+ --bg:#070910;--panel:#0d111d;--panel2:#11182a;--line:#252b3d;
+ --muted:#8c91a7;--text:#f1f0f7;--teal:#a9a1ff;--teal2:#d8d1ff;
+ --gold:#d9c39a;--shadow:0 24px 70px #0009;
+ --accent:#aaa0ff;--accent-soft:#4e477e;
+}
+html{background:var(--bg);scroll-behavior:smooth}
+body{
+ background:
+  radial-gradient(ellipse at 52% -24%,#5345a52c,transparent 48%),
+  radial-gradient(ellipse at 100% 52%,#1c547b18,transparent 38%),
+  linear-gradient(180deg,#080a13 0%,#070910 60%,#090b14 100%);
+ color:var(--text);letter-spacing:-.12px
+}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.16;
+ background-image:linear-gradient(#9b91ff0b 1px,transparent 1px),linear-gradient(90deg,#9b91ff0b 1px,transparent 1px);
+ background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+.app{max-width:1720px;grid-template-columns:248px minmax(0,1fr);gap:20px;padding:20px}
+.sidebar,.panel,.topbar,.composer{
+ background:linear-gradient(155deg,#111625ed,#0b0e18f2);
+ border:1px solid #292d42;box-shadow:var(--shadow);backdrop-filter:blur(22px)
+}
+.sidebar{border-radius:25px;padding:23px 17px;gap:28px}
+.brand{gap:13px;padding:3px 7px 22px;border-bottom-color:#292d42}
+.logo{width:46px;height:46px;border-radius:16px;background:linear-gradient(145deg,#c8c0ff,#7265bf 58%,#34305d);box-shadow:0 0 30px #9386ff35;color:#090a14}
+.logo svg{width:34px;height:34px;display:block}
+.brandname{font-size:19px;letter-spacing:3.5px;color:#f7f5ff}
+.byline{font-size:9px;letter-spacing:1.25px;color:#9792b2}
+.navtitle{color:#777b96;font-size:9px;letter-spacing:2px;padding:0 13px}
+.nav{gap:7px}
+.nav button{min-height:44px;padding:11px 13px;border-radius:13px;color:#a4a6ba;font-size:11px;transition:background .2s,border-color .2s,color .2s,transform .2s}
+.nav button:hover{background:#1b2033;color:#f2efff;transform:translateX(-2px)}
+.nav button.active{background:linear-gradient(100deg,#38315d72,#171d31);border-color:#625a91;color:#e1dcff;box-shadow:inset -2px 0 #b7adff}
+.ico{font-size:17px;color:#aaa3d9}
+.profile{background:#0a0d17;border-color:#292d42;border-radius:15px}
+.avatar{background:linear-gradient(145deg,#665b9d,#25233e);color:#f0ebff}
+.main{gap:20px}
+.topbar{border-radius:20px;padding:16px 22px}
+.greeting small{font-size:10px;color:#858aa5;letter-spacing:.5px}
+.greeting h1{font-size:19px;letter-spacing:-.4px}
+.status{background:#141a29;border-color:#343653;color:#c7c2e9}
+.status .dot{background:#a9a1ff;box-shadow:0 0 12px #a9a1ff}
+.iconbtn{background:#111626;border-color:#30354c;color:#c8c4e5}
+.iconbtn:hover{border-color:#8279bc;background:#1a1d32}
+.hero{grid-template-columns:minmax(0,1.55fr) minmax(250px,.75fr);gap:20px}
+.panel{border-radius:23px;padding:23px}
+.welcome{
+ min-height:260px;isolation:isolate;overflow:hidden;
+ background:radial-gradient(ellipse at 15% 22%,#8173df20,transparent 42%),
+ linear-gradient(120deg,#15192a 0%,#0d1220 66%,#101729 100%)
+}
+.welcome:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.35;
+ background:radial-gradient(circle at 78% 45%,transparent 0 95px,#9e94ff14 96px 97px,transparent 98px 128px,#9e94ff10 129px 130px,transparent 131px),
+ radial-gradient(circle at 78% 45%,#a89cff0d,transparent 170px)}
+.eyebrow{color:#b8afff;font-size:9px;letter-spacing:2.2px}
+.welcome h2{font-size:27px;line-height:1.8;margin:13px 0 7px;font-weight:600;color:#f5f2ff}
+.welcome p{font-size:11px;line-height:2.15;color:#a6a8bd;max-width:540px}
+.orb{left:8%;top:18%;width:145px;height:145px;border:1px solid #b3aaff4a;
+ background:radial-gradient(circle at 34% 30%,#c9c0ff44,#7166ad22 36%,#111629 72%);
+ box-shadow:inset 0 0 45px #a79cff18,0 0 75px #8f82ff19;opacity:.82}
+.orb:before,.orb:after{border-color:#b4aaff25}
+.quick{gap:8px;margin-top:21px}
+.chip{border:1px solid #484568;background:#17192b;color:#d5d0f3;border-radius:30px;padding:8px 14px;font-size:10px}
+.chip:hover{background:#272342;border-color:#8b80c6}
+.focus{background:radial-gradient(ellipse at 50% 0%,#7469b31b,transparent 60%),linear-gradient(145deg,#121729,#0c101b)}
+.focus .metric{color:#c7c0ff;font-size:34px;letter-spacing:2px}
+.focus h3{font-size:15px;color:#eeebfa}
+.focus p{font-size:10px;color:#999db5}
+.progress{background:#24263a;height:4px}
+.progress span{width:34%;background:linear-gradient(90deg,#7065b5,#c3baff)}
+.section-head h3{font-size:13px;color:#e7e4f3}
+.section-head span{color:#8287a0;font-size:9px}
+.grid{gap:13px}
+.module{min-height:132px;background:linear-gradient(150deg,#141a2a,#0d111d);text-align:right}
+.module:hover{transform:translateY(-3px);border-color:#6e659d;box-shadow:0 18px 40px #0007}
+.module .moduleico{background:linear-gradient(145deg,#292747,#191a30);color:#c3bbff;border:1px solid #48436d}
+.module strong{font-size:11px;color:#eceafa}
+.module small{font-size:9px;color:#969bb2;line-height:1.9}
+.workspace{grid-template-columns:minmax(0,1.4fr) minmax(260px,.72fr);gap:20px}
+.chat{min-height:320px}
+.chat-head{border-bottom-color:#292d42}
+.chat-head h3{font-size:13px}
+.chat-head small{font-size:9px;color:#858ba5}
+.chatbody{gap:14px}
+.mini-logo{background:linear-gradient(145deg,#51498a,#25213f);color:#eeeaff}
+.bubble{background:#171c2d;border-color:#30354c;color:#d2d2e3;border-radius:15px 5px 15px 15px;font-size:11px}
+.bubble strong{color:#f4f0ff}
+.suggestions button{background:#111626;border-color:#30354b;color:#b9b8cf}
+.suggestions button:hover{background:#24213e;border-color:#7168a3;color:#eeeaff}
+.composer{border-radius:16px;background:#090d17;border-color:#343750}
+.composer input{font-size:11px;color:#f3f0ff}
+.send{background:linear-gradient(135deg,#c4bbff,#8276cf);color:#0c0b18;border-radius:12px;font-weight:700}
+.send:hover{filter:brightness(1.08)}
+.memoryitem{background:#111726;border-color:#2b3045}
+.memoryitem i{color:#b9afff}
+.memoryitem strong{color:#e6e3f4}
+.memoryitem small{color:#9398b0}
+.pageview{min-height:65vh}
+.pagehead h2{font-size:20px;color:#f2efff}
+.pagehead p{font-size:10px;color:#9a9eb5}
+.pagecard{background:linear-gradient(145deg,#141a2a,#0c101b);border-color:#2c3045;border-radius:19px}
+.pagecard h3{font-size:13px;color:#ece9f8}
+.pagecard p,.pagecard small{color:#9a9fb6}
+.field label{color:#b9b6d1}
+.field input,.field textarea,.field select{background:#090d17;border-color:#343950;border-radius:11px;color:#eeeafa}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#8c81c8;box-shadow:0 0 0 3px #8175c21c}
+.action{background:#292447;border-color:#69609b;color:#e4dfff}
+.action:hover{background:#38305e}
+.action.secondary{background:#111726;border-color:#343950;color:#c5c5d8}
+.tag{background:#201e38;border-color:#49436d;color:#c8c0ff}
+.notice{background:#211e2b;border-color:#51465e;color:#d7c8ad}
+.empty{border-color:#44445b;color:#989cb2}
+.itemrow{border-bottom-color:#2a3044;color:#ddd9ee}
+.footer{color:#737a94;letter-spacing:1px;font-size:8px}
+.vault-gate{background:#05060deF}
+.vault-card{border-color:#595184;background:radial-gradient(ellipse at 50% 0%,#6b5cb32b,transparent 55%),linear-gradient(145deg,#171b2c,#0a0d17);box-shadow:0 30px 100px #000c}
+.vault-card h2{color:#f3efff}
+.vault-card p{color:#aaaec2}
+.vault-card .vault-meta{color:#888da7}
+.vault-card .action{background:linear-gradient(135deg,#c4bbff,#8276cf);color:#0c0b18;border:0}
+@media(max-width:1050px){.app{grid-template-columns:220px minmax(0,1fr);gap:14px;padding:14px}.hero,.workspace{gap:14px}}
+@media(max-width:700px){
+ .app{padding:8px}
+ .sidebar{background:linear-gradient(145deg,#121728f5,#0a0e18f7);border-radius:18px}
+ .sidebar.open{box-shadow:0 18px 55px #000b}
+ .sidebar.open .nav{display:grid}
+ .sidebar.open .navtitle{display:block}
+ .sidebar.open .side-bottom{display:block}
+ .brand{padding:2px 3px 7px}
+ .logo{width:40px;height:40px}
+ .topbar{border-radius:15px;padding:12px}
+ .hero,.workspace{grid-template-columns:1fr;gap:10px}
+ .panel{padding:15px;border-radius:17px}
+ .welcome{min-height:245px}
+ .welcome h2{font-size:22px}
+ .orb{width:95px;height:95px;left:4%;top:26%;opacity:.55}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .module{min-height:116px}
+ .chat{min-height:290px}
+ .pagehead{gap:8px}
+ .pagehead h2{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
-  <div class="brand"><div class="logo">I</div><div><div class="brandname">I A I</div><div class="byline">CREATED BY MEHRAN</div></div></div>
+  <div class="brand"><div class="logo" aria-label="IAI neural mark"><svg viewBox="0 0 48 48" role="img" aria-hidden="true"><path d="M24 4 43 39H5L24 4Z" fill="none" stroke="#111326" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 25c3.1-5 6.8-7.5 11-7.5S31.9 20 35 25c-3.1 5-6.8 7.5-11 7.5S16.1 30 13 25Z" fill="none" stroke="#111326" stroke-width="2"/><circle cx="24" cy="25" r="3.3" fill="#111326"/><path d="M18 39h12" stroke="#111326" stroke-width="2" stroke-linecap="round"/></svg></div><div><div class="brandname">I A I</div><div class="byline">CREATED BY MEHRAN</div></div></div>
   <div><div class="navtitle">فضای کاری</div><nav class="nav" id="nav">
     <button class="active" data-page="خانه"><span class="ico">⌂</span>خانه و داشبورد</button>
     <button data-page="گفتگو"><span class="ico">◉</span>گفتگوی هوشمند</button>
