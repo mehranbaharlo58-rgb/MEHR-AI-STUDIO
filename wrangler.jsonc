@@ -40,7 +40,7 @@
   "ratelimits": [
     {
       "name": "SESSION_LIMITER",
-      "namespace": "iai-session-issuance-v1",
+      "namespace_id": "iai-session-issuance-v1",
       "simple": {
         "limit": 5,
         "period": 60
@@ -48,7 +48,7 @@
     },
     {
       "name": "GENERATION_LIMITER",
-      "namespace": "iai-generation-v1",
+      "namespace_id": "iai-generation-v1",
       "simple": {
         "limit": 12,
         "period": 60
