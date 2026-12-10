@@ -37,6 +37,7 @@ jobs:
         working-directory: iai-ui
         run: |
           npm install --no-audit --no-fund
+          npm test
           npm run build:core
       - name: Assemble static site
         run: |
