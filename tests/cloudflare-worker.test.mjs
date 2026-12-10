@@ -233,7 +233,7 @@ test("guest session issuance rejects Turnstile action or hostname mismatch", asy
   const guestEnv = {
     ...env, TURNSTILE_SECRET: "test-secret", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
     IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
-    SESSION_LIMITER: limiter,
+    SESSION_LIMITER: limiter, GENERATION_LIMITER: limiter,
   };
   try {
     const response = await worker.fetch(request("/api/session", {
@@ -280,7 +280,10 @@ test("guest generation is blocked when its rate limiter denies the request", asy
 
 test("public config exposes only the public sitekey when guest access is enabled", async () => {
   const response = await worker.fetch(request("/api/config"), {
-    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io"
+    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
+    TURNSTILE_SECRET: "test-turnstile-secret", IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
+    SESSION_LIMITER: { async limit() { return { success: true }; } },
+    GENERATION_LIMITER: { async limit() { return { success: true }; } }
   });
   const body = await response.json();
   assert.equal(response.status, 200);
