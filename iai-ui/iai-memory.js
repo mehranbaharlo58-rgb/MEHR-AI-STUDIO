@@ -129,6 +129,38 @@ export class IaiMemoryStore {
     tx.objectStore(TOMBSTONES).put({ id, userId: this.userId, deletedAt, revision: record.revision });
     await done;
   }
+  async search(query, limit = 20) {
+    const tx = this.db.transaction(RECORDS, "readonly");
+    const done = transactionDone(tx);
+    const rows = await requestResult(tx.objectStore(RECORDS).index("by-user").getAll(this.userId));
+    await done;
+    const terms = query.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    return rows.filter(row => !row.deletedAt && row.consentStatus === "approved")
+      .map(record => ({
+        record,
+        score: terms.reduce((score, term) =>
+          score + (record.content.toLocaleLowerCase().includes(term) ? 1 : 0)
+            + ((record.tags || []).some(tag => tag.toLocaleLowerCase().includes(term)) ? 0.5 : 0), 0)
+      }))
+      .filter(item => terms.length === 0 || item.score > 0)
+      .sort((a, b) => b.score - a.score || b.record.updatedAt - a.record.updatedAt)
+      .slice(0, Math.max(1, limit))
+      .map(item => toView(item.record));
+  }
+  async activeProjection(maxChars = 6000) {
+    const records = await this.search("", 10000);
+    const priority = { profile: 0, preference: 1, project: 2, skill: 3, workflow: 4, fact: 5, interaction_summary: 6, document_chunk: 7 };
+    const lines = records.sort((a, b) => (priority[a.kind] ?? 5) - (priority[b.kind] ?? 5))
+      .map(record => "- " + record.text);
+    const selected = [];
+    let used = 0;
+    for (const line of lines) {
+      if (used + line.length > maxChars) continue;
+      selected.push(line);
+      used += line.length;
+    }
+    return selected.join("\\n");
+  }
   async export() {
     const tx = this.db.transaction(RECORDS, "readonly");
     const done = transactionDone(tx);
