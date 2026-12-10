@@ -64,6 +64,11 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
       tx.onabort = () => reject(tx.error);
     });
     assert.equal(tombstone, undefined);
+
+    await store.clear();
+    assert.equal((await store.list()).length, 0);
+    assert.equal((await store.export()).length, 0);
+    assert.equal((await otherUserStore.list()).length, 1);
   } finally {
     store.close();
     otherUserStore.close();
