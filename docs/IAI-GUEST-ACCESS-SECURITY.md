@@ -35,9 +35,9 @@ Cloudflare Workers Rate Limiting bindings are approximate and local to each Clou
 
 ## Browser changes
 
-- Replace the first-run token form with a Turnstile-powered “شروع گفت‌وگو” action when the public guest flow is configured.
+- Implemented: first-run chat uses a Turnstile-powered guest flow; public configuration is fetched from `/api/config` and no owner token is requested.
 - If public configuration is absent, show a clear unavailable state; do not silently fall back to embedding or requesting the owner's secret.
-- Keep guest session token only in a module variable; never localStorage, IndexedDB, URL, logs, or analytics.
+- Implemented: guest session token is held only in the chat client's module closure; it is cleared on vault lock and page reload, and is never written to localStorage or IndexedDB.
 - Renew by obtaining a fresh Turnstile token only after expiry; never retry a consumed Turnstile token.
 - Preserve the existing owner-token route only in an explicitly labeled owner/developer configuration surface.
 - Clear guest token and conversation transport state on vault lock.
@@ -72,7 +72,7 @@ Do not enable guest access until all of the following are true:
 ## Rollout sequence
 
 A. Worker session protocol implemented; complete automated and staging verification.
-B. Implement the browser guest flow and retain owner access for administration.
+B. Browser guest onboarding implemented; owner-token access remains in the explicit Connections settings.
 C. Run CI and staging verification.
 D. Review usage controls and approve production activation.
 E. Deploy only after explicit approval.
