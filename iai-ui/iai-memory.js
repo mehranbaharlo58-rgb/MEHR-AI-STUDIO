@@ -99,6 +99,14 @@ export class IaiMemoryStore {
     return this.core.exportUser();
   }
 
+  async createBackupSnapshot() {
+    return this.core.createBackupSnapshot();
+  }
+
+  async restoreBackupSnapshot(snapshot) {
+    return this.core.restoreBackupSnapshot(snapshot);
+  }
+
   async clear() {
     return this.core.clearUserData();
   }
