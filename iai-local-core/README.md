@@ -11,7 +11,7 @@ Offline-first foundation for IAI, isolated from the Floot app so implementation 
 - Compact active-memory projection
 - Communication profile persisted in IndexedDB with explicit approval
 
-## Deliberately not claimed
+## Encryption foundation (not yet wired into IndexedDB records)\n\n`src/crypto-vault.ts` provides an in-memory, non-extractable AES-256-GCM key derived with PBKDF2-SHA256, authenticated context binding, and explicit lock/unlock. The vault primitive is tested independently. Existing memory records are still plaintext until the storage schema and UI unlock flow are migrated; do not treat this increment as encryption-at-rest.\n\n## Deliberately not claimed
 This package does not yet include Gmail OAuth/sync, local LLM inference, speech recognition/synthesis, voice cloning, or cross-device sync. Those require platform-specific integration and verification on target devices.
 
 ## Integration
