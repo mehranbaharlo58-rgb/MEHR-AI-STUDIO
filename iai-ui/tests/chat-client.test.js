@@ -57,7 +57,7 @@ test("maps server failures to safe messages without exposing response bodies", a
     fetchImpl: async () => response({ ok: false, error: "unauthorized", private: "secret detail" }, 401)
   });
   await assert.rejects(client.health(), error => {
-    assert.match(error.message, /کلید دسترسی رد شد/);
+    assert.match(error.message, /نشست یا کلید دسترسی معتبر نیست/);
     assert.equal(error.message.includes("secret detail"), false);
     assert.equal(error.message.includes(token), false);
     return true;
