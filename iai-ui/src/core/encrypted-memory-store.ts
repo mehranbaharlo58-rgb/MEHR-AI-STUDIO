@@ -1,4 +1,4 @@
-import { IaiCryptoVault, type VaultMetadata, type EncryptedPayload } from "./crypto-vault";
+import { IaiCryptoVault, type VaultMetadata, type EncryptedPayload } from "./crypto-vault.js";
 import type { MemoryKind, MemorySource, ConsentStatus, MemoryRecord, NewMemoryRecord, MemoryTombstone, CommunicationProfile } from "./types";
 
 const DB_NAME = "iai-encrypted-memory";
