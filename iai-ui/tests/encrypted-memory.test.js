@@ -94,6 +94,34 @@ test("encrypted vault locks, authenticates, and stores no memory plaintext", asy
     await store.setConsent(created.id, "approved");
     assert.equal((await store.search("private")).length, 1);
     assert.match(await store.activeProjection(), /private memory payload/);
+    await assert.rejects(store.saveCommunicationProfile({
+      userId: "another-user", language: "Persian", accentFeatures: [], vocabulary: [],
+      preferredPhrases: [], formality: 0.5, responseLength: "balanced",
+      tonePreferences: [], confidence: 1, updatedAt: Date.now(), consentStatus: "approved"
+    }), /User scope mismatch/);
+    await store.saveCommunicationProfile({
+      userId: "vault-user", language: "Persian", accentFeatures: [],
+      vocabulary: ["private profile vocabulary"], preferredPhrases: ["private profile phrase"],
+      formality: 0.65, responseLength: "balanced", tonePreferences: ["direct"],
+      confidence: 1, updatedAt: Date.now(), consentStatus: "approved"
+    });
+    assert.equal((await store.getCommunicationProfile()).vocabulary[0], "private profile vocabulary");
+    store.lock();
+    const profileDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("iai-encrypted-memory", 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const profileTx = profileDb.transaction("communicationProfiles", "readonly");
+    const rawProfile = await new Promise((resolve, reject) => {
+      const request = profileTx.objectStore("communicationProfiles").get("vault-user");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    assert.equal(JSON.stringify(rawProfile).includes("private profile vocabulary"), false);
+    assert.ok(rawProfile.payload.ciphertext);
+    profileDb.close();
+    await store.unlock("correct horse battery staple");
   } finally {
     store.close();
   }
