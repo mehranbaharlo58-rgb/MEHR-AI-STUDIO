@@ -179,29 +179,64 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opa
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+/* SIMPLE PRODUCT SHELL — conversation first, capabilities remain in navigation */
+.app{grid-template-columns:224px minmax(0,1fr);gap:14px;padding:14px;max-width:1440px}
+.sidebar{padding:18px 13px;gap:20px;border-radius:19px}
+.brand{padding-bottom:16px}
+.main{gap:12px}
+.topbar{padding:11px 16px;border-radius:15px;box-shadow:none}
+.greeting small{display:none}
+.greeting h1{font-size:15px;margin:0}
+.status{font-size:10px;padding:7px 10px}
+.navtitle{margin-bottom:5px}
+.nav{gap:4px}
+.nav button{min-height:40px;padding:9px 11px;font-size:11px}
+.profile{padding:10px;border-radius:12px}
+#pageView{min-height:calc(100vh - 112px)}
+#pageView .pagehead{margin:0 0 10px}
+#pageView .pagehead h2{font-size:15px}
+#pageView .pagehead p{display:none}
+#pageView .pagehead .tag{display:none}
+#pageView .pagecard{border-radius:16px;padding:16px;background:#0d111d;border-color:#252b3d;box-shadow:none}
+#pageView .pagecard:has(#fullChat){min-height:calc(100vh - 160px);display:flex;flex-direction:column}
+#pageView #fullChat{flex:1;min-height:48vh;padding:16px 2px}
+#pageView #fullChatForm{position:sticky;bottom:8px;background:#101525;border:1px solid #34334f;border-radius:14px;padding:8px}
+#pageView #fullMessage{font-size:13px}
+#pageView .send{min-width:74px}
+.footer{padding:2px}
+@media(max-width:700px){
+ .app{padding:8px}
+ .sidebar{padding:10px;border-radius:14px;margin-bottom:8px}
+ .brand{padding:0}
+ .topbar{padding:10px 12px}
+ #pageView{min-height:calc(100vh - 90px)}
+ #pageView .pagecard:has(#fullChat){min-height:calc(100dvh - 145px)}
+ #pageView #fullChat{min-height:55vh}
+}
+
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
   <div class="brand"><div class="logo" aria-label="IAI neural mark"><svg viewBox="0 0 48 48" role="img" aria-hidden="true"><path d="M24 4 43 39H5L24 4Z" fill="none" stroke="#111326" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 25c3.1-5 6.8-7.5 11-7.5S31.9 20 35 25c-3.1 5-6.8 7.5-11 7.5S16.1 30 13 25Z" fill="none" stroke="#111326" stroke-width="2"/><circle cx="24" cy="25" r="3.3" fill="#111326"/><path d="M18 39h12" stroke="#111326" stroke-width="2" stroke-linecap="round"/></svg></div><div><div class="brandname">I A I</div><div class="byline">CREATED BY MEHRAN</div></div></div>
-  <div><div class="navtitle">فضای کاری</div><nav class="nav" id="nav">
-    <button class="active" data-page="خانه"><span class="ico">⌂</span>خانه و داشبورد</button>
-    <button data-page="گفتگو"><span class="ico">◉</span>گفتگوی هوشمند</button>
-    <button data-page="حافظه"><span class="ico">▤</span>حافظه شخصی</button>
-    <button data-page="مهارت‌ها"><span class="ico">◇</span>مهارت‌ها و گردش‌کار</button>
+  <div><div class="navtitle">دستیار</div><nav class="nav" id="nav">
+    <button class="active" data-page="گفتگو"><span class="ico">◉</span>گفتگو</button>
+    <button data-page="حافظه"><span class="ico">▤</span>حافظه</button>
+    <button data-page="مهارت‌ها"><span class="ico">◇</span>مهارت‌ها</button>
     <button data-page="دانش و فایل‌ها"><span class="ico">▧</span>دانش و فایل‌ها</button>
   </nav></div>
   <div><div class="navtitle">شخصی‌سازی</div><nav class="nav">
-    <button data-page="شخصیت"><span class="ico">✧</span>شخصیت و ادبیات</button>
-    <button data-page="صدا"><span class="ico">♫</span>صدا و مکالمه</button>
-    <button data-page="اتصال‌ها"><span class="ico">⌁</span>اتصال‌ها و همگام‌سازی</button>
+    <button data-page="شخصیت"><span class="ico">✧</span>شخصیت</button>
+    <button data-page="صدا"><span class="ico">♫</span>صدا</button>
+    <button data-page="اتصال‌ها"><span class="ico">⌁</span>مدل و اتصال‌ها</button>
     <button data-page="تنظیمات"><span class="ico">⚙</span>تنظیمات</button>
   </nav></div>
-  <div class="side-bottom"><div class="profile"><div class="avatar">M</div><div><strong>فضای شخصی مهران</strong><small>حساب محلی · خصوصی</small></div></div></div>
+  <div class="side-bottom"><div class="profile"><div class="avatar">M</div><div><strong>مهران</strong><small>فضای شخصی</small></div></div></div>
 </aside>
 <main class="main">
-<header class="topbar"><div class="greeting"><small>فضای هوشمند شخصی شما</small><h1>خوش آمدی، مهران</h1></div><div class="top-actions"><div class="status" id="storageStatus"><span class="dot"></span>در حال بررسی ذخیره‌سازی</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button><button class="iconbtn" aria-label="اعلان‌ها">♧</button></div></header>
+<header class="topbar"><div class="greeting"><small>IAI · دستیار شخصی</small><h1>گفتگو</h1></div><div class="top-actions"><div class="status" id="storageStatus"><span class="dot"></span>در حال بررسی ذخیره‌سازی</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button></div></header>
 <section class="hero">
   <div class="panel welcome"><div class="eyebrow">PERSONAL AI OPERATING SYSTEM</div><h2>یک هوش مصنوعی؛<br>با ذهن و سبک کاری تو.</h2><p>IAI با شناخت ترجیحات، دانش و گردش‌کارهای تأییدشده‌ات، به‌تدریج با شیوه کار تو هماهنگ می‌شود؛ آنلاین و با داده‌های ذخیره‌شده، آفلاین.</p><div class="quick"><button class="chip" data-prompt="یک گفتگوی جدید شروع کن">＋ گفتگوی جدید</button><button class="chip" data-prompt="حافظه‌های تأییدشده من را مرور کن">مرور حافظه</button><button class="chip" data-prompt="مهارت‌های ذخیره‌شده را نشان بده">مهارت‌های من</button></div><div class="orb"></div></div>
   <div class="panel focus"><div class="focushead"><span class="eyebrow">YOUR AI CORE</span><span style="color:var(--gold);font-size:11px">نسخه شخصی</span></div><div><div class="metric">IAI<span style="font-size:12px;color:var(--muted)"> / CORE</span></div><h3>هسته هوشمندی شخصی</h3><p>حافظه، مهارت‌ها و سبک ارتباطی در یک فضای یکپارچه.</p><div class="progress"><span></span></div><p style="margin-top:8px">زیرساخت اولیه در حال توسعه</p></div></div>
@@ -355,7 +390,8 @@ vaultForm.addEventListener("submit", async event => {
     if (migrationMessage) console.info("IAI migration:", migrationMessage);
     await loadEncryptedAppData();
     refreshIdleLock();
-    await showPage("خانه");
+    document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page==="گفتگو"));
+    await showPage("گفتگو");
   } catch (error) {
     console.warn("IAI vault initialization failed:", error);
     vaultError.textContent = error.message || "ساخت یا بازکردن خزانه ناموفق بود. داده‌های قبلی پاک نشده‌اند.";
@@ -390,7 +426,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const head=(t,s)=>'<div class="pagehead"><div><h2>'+t+'</h2><p>'+s+'</p></div><span class="tag">فضای شخصی</span></div>';
 function template(n){
  const mem=memoryRows,skills=getData("skills"),files=getData("files");
- if(n==="گفتگو")return head(n,"گفتگو از مسیر API امن؛ برای شروع اتصال را در بخش اتصال‌ها بررسی کن.")+'<div class="pagecard"><div class="chatbody" id="fullChat"><div class="bubble">برای دریافت پاسخ، ابتدا کلید دسترسی Worker را در بخش اتصال‌ها وارد و اتصال را بررسی کن.</div></div><form class="composer" id="fullChatForm"><input id="fullMessage" placeholder="پیام خود را بنویس..."><button class="send">ارسال</button></form></div>';
+ if(n==="گفتگو")return head(n,"گفتگوی شخصی")+'<div class="pagecard"><div class="chatbody" id="fullChat"><div class="bubble">برای دریافت پاسخ، ابتدا کلید دسترسی Worker را در بخش اتصال‌ها وارد و اتصال را بررسی کن.</div></div><form class="composer" id="fullChatForm"><input id="fullMessage" placeholder="پیام خود را بنویس..."><button class="send">ارسال</button></form></div>';
  if(n==="حافظه")return head(n,"حافظه پیشنهادی تا زمان تأیید تو فعال نمی‌شود.")+'<div class="pagegrid"><div class="pagecard"><h3>ثبت حافظه پیشنهادی</h3><form id="memoryForm"><div class="field"><label>عنوان</label><input id="memoryTitle" required maxlength="100"></div><div class="field"><label>محتوا</label><textarea id="memoryText" required maxlength="2000"></textarea></div><button class="action">ارسال برای تأیید</button></form><div class="notice">هر مورد ابتدا در وضعیت «در انتظار تأیید» قرار می‌گیرد. فقط موارد تأییدشده در حافظه فعال محسوب می‌شوند. محتوا و برچسب‌ها با AES-256-GCM رمزنگاری می‌شوند. کلید با PBKDF2-SHA256 مشتق و فقط در نشست جاری نگهداری می‌شود. مهاجرت از حافظه قبلی بدون حذف منبع انجام می‌شود.</div></div><div class="pagecard"><h3>مدیریت حافظه · '+mem.length+'</h3>'+(mem.length?mem.map((m,i)=>'<div class="itemrow"><span><b>'+esc(m.title)+'</b><br><small>'+esc(m.text)+'</small><br><span class="tag">'+(m.status==="approved"?"تأییدشده":m.status==="rejected"?"ردشده":"در انتظار تأیید")+'</span></span><span>'+(m.status!=="approved"?'<button class="action" data-am="'+esc(m.id)+'">تأیید</button> ':"")+'<button class="action secondary" data-dm="'+esc(m.id)+'">حذف</button></span></div>').join(""):'<div class="empty">هنوز حافظه‌ای ثبت نشده است.</div>')+'</div></div>';
  if(n==="مهارت‌ها")return head(n,"ثبت و مدیریت دانش و روش‌های کاری.")+'<div class="pagegrid"><div class="pagecard"><h3>افزودن مهارت</h3><form id="skillForm"><div class="field"><label>نام مهارت</label><input id="skillName" required maxlength="100"></div><div class="field"><label>شرح یا دستورالعمل</label><textarea id="skillDesc" required maxlength="2000"></textarea></div><button class="action">ثبت مهارت</button></form></div><div class="pagecard"><h3>کتابخانه مهارت‌ها · '+skills.length+'</h3>'+(skills.length?skills.map((s,i)=>'<div class="itemrow"><span><b>'+esc(s.name)+'</b><br><small>'+esc(s.desc)+'</small></span><button class="action secondary" data-ds="'+i+'">حذف</button></div>').join(""):'<div class="empty">مهارتی ثبت نشده است.</div>')+'</div></div>';
  if(n==="دانش و فایل‌ها")return head(n,"در این مرحله فقط فراداده اسناد ذخیره می‌شود؛ آپلود و استخراج محتوا متصل نیست.")+'<div class="pagecard"><h3>افزودن مرجع فایل</h3><form id="fileForm"><div class="field"><label>نام سند</label><input id="fileName" required maxlength="180"></div><div class="field"><label>یادداشت</label><textarea id="fileNote" maxlength="1500"></textarea></div><button class="action">ثبت مرجع</button></form><div class="notice">فایل واقعی آپلود نمی‌شود؛ این بخش فقط فراداده مرجع را ذخیره می‌کند.</div>'+(files.length?files.map((x,i)=>'<div class="itemrow"><span>'+esc(x.name)+'<br><small>'+esc(x.note||"بدون یادداشت")+'</small></span><button class="action secondary" data-df="'+i+'">حذف</button></div>').join(""):'<div class="empty">هنوز مرجعی ثبت نشده است.</div>')+'</div>';
