@@ -39,6 +39,16 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   });
   const page = await context.newPage();
   try {
+    await page.route("https://mehr-ai-studio.mehranbaharlo58.workers.dev/api/health", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
+    }));
+    await page.route("https://mehr-ai-studio.mehranbaharlo58.workers.dev/api/generate", async route => {
+      const request = route.request();
+      assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
+      assert.equal(request.postDataJSON().messages.at(-1).content, "پیام آزمایشی IAI");
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
+    });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -49,6 +59,16 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#vaultForm button[type=submit]").click();
     await page.locator("#vaultGate").waitFor({ state: "hidden" });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
+
+    await page.locator('.nav button[data-page="اتصال‌ها"]').click();
+    await page.locator("#modelApiToken").fill("t".repeat(40));
+    await page.locator("#testModelConnection").click();
+    await page.getByText(/اتصال تأیید شد/).waitFor();
+    assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
+    await page.locator('.nav button[data-page="گفتگو"]').click();
+    await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
+    await page.locator("#fullChatForm button.send").click();
+    await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Browser smoke test");

@@ -27,6 +27,7 @@ Open `http://localhost:8000/iai-ui/`. Serve through localhost; do not open the p
 - User-scoped records, duplicate rejection, soft deletion and tombstones.
 - Non-destructive, idempotent migration from the prior `iai-local-core` IndexedDB store. Migration verifies memory and approved communication profiles before writing its completion marker; the plaintext source remains untouched.
 - Communication preferences are stored in the encrypted profile only after explicit user action.
+- Authenticated IAI chat client for the Cloudflare Worker API; bearer token remains in page memory only and is not written to browser storage.
 - Portable encrypted backup/restore for memories, tombstones, approved communication profile, skills and file metadata.
 - Backups use an independent passphrase, AES-256-GCM authentication and PBKDF2-SHA256 (310,000 iterations); restore re-encrypts data under the destination device vault.
 - Restore is atomic and refuses non-empty user data spaces; existing records are never overwritten.
@@ -49,4 +50,6 @@ CI verifies strict TypeScript compilation, IndexedDB lifecycle tests, encrypted-
 - The legacy JSON export is decrypted plaintext; protect the exported file. Prefer the encrypted backup action for portability.
 - Backup passphrases are independent of the local vault passphrase. A lost backup passphrase cannot be recovered. Restore requires an initialized, unlocked destination vault with an empty user data space.
 - The legacy plaintext database is deliberately retained after migration. Delete it only after independently verifying the encrypted copy and deciding to remove the old data.
-- Chat model connection, OAuth, cloud sync, file upload/parsing, voice input/output, and physical Android/iOS validation are not implemented or verified.
+- The chat UI now calls the authenticated Worker API, but live model operation remains dependent on a successfully deployed Worker, an active Workers AI binding, and the `MEHR_API_TOKEN` Worker secret. The endpoint and token flow have not yet been verified against the live production Worker.
+- OAuth, cloud sync, file upload/parsing, voice input/output, and physical Android/iOS validation are not implemented or verified.
+- The owner bearer token must be entered again after page reload; it is held only in JavaScript memory and is never persisted. Do not share it or enter it on untrusted devices.
