@@ -28,3 +28,5 @@ jobs:
         with:
           node-version: "22"
       - run: node --test tests/cloudflare-worker.test.mjs tests/ui-script.test.mjs cloudflare/worker.test.mjs
+      - name: Validate Wrangler configuration without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/iai-worker-dry-run
