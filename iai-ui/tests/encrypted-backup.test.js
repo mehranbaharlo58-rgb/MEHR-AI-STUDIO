@@ -96,7 +96,7 @@ test("encrypted snapshot restores into an empty vault and preserves user data", 
     const decoded = await IaiEncryptedBackupCodec.restore(backup, "portable backup passphrase");
     const restored = await target.restoreBackupSnapshot(decoded);
     assert.deepEqual(restored, { memories: 2, tombstones: 1, appData: 1, profile: true });
-    const records = await target.list();
+    const records = await target.exportUser();
     assert.equal(records.find(item => item.id === memory.id).content, "verified project record");
     assert.equal(records.find(item => item.id === removed.id).deletedAt > 0, true);
     assert.equal((await target.getCommunicationProfile()).vocabulary[0], "technical");
