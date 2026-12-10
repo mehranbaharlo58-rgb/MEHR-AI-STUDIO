@@ -4,9 +4,13 @@ Standalone Persian-first, RTL interface prototype for IAI.
 
 ## Preview
 
-The UI uses JavaScript ES modules and IndexedDB. Serve the repository from localhost (do not open the HTML with `file://`):
+The UI imports the canonical TypeScript memory engine from `iai-local-core` (compiled to browser ES modules) and uses IndexedDB. The small UI adapter only maps screen fields and local preview user scope onto the shared core API. Build the canonical TypeScript memory core, install test dependencies, then serve the repository from localhost (do not open the HTML with `file://`):
 
 ```powershell
+cd iai-ui
+npm install
+npm run build:core
+cd ..
 py -m http.server 8000
 ```
 
@@ -20,7 +24,7 @@ Then open `http://localhost:8000/iai-ui/`.
 - New memory records default to `pending`; only explicit approval changes them to `approved`.
 - User-scoped reads, duplicate-content detection, approved-only retrieval, bounded active-memory projection, soft deletion with tombstones, user-scoped hard reset, and JSON export.
 - Skills, file metadata, and communication preferences remain in localStorage.
-- JSON export and local preview-data reset.\n- Automated IndexedDB lifecycle test using fake-indexeddb (pending, approval, duplicate rejection, soft delete, tombstone cleanup).
+- JSON export and local preview-data reset.\n- Automated IndexedDB lifecycle test using fake-indexeddb (pending, approval, duplicate rejection, soft delete, tombstone cleanup, user isolation, approved-only retrieval, projection, and hard reset).
 
 ## Not implemented / not verified
 
