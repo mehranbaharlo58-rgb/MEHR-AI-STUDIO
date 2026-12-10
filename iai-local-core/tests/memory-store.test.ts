@@ -46,8 +46,29 @@ test("TypeScript core enforces consent, user isolation and tombstone restoration
     assert.equal(restored.consentStatus, "pending");
     assert.equal(restored.revision, tombstone.revision + 1);
 
-    const tx = store["db" as never] as never;
-    void tx;
+    assert.equal((await store.search("", "core-user-b")).length, 0);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("iai-local-core", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const tx = db.transaction("tombstones", "readonly");
+      const done = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      const request = tx.objectStore("tombstones").get(created.id);
+      const currentTombstone = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await done;
+      assert.equal(currentTombstone, undefined);
+    } finally {
+      db.close();
+    }
   } finally {
     store.close();
     other.close();
