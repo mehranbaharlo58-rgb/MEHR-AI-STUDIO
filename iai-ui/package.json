@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "npm run build:core && node --test",
     "build:core": "tsc -p tsconfig.core.json"
   },
   "devDependencies": {
