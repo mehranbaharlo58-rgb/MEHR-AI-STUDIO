@@ -53,7 +53,7 @@ export class IaiMemoryStore {
     const content = input.content.normalize("NFC").trim();
     if (!input.userId.trim() || !content) throw new Error("userId and content are required");
     const contentHash = await hashText(content);
-    const tx = this.db.transaction(RECORDS, "readwrite");
+    const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const completed = done(tx);
     const store = tx.objectStore(RECORDS);
     const previous = await req(store.index("by-user-hash").get([input.userId, contentHash])) as MemoryRecord | undefined;
@@ -68,10 +68,11 @@ export class IaiMemoryStore {
       source: input.source, confidence: Math.min(1, Math.max(0, input.confidence ?? 1)),
       createdAt: previous?.createdAt ?? now, updatedAt: now,
       revision: (previous?.revision ?? 0) + 1,
-      consentStatus: input.consentStatus ?? "pending",
+      consentStatus: "pending",
       sourceRef: input.sourceRef, tags: [...new Set(input.tags ?? [])]
     };
     store.put(record);
+    tx.objectStore(TOMBSTONES).delete(record.id);
     await completed;
     return record;
   }
