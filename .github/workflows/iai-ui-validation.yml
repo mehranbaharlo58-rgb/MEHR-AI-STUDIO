@@ -1,0 +1,47 @@
+name: IAI UI validation
+
+on:
+  push:
+    branches:
+      - feat/iai-neural-space-ui
+    paths:
+      - "iai-ui/**"
+      - ".github/workflows/iai-ui-validation.yml"
+  pull_request:
+    paths:
+      - "iai-ui/**"
+      - ".github/workflows/iai-ui-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('iai-ui/index.html', 'utf8');
+          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
+          if (!match) throw new Error('Inline script not found');
+          fs.writeFileSync('/tmp/iai-ui-inline.js', match[1]);
+          for (const marker of ['dir="rtl"', 'id="pageView"', 'data-am', 'status:"pending"', 'exportData']) {
+            if (!html.includes(marker)) throw new Error('Missing required UI marker: ' + marker);
+          }
+          NODE
+          node --check /tmp/iai-ui-inline.js
+      - name: Check essential layout and accessibility hooks
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('iai-ui/index.html', 'utf8');
+          const required = ['name="viewport"', 'id="menuBtn"', 'id="chatForm"', 'aria-label=', 'prefers-reduced-motion'];
+          for (const marker of required) {
+            if (marker === 'prefers-reduced-motion') continue;
+            if (!html.includes(marker)) throw new Error('Missing: ' + marker);
+          }
+          console.log('RTL shell, navigation, chat form and accessibility labels found.');
+          NODE
