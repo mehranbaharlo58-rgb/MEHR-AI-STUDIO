@@ -100,6 +100,11 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
   };
   const legacyWrite = legacy.transaction("memory", "readwrite");
   legacyWrite.objectStore("memory").put(legacyRecord);
+  legacyWrite.objectStore("memory").put({
+    id: "legacy-deleted-2", userId: "migration-user", kind: "fact", content: "Deleted legacy note",
+    contentHash: "deleted-hash", source: "conversation", confidence: 0.8, createdAt: 5, updatedAt: 30,
+    revision: 3, consentStatus: "rejected", deletedAt: 30, tags: ["old-private-tag"]
+  });
   await new Promise<void>((resolve, reject) => {
     legacyWrite.oncomplete = () => resolve();
     legacyWrite.onerror = () => reject(legacyWrite.error);
@@ -111,13 +116,36 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
   try {
     await encrypted.createVault("migration passphrase is secure");
     const first = await encrypted.migrateLegacy();
-    assert.deepEqual(first, { migrated: 1, alreadyComplete: false });
+    assert.deepEqual(first, { migrated: 2, alreadyComplete: false });
     const migrated = await encrypted.list();
     assert.equal(migrated.length, 1);
+    assert.equal(migrated[0].id, "legacy-memory-1");
     assert.equal(migrated[0].content, "Legacy private note");
     assert.equal(migrated[0].consentStatus, "approved");
     assert.deepEqual(migrated[0].tags, ["legacy-title"]);
-    assert.deepEqual(await encrypted.migrateLegacy(), { migrated: 1, alreadyComplete: true });
+    assert.deepEqual(await encrypted.migrateLegacy(), { migrated: 2, alreadyComplete: true });
+    const deletedRows = await encrypted.list();
+    assert.equal(deletedRows.some(row => row.id === "legacy-deleted-2"), false);
+    const destinationDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("iai-encrypted-memory", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const read = destinationDb.transaction(["memory", "tombstones"], "readonly");
+      const deleted = await new Promise<any>((resolve, reject) => {
+        const request = read.objectStore("memory").get("legacy-deleted-2");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const tombstone = await new Promise<any>((resolve, reject) => {
+        const request = read.objectStore("tombstones").get("legacy-deleted-2");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      assert.equal(deleted.deletedAt, 30);
+      assert.equal(tombstone.revision, 3);
+    } finally { destinationDb.close(); }
 
     const source = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("iai-local-core", 1);
