@@ -27,6 +27,9 @@ Open `http://localhost:8000/iai-ui/`. Serve through localhost; do not open the p
 - User-scoped records, duplicate rejection, soft deletion and tombstones.
 - Non-destructive, idempotent migration from the prior `iai-local-core` IndexedDB store. Migration verifies memory and approved communication profiles before writing its completion marker; the plaintext source remains untouched.
 - Communication preferences are stored in the encrypted profile only after explicit user action.
+- Portable encrypted backup/restore for memories, tombstones, approved communication profile, skills and file metadata.
+- Backups use an independent passphrase, AES-256-GCM authentication and PBKDF2-SHA256 (310,000 iterations); restore re-encrypts data under the destination device vault.
+- Restore is atomic and refuses non-empty user data spaces; existing records are never overwritten.
 - Decrypted JSON export and user-scoped data erasure.
 
 ## Validation
@@ -43,6 +46,7 @@ CI verifies strict TypeScript compilation, IndexedDB lifecycle tests, encrypted-
 - This is a local preview using the fixed identity `local-preview-user`; it is not production authentication or multi-account security.
 - Memory, communication profiles, skills, and file-reference metadata are encrypted at rest. On first unlock, legacy skills/file metadata in localStorage is copied into the encrypted store and verified; the old plaintext copies are deliberately retained until the user chooses to clear the preview data.
 - A lost passphrase cannot be recovered. Keep an independent secure backup of the passphrase.
-- JSON export is decrypted plaintext; protect the exported file.
+- The legacy JSON export is decrypted plaintext; protect the exported file. Prefer the encrypted backup action for portability.
+- Backup passphrases are independent of the local vault passphrase. A lost backup passphrase cannot be recovered. Restore requires an initialized, unlocked destination vault with an empty user data space.
 - The legacy plaintext database is deliberately retained after migration. Delete it only after independently verifying the encrypted copy and deciding to remove the old data.
 - Chat model connection, OAuth, cloud sync, file upload/parsing, voice input/output, and physical Android/iOS validation are not implemented or verified.
