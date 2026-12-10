@@ -51,8 +51,11 @@ async function validSession(token, secret) {
 }
 async function limited(binding, key) {
   if (!binding || typeof binding.limit !== "function" || !key) return false;
-  try { return (await binding.limit({ key: String(key).slice(0, 128) }))?.success === true; }
-  catch { return false; }
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(key)));
+    const rateKey = b64url(new Uint8Array(digest));
+    return (await binding.limit({ key: rateKey }))?.success === true;
+  } catch { return false; }
 }
 async function verifyChallenge(token, request, env) {
   if (typeof token !== "string" || !token || token.length > 2048 ||
