@@ -53,7 +53,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
   <div class="side-bottom"><div class="profile"><div class="avatar">M</div><div><strong>فضای شخصی مهران</strong><small>حساب محلی · خصوصی</small></div></div></div>
 </aside>
 <main class="main">
-<header class="topbar"><div class="greeting"><small>فضای هوشمند شخصی شما</small><h1>خوش آمدی، مهران</h1></div><div class="top-actions"><div class="status"><span class="dot"></span>حافظه محلی فعال</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button><button class="iconbtn" aria-label="اعلان‌ها">♧</button></div></header>
+<header class="topbar"><div class="greeting"><small>فضای هوشمند شخصی شما</small><h1>خوش آمدی، مهران</h1></div><div class="top-actions"><div class="status" id="storageStatus"><span class="dot"></span>در حال بررسی ذخیره‌سازی</div><button class="iconbtn" id="menuBtn" aria-label="منو">☰</button><button class="iconbtn" aria-label="اعلان‌ها">♧</button></div></header>
 <section class="hero">
   <div class="panel welcome"><div class="eyebrow">PERSONAL AI OPERATING SYSTEM</div><h2>یک هوش مصنوعی؛<br>با ذهن و سبک کاری تو.</h2><p>IAI با شناخت ترجیحات، دانش و گردش‌کارهای تأییدشده‌ات، به‌تدریج با شیوه کار تو هماهنگ می‌شود؛ آنلاین و با داده‌های ذخیره‌شده، آفلاین.</p><div class="quick"><button class="chip" data-prompt="یک گفتگوی جدید شروع کن">＋ گفتگوی جدید</button><button class="chip" data-prompt="حافظه‌های تأییدشده من را مرور کن">مرور حافظه</button><button class="chip" data-prompt="مهارت‌های ذخیره‌شده را نشان بده">مهارت‌های من</button></div><div class="orb"></div></div>
   <div class="panel focus"><div class="focushead"><span class="eyebrow">YOUR AI CORE</span><span style="color:var(--gold);font-size:11px">نسخه شخصی</span></div><div><div class="metric">IAI<span style="font-size:12px;color:var(--muted)"> / CORE</span></div><h3>هسته هوشمندی شخصی</h3><p>حافظه، مهارت‌ها و سبک ارتباطی در یک فضای یکپارچه.</p><div class="progress"><span></span></div><p style="margin-top:8px">زیرساخت اولیه در حال توسعه</p></div></div>
@@ -83,7 +83,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
 import { IaiMemoryStore } from "./iai-memory.js";
 let memoryStore;
 let memoryRows = [];
-const memoryReady = IaiMemoryStore.open().then(store => { memoryStore = store; return true; }).catch(error => { console.error("IAI IndexedDB unavailable:", error); return false; });
+const memoryReady = IaiMemoryStore.open().then(store => { memoryStore = store; const status=document.getElementById("storageStatus"); if(status)status.innerHTML='<span class="dot"></span>حافظه IndexedDB فعال'; return true; }).catch(error => { console.error("IAI IndexedDB unavailable:", error); const status=document.getElementById("storageStatus"); if(status)status.textContent="ذخیره‌سازی در دسترس نیست"; return false; });
 const pageView=document.getElementById("pageView");
 const homeSections=[...document.querySelectorAll("main>.hero,main>section:not(.pageview)")];
 const getData=k=>{try{return JSON.parse(localStorage.getItem("iai_"+k)||"[]")}catch{return []}};
