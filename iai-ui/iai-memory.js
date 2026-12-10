@@ -73,7 +73,7 @@ export class IaiMemoryStore {
     const cleanContent = content.normalize("NFC").trim();
     if (!cleanTitle || !cleanContent) throw new Error("عنوان و محتوای حافظه الزامی است.");
     const hash = await contentHash(cleanContent);
-    const tx = this.db.transaction(RECORDS, "readwrite");
+    const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const done = transactionDone(tx);
     const store = tx.objectStore(RECORDS);
     const existing = await requestResult(store.index("by-user-hash").get([USER_ID, hash]));
@@ -90,6 +90,7 @@ export class IaiMemoryStore {
       consentStatus: "pending", tags: ["iai-title:" + cleanTitle]
     };
     store.put(record);
+    tx.objectStore(TOMBSTONES).delete(record.id);
     await done;
     return toView(record);
   }
