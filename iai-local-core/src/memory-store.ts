@@ -54,10 +54,11 @@ export class IaiMemoryStore {
     if (!input.userId.trim() || !content) throw new Error("userId and content are required");
     const contentHash = await hashText(content);
     const tx = this.db.transaction(RECORDS, "readwrite");
+    const completed = done(tx);
     const store = tx.objectStore(RECORDS);
     const previous = await req(store.index("by-user-hash").get([input.userId, contentHash])) as MemoryRecord | undefined;
     if (previous && !previous.deletedAt) {
-      await done(tx);
+      await completed;
       return previous;
     }
     const now = Date.now();
@@ -80,7 +81,7 @@ export class IaiMemoryStore {
     const store = tx.objectStore(RECORDS);
     const record = await req(store.get(id)) as MemoryRecord | undefined;
     if (!record || record.userId !== userId || record.deletedAt) {
-      tx.abort(); throw new Error("Memory not found");
+      tx.abort(); await completed.catch(() => undefined); throw new Error("Memory not found");
     }
     record.consentStatus = status;
     record.updatedAt = Date.now();
@@ -92,8 +93,9 @@ export class IaiMemoryStore {
 
   async search(query: string, userId: string, limit = 20): Promise<MemoryRecord[]> {
     const tx = this.db.transaction(RECORDS, "readonly");
+    const completed = done(tx);
     const rows = await req(tx.objectStore(RECORDS).index("by-user").getAll(userId)) as MemoryRecord[];
-    await done(tx);
+    await completed;
     const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return rows.filter(r => !r.deletedAt && r.consentStatus === "approved")
       .map(r => ({ record: r, score: terms.reduce((n, term) =>
@@ -106,6 +108,7 @@ export class IaiMemoryStore {
 
   async delete(id: string, userId: string): Promise<MemoryTombstone> {
     const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
+    const completed = done(tx);
     const store = tx.objectStore(RECORDS);
     const record = await req(store.get(id)) as MemoryRecord | undefined;
     if (!record || record.userId !== userId) {
@@ -147,8 +150,9 @@ export class IaiMemoryStore {
     if (profile.formality < 0 || profile.formality > 1 || profile.confidence < 0 || profile.confidence > 1)
       throw new Error("Profile values out of range");
     const tx = this.db.transaction(PROFILES, "readwrite");
+    const completed = done(tx);
     tx.objectStore(PROFILES).put({ ...profile, updatedAt: Date.now() });
-    await done(tx);
+    await completed;
   }
 
   async getCommunicationProfile(userId: string): Promise<CommunicationProfile | undefined> {
