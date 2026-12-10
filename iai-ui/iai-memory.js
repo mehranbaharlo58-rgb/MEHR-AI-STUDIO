@@ -136,5 +136,20 @@ export class IaiMemoryStore {
     await done;
     return rows;
   }
+  async clear() {
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, "communicationProfiles"], "readwrite");
+    const done = transactionDone(tx);
+    const records = tx.objectStore(RECORDS);
+    const tombstones = tx.objectStore(TOMBSTONES);
+    const profiles = tx.objectStore("communicationProfiles");
+    const [recordKeys, tombstoneKeys] = await Promise.all([
+      requestResult(records.index("by-user").getAllKeys(this.userId)),
+      requestResult(tombstones.index("by-user").getAllKeys(this.userId))
+    ]);
+    for (const key of recordKeys) records.delete(key);
+    for (const key of tombstoneKeys) tombstones.delete(key);
+    profiles.delete(this.userId);
+    await done;
+  }
   close() { this.db.close(); }
 }
