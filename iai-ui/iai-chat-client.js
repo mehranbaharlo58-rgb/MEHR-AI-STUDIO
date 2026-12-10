@@ -25,7 +25,11 @@ async function parseResponse(response) {
   try { payload = await response.json(); } catch { throw new Error("پاسخ سرور قابل خواندن نیست."); }
   if (!response.ok || payload?.ok !== true) {
     const messages = {
-      unauthorized: "کلید دسترسی رد شد؛ مقدار secret سمت Worker را بررسی کن.",
+      unauthorized: "نشست یا کلید دسترسی معتبر نیست؛ دوباره متصل شو.",
+      challenge_failed: "اعتبارسنجی امنیتی تأیید نشد؛ دوباره تلاش کن.",
+      session_rate_limited: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره تلاش کن.",
+      generation_rate_limited: "درخواست‌های گفتگو به حد مجاز رسیده‌اند؛ کمی بعد تلاش کن.",
+      guest_access_not_configured: "اتصال مهمان هنوز روی سرویس پیکربندی نشده است.",
       origin_not_allowed: "مبدأ این صفحه در Worker مجاز نیست.",
       provider_unavailable: "ارائه‌دهنده مدل موقتاً پاسخ نمی‌دهد.",
       ai_quota_or_billing_limit: "محدودیت سهمیه یا اعتبار سرویس هوش مصنوعی فعال شده است.",
