@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
           npm run build:core
       - name: Install Chromium for production browser smoke tests
         working-directory: iai-ui
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run production browser workflow smoke test
         working-directory: iai-ui
         run: npm run test:browser
