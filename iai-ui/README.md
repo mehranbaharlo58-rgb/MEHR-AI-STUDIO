@@ -18,7 +18,7 @@ Then open `http://localhost:8000/iai-ui/`.
 - Navigation across dashboard, chat, memory, skills, knowledge/files, personality, voice, connections, and settings.
 - Memory records stored in IndexedDB using the `iai-local-core` database schema.
 - New memory records default to `pending`; only explicit approval changes them to `approved`.
-- User-scoped reads, duplicate-content detection, soft deletion with tombstones, and JSON export.
+- User-scoped reads, duplicate-content detection, approved-only retrieval, bounded active-memory projection, soft deletion with tombstones, user-scoped hard reset, and JSON export.
 - Skills, file metadata, and communication preferences remain in localStorage.
 - JSON export and local preview-data reset.\n- Automated IndexedDB lifecycle test using fake-indexeddb (pending, approval, duplicate rejection, soft delete, tombstone cleanup).
 
