@@ -57,6 +57,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("wrong browser passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.getByText(/Unable to decrypt/).waitFor();
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
     await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
     await page.locator("#vaultForm button[type=submit]").click();
     await page.locator("#vaultGate").waitFor({ state: "hidden" });
