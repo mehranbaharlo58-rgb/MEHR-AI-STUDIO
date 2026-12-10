@@ -1,6 +1,6 @@
 # IAI Guest Access — Security Design and Release Gate
 
-Status: design specification only. This document does not enable public access, change Worker secrets, create Cloudflare resources, or deploy anything.
+Status: Worker protocol implemented behind fail-closed configuration gates. Browser onboarding and production activation remain pending.
 
 ## Objective
 
@@ -71,7 +71,7 @@ Do not enable guest access until all of the following are true:
 
 ## Rollout sequence
 
-A. Implement and test the Worker session protocol behind configuration gates.
+A. Worker session protocol implemented; complete automated and staging verification.
 B. Implement the browser guest flow and retain owner access for administration.
 C. Run CI and staging verification.
 D. Review usage controls and approve production activation.
