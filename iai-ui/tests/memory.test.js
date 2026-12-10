@@ -14,7 +14,8 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     request.onblocked = () => reject(new Error("Database deletion blocked"));
   });
 
-  const store = await IaiMemoryStore.open();
+  const store = await IaiMemoryStore.open("user-a");
+  const otherUserStore = await IaiMemoryStore.open("user-b");
   try {
     const created = await store.add("عنوان آزمون", "محتوای حافظه برای آزمون");
     assert.equal(created.status, "pending");
@@ -22,6 +23,12 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
 
     const pending = await store.list();
     assert.equal(pending.length, 1);
+    assert.equal((await otherUserStore.list()).length, 0);
+    await assert.rejects(otherUserStore.approve(created.id), /حافظه پیدا نشد/);
+    const otherRecord = await otherUserStore.add("حافظه کاربر دوم", "محتوای مستقل کاربر دوم");
+    assert.equal(otherRecord.status, "pending");
+    assert.equal((await store.list()).length, 1);
+    assert.equal((await otherUserStore.list()).length, 1);
     assert.equal(pending[0].status, "pending");
 
     await assert.rejects(
@@ -59,5 +66,6 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     assert.equal(tombstone, undefined);
   } finally {
     store.close();
+    otherUserStore.close();
   }
 });
