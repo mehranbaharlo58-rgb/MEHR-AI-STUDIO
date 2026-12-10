@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
-import { webcrypto } from "node:crypto";
-
 globalThis.indexedDB = indexedDB;
-globalThis.crypto = webcrypto;
 
 const { IaiEncryptedMemoryStore } = await import("../vendor/iai-core/encrypted-memory-store.js");
 
