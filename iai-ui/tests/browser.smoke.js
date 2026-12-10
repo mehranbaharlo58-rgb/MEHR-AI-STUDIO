@@ -55,6 +55,18 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("[data-am]").click();
     await page.getByText("تأییدشده", { exact: true }).waitFor();
 
+    await page.locator('.nav button[data-page="مهارت‌ها"]').click();
+    await page.locator("#skillName").fill("Encrypted skill");
+    await page.locator("#skillDesc").fill("This skill record is encrypted at rest.");
+    await page.locator("#skillForm button").click();
+    await page.getByText("Encrypted skill", { exact: true }).waitFor();
+
+    await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
+    await page.locator("#fileName").fill("Encrypted file reference");
+    await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
+    await page.locator("#fileForm button").click();
+    await page.getByText("Encrypted file reference", { exact: true }).waitFor();
+
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
     await page.locator("#vaultPassphrase").fill("wrong browser passphrase");
@@ -78,6 +90,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator('.nav button[data-page="شخصیت"]').click();
     await page.locator("#styleTone").waitFor();
     assert.equal(await page.locator("#styleTone").inputValue(), "آموزشی و مرحله‌ای");
+    await page.locator('.nav button[data-page="مهارت‌ها"]').click();
+    await page.getByText("Encrypted skill", { exact: true }).waitFor();
+    await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
+    await page.getByText("Encrypted file reference", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
