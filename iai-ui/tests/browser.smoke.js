@@ -67,7 +67,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
-    await page.locator("#fullChatForm button[type=submit]").click();
+    await page.locator("#fullChatForm button.send").click();
     await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="حافظه"]').click();
