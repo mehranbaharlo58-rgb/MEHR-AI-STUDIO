@@ -78,6 +78,7 @@ test("encrypted snapshot restores into an empty vault and preserves user data", 
     const backup = await IaiEncryptedBackupCodec.create(snapshot, "portable backup passphrase");
     assert.equal(backup.includes("verified project record"), false);
 
+    globalThis.indexedDB = new IDBFactory();
     target = await IaiEncryptedMemoryStore.open("backup-user");
     await target.createVault("new local vault passphrase");
     const decoded = await IaiEncryptedBackupCodec.restore(backup, "portable backup passphrase");
@@ -91,6 +92,7 @@ test("encrypted snapshot restores into an empty vault and preserves user data", 
   } finally {
     source.close();
     target?.close();
+    globalThis.indexedDB = originalIndexedDB;
   }
 });
 
