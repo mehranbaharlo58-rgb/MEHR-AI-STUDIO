@@ -290,7 +290,7 @@ export class IaiEncryptedMemoryStore {
 
   async exportUser(): Promise<MemoryRecord[]> { return this.list(); }
 
-  async migrateLegacy(sourceDatabase = "iai-local-core"): Promise<{ migrated: number; alreadyComplete: boolean }> {
+  async migrateLegacy(sourceDatabase = "iai-local-core"): Promise<{ migrated: number; migratedProfiles: number; alreadyComplete: boolean }> {
     this.assertUnlocked();
     if (sourceDatabase === DB_NAME) throw new Error("Source and destination databases must differ");
 
