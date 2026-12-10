@@ -39,6 +39,17 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   });
   const page = await context.newPage();
   try {
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/config", async route => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, guest_enabled: true, turnstile_sitekey: "test-sitekey", turnstile_action: "iai_guest_session" }) });
+    });
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async route => {
+      await route.fulfill({ status: 200, contentType: "text/javascript", body: "window.turnstile={render:(element,options)=>{options.callback('test-turnstile-response');return 'test-widget';}};" });
+    });
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/session", async route => {
+      const request = route.request();
+      assert.equal(request.postDataJSON().turnstileToken, "test-turnstile-response");
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, token: "signed-guest-session", expires_in: 900 }) });
+    });
     await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", async route => {
       const origin = route.request().headers().origin || "";
       const headers = {
@@ -72,7 +83,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
         await route.fulfill({ status: 204, headers });
         return;
       }
-      assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
+      const authorization = request.headers()["authorization"];
+      assert.ok(["Bearer signed-guest-session", "Bearer " + "t".repeat(40)].includes(authorization));
       generatedContents.push(request.postDataJSON().messages.at(-1).content);
       await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
     });
@@ -94,9 +106,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#vaultGate").waitFor({ state: "hidden", timeout: 12000 }).catch(async error => { throw new Error("Vault unlock failed: " + await page.locator("#vaultError").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message); });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
 
-    assert.equal(await page.locator("#chatModelToken").getAttribute("type"), "password");
+    assert.equal(await page.locator("#chatModelToken").count(), 0);
     await page.locator(".connect-first-run").waitFor({ state: "visible" });
-    await page.locator("#chatModelToken").fill("t".repeat(40));
     await page.locator("#chatConnectButton").click();
     await page.locator(".connect-first-run").waitFor({ state: "detached" });
     await page.getByText("اتصال برقرار شد. گفتگو آماده است.", { exact: true }).waitFor();
