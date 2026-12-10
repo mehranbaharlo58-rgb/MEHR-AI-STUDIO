@@ -1,4 +1,5 @@
 name: deploy-cloudflare-worker
+# Manual retrigger after PR #73 token-header normalization.
 
 on:
   workflow_dispatch:
