@@ -9,9 +9,16 @@ const TOMBSTONES = "tombstones";
 const MIGRATIONS = "migrations";
 
 interface StoredRecord {
-  id: string; userId: string; kind: MemoryKind; source: MemorySource;
-  confidence: number; createdAt: number; updatedAt: number; revision: number;
-  consentStatus: ConsentStatus; deletedAt?: number;
+  id: string;
+  userId: string;
+  kind: MemoryKind;
+  source: MemorySource;
+  confidence: number;
+  createdAt: number;
+  updatedAt: number;
+  revision: number;
+  consentStatus: ConsentStatus;
+  deletedAt?: number;
   payload: EncryptedPayload;
 }
 interface PrivateFields { content: string; tags: string[]; sourceRef?: string }
@@ -19,10 +26,10 @@ interface VaultRow { userId: string; metadata: VaultMetadata; verifier: Encrypte
 interface MigrationRow { userId: string; source: string; completedAt: number; recordCount: number }
 interface LegacyRecord extends MemoryRecord {}
 
-function req<T>(r: IDBRequest<T>): Promise<T> {
+function req<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error ?? new Error("IndexedDB request failed"));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
   });
 }
 function done(tx: IDBTransaction): Promise<void> {
@@ -33,13 +40,17 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 async function hashText(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value.normalize("NFC").trim()));
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const normalized = new TextEncoder().encode(value.normalize("NFC").trim());
+  const digest = await crypto.subtle.digest("SHA-256", normalized);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
-function aad(userId: string, id: string): string { return `iai-memory:v1:${userId}:${id}`; }
+function aad(userId: string, id: string): string {
+  return "iai-memory:v1:" + userId + ":" + id;
+}
 
 export class IaiEncryptedMemoryStore {
   private readonly vault = new IaiCryptoVault();
+
   private constructor(private readonly db: IDBDatabase, readonly userId: string) {}
 
   static async open(userId: string): Promise<IaiEncryptedMemoryStore> {
@@ -49,13 +60,13 @@ export class IaiEncryptedMemoryStore {
     open.onupgradeneeded = () => {
       const db = open.result;
       if (!db.objectStoreNames.contains(RECORDS)) {
-        const s = db.createObjectStore(RECORDS, { keyPath: "id" });
-        s.createIndex("by-user", "userId");
+        const records = db.createObjectStore(RECORDS, { keyPath: "id" });
+        records.createIndex("by-user", "userId");
       }
       if (!db.objectStoreNames.contains(VAULTS)) db.createObjectStore(VAULTS, { keyPath: "userId" });
       if (!db.objectStoreNames.contains(TOMBSTONES)) {
-        const s = db.createObjectStore(TOMBSTONES, { keyPath: "id" });
-        s.createIndex("by-user", "userId");
+        const tombstones = db.createObjectStore(TOMBSTONES, { keyPath: "id" });
+        tombstones.createIndex("by-user", "userId");
       }
       if (!db.objectStoreNames.contains(MIGRATIONS)) db.createObjectStore(MIGRATIONS, { keyPath: "userId" });
     };
@@ -65,13 +76,14 @@ export class IaiEncryptedMemoryStore {
   get isUnlocked(): boolean { return this.vault.isUnlocked; }
 
   async createVault(passphrase: string): Promise<void> {
-    const tx = this.db.transaction(VAULTS, "readonly");
-    const completed = done(tx);
-    const existing = await req(tx.objectStore(VAULTS).get(this.userId)) as VaultRow | undefined;
-    await completed;
+    const read = this.db.transaction(VAULTS, "readonly");
+    const readDone = done(read);
+    const existing = await req(read.objectStore(VAULTS).get(this.userId)) as VaultRow | undefined;
+    await readDone;
     if (existing) throw new Error("Vault already exists; unlock it instead");
+
     const metadata = await this.vault.create(passphrase);
-    const verifier = await this.vault.encrypt("IAI_VAULT_OK", `iai-vault-check:${this.userId}`);
+    const verifier = await this.vault.encrypt("IAI_VAULT_OK", "iai-vault-check:" + this.userId);
     const write = this.db.transaction(VAULTS, "readwrite");
     const writeDone = done(write);
     write.objectStore(VAULTS).add({ userId: this.userId, metadata, verifier } satisfies VaultRow);
@@ -79,14 +91,14 @@ export class IaiEncryptedMemoryStore {
   }
 
   async unlock(passphrase: string): Promise<void> {
-    const tx = this.db.transaction(VAULTS, "readonly");
-    const completed = done(tx);
-    const row = await req(tx.objectStore(VAULTS).get(this.userId)) as VaultRow | undefined;
-    await completed;
+    const read = this.db.transaction(VAULTS, "readonly");
+    const readDone = done(read);
+    const row = await req(read.objectStore(VAULTS).get(this.userId)) as VaultRow | undefined;
+    await readDone;
     if (!row) throw new Error("Vault not initialized");
     await this.vault.unlock(passphrase, row.metadata);
     try {
-      const check = await this.vault.decrypt(row.verifier, `iai-vault-check:${this.userId}`);
+      const check = await this.vault.decrypt(row.verifier, "iai-vault-check:" + this.userId);
       if (check !== "IAI_VAULT_OK") throw new Error("Vault verification failed");
     } catch (error) {
       this.vault.lock();
@@ -106,6 +118,7 @@ export class IaiEncryptedMemoryStore {
     const readDone = done(read);
     const userRows = await req(read.objectStore(RECORDS).index("by-user").getAll(this.userId)) as StoredRecord[];
     await readDone;
+
     let previous: StoredRecord | undefined;
     for (const candidate of userRows) {
       if ((await this.decode(candidate)).content === content) {
@@ -117,15 +130,25 @@ export class IaiEncryptedMemoryStore {
 
     const now = Date.now();
     const id = previous?.id ?? crypto.randomUUID();
-    const privateFields: PrivateFields = { content, tags: [...new Set(input.tags ?? [])], sourceRef: input.sourceRef };
+    const privateFields: PrivateFields = {
+      content,
+      tags: [...new Set(input.tags ?? [])],
+      sourceRef: input.sourceRef
+    };
     const payload = await this.vault.encrypt(JSON.stringify(privateFields), aad(this.userId, id));
     const record: StoredRecord = {
-      id, userId: this.userId, kind: input.kind, source: input.source,
+      id,
+      userId: this.userId,
+      kind: input.kind,
+      source: input.source,
       confidence: Math.min(1, Math.max(0, input.confidence ?? 1)),
-      createdAt: previous?.createdAt ?? now, updatedAt: now,
-      revision: (previous?.revision ?? 0) + 1, consentStatus: "pending",
+      createdAt: previous?.createdAt ?? now,
+      updatedAt: now,
+      revision: (previous?.revision ?? 0) + 1,
+      consentStatus: "pending",
       payload
     };
+
     const write = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const writeDone = done(write);
     write.objectStore(RECORDS).put(record);
@@ -134,3 +157,206 @@ export class IaiEncryptedMemoryStore {
     return this.decode(record);
   }
 
+  async list(): Promise<MemoryRecord[]> {
+    this.assertUnlocked();
+    const tx = this.db.transaction(RECORDS, "readonly");
+    const completed = done(tx);
+    const rows = await req(tx.objectStore(RECORDS).index("by-user").getAll(this.userId)) as StoredRecord[];
+    await completed;
+    const active = rows.filter(row => !row.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt);
+    return Promise.all(active.map(row => this.decode(row)));
+  }
+
+  async search(query: string, limit = 20): Promise<MemoryRecord[]> {
+    const terms = query.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const rows = await this.list();
+    return rows
+      .filter(record => record.consentStatus === "approved")
+      .map(record => ({
+        record,
+        score: terms.reduce((score, term) =>
+          score
+            + (record.content.toLocaleLowerCase().includes(term) ? 1 : 0)
+            + (record.tags.some(tag => tag.toLocaleLowerCase().includes(term)) ? 0.5 : 0), 0)
+      }))
+      .filter(item => terms.length === 0 || item.score > 0)
+      .sort((a, b) => b.score - a.score || b.record.updatedAt - a.record.updatedAt)
+      .slice(0, Math.max(1, limit))
+      .map(item => item.record);
+  }
+
+  async setConsent(id: string, status: "approved" | "rejected"): Promise<MemoryRecord> {
+    const tx = this.db.transaction(RECORDS, "readwrite");
+    const completed = done(tx);
+    const store = tx.objectStore(RECORDS);
+    const row = await req(store.get(id)) as StoredRecord | undefined;
+    if (!row || row.userId !== this.userId || row.deletedAt) {
+      tx.abort();
+      await completed.catch(() => undefined);
+      throw new Error("Memory not found");
+    }
+    row.consentStatus = status;
+    row.updatedAt = Date.now();
+    row.revision += 1;
+    store.put(row);
+    await completed;
+    return this.decode(row);
+  }
+
+  async delete(id: string): Promise<MemoryTombstone> {
+    const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
+    const completed = done(tx);
+    const store = tx.objectStore(RECORDS);
+    const row = await req(store.get(id)) as StoredRecord | undefined;
+    if (!row || row.userId !== this.userId) {
+      tx.abort();
+      await completed.catch(() => undefined);
+      throw new Error("Memory not found");
+    }
+    const tombstone: MemoryTombstone = {
+      id,
+      userId: this.userId,
+      deletedAt: Date.now(),
+      revision: row.revision + 1
+    };
+    row.deletedAt = tombstone.deletedAt;
+    row.updatedAt = tombstone.deletedAt;
+    row.revision = tombstone.revision;
+    store.put(row);
+    tx.objectStore(TOMBSTONES).put(tombstone);
+    await completed;
+    return tombstone;
+  }
+
+  async activeProjection(maxChars = 6000): Promise<string> {
+    const priority: Record<MemoryKind, number> = {
+      profile: 0, preference: 1, project: 2, skill: 3, workflow: 4,
+      fact: 5, interaction_summary: 6, document_chunk: 7
+    };
+    const rows = (await this.list())
+      .filter(record => record.consentStatus === "approved")
+      .sort((a, b) => priority[a.kind] - priority[b.kind] || b.updatedAt - a.updatedAt);
+    const lines: string[] = [];
+    let size = 0;
+    for (const record of rows) {
+      const line = "- [" + record.kind + "] " + record.content;
+      if (size + line.length > maxChars) continue;
+      lines.push(line);
+      size += line.length;
+    }
+    return lines.join("\\n");
+  }
+
+  async exportUser(): Promise<MemoryRecord[]> { return this.list(); }
+
+  async migrateLegacy(sourceDatabase = "iai-local-core"): Promise<{ migrated: number; alreadyComplete: boolean }> {
+    this.assertUnlocked();
+    if (sourceDatabase === DB_NAME) throw new Error("Source and destination databases must differ");
+
+    const markerRead = this.db.transaction(MIGRATIONS, "readonly");
+    const markerDone = done(markerRead);
+    const marker = await req(markerRead.objectStore(MIGRATIONS).get(this.userId)) as MigrationRow | undefined;
+    await markerDone;
+    if (marker?.source === sourceDatabase) {
+      return { migrated: marker.recordCount, alreadyComplete: true };
+    }
+
+    const legacyDb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(sourceDatabase);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error("Legacy database open failed"));
+      request.onupgradeneeded = () => { request.transaction?.abort(); };
+    });
+
+    let legacyRows: LegacyRecord[];
+    try {
+      if (!legacyDb.objectStoreNames.contains("memory")) throw new Error("Legacy memory store not found");
+      const read = legacyDb.transaction("memory", "readonly");
+      const readDone = done(read);
+      legacyRows = await req(read.objectStore("memory").index("by-user").getAll(this.userId)) as LegacyRecord[];
+      await readDone;
+    } finally {
+      legacyDb.close();
+    }
+
+    let migrated = 0;
+    for (const old of legacyRows) {
+      if (!old.deletedAt) {
+        const created = await this.put({
+          userId: this.userId,
+          kind: old.kind,
+          content: old.content,
+          source: old.source,
+          confidence: old.confidence,
+          sourceRef: old.sourceRef,
+          tags: old.tags
+        });
+        if (created.consentStatus !== old.consentStatus && old.consentStatus !== "pending") {
+          await this.setConsent(created.id, old.consentStatus as "approved" | "rejected");
+        }
+      }
+      migrated += 1;
+    }
+
+    const verified = await this.list();
+    if (verified.length < legacyRows.filter(row => !row.deletedAt).length) {
+      throw new Error("Migration verification failed; legacy data was left untouched");
+    }
+    const write = this.db.transaction(MIGRATIONS, "readwrite");
+    const writeDone = done(write);
+    write.objectStore(MIGRATIONS).put({
+      userId: this.userId,
+      source: sourceDatabase,
+      completedAt: Date.now(),
+      recordCount: migrated
+    } satisfies MigrationRow);
+    await writeDone;
+    return { migrated, alreadyComplete: false };
+  }
+
+  async clearUserData(): Promise<void> {
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, VAULTS, MIGRATIONS], "readwrite");
+    const completed = done(tx);
+    const records = tx.objectStore(RECORDS);
+    const tombstones = tx.objectStore(TOMBSTONES);
+    const recordKeys = await req(records.index("by-user").getAllKeys(this.userId)) as IDBValidKey[];
+    const tombstoneKeys = await req(tombstones.index("by-user").getAllKeys(this.userId)) as IDBValidKey[];
+    recordKeys.forEach(key => records.delete(key));
+    tombstoneKeys.forEach(key => tombstones.delete(key));
+    tx.objectStore(VAULTS).delete(this.userId);
+    tx.objectStore(MIGRATIONS).delete(this.userId);
+    await completed;
+    this.lock();
+  }
+
+  close(): void {
+    this.lock();
+    this.db.close();
+  }
+
+  private assertUnlocked(): void {
+    if (!this.vault.isUnlocked) throw new Error("Vault is locked");
+  }
+
+  private async decode(row: StoredRecord): Promise<MemoryRecord> {
+    this.assertUnlocked();
+    const plaintext = await this.vault.decrypt(row.payload, aad(row.userId, row.id));
+    const fields = JSON.parse(plaintext) as PrivateFields;
+    return {
+      id: row.id,
+      userId: row.userId,
+      kind: row.kind,
+      content: fields.content,
+      contentHash: await hashText(fields.content),
+      source: row.source,
+      confidence: row.confidence,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      revision: row.revision,
+      consentStatus: row.consentStatus,
+      deletedAt: row.deletedAt,
+      sourceRef: fields.sourceRef,
+      tags: fields.tags
+    };
+  }
+}
