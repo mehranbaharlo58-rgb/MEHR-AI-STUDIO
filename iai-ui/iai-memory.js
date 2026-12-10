@@ -36,6 +36,18 @@ export class IaiMemoryStore {
     return this.core.migrateLegacy("iai-local-core");
   }
 
+  async getCommunicationProfile() {
+    return this.core.getCommunicationProfile();
+  }
+
+  async saveCommunicationProfile(profile) {
+    return this.core.saveCommunicationProfile({
+      ...profile,
+      userId: this.userId,
+      consentStatus: "approved"
+    });
+  }
+
   async list() {
     return (await this.core.list()).map(toView);
   }
