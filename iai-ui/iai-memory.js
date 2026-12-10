@@ -56,6 +56,10 @@ export class IaiMemoryStore {
     const cleanTitle = title.trim();
     const cleanContent = content.normalize("NFC").trim();
     if (!cleanTitle || !cleanContent) throw new Error("عنوان و محتوای حافظه الزامی است.");
+    const existing = await this.core.list();
+    if (existing.some(record => record.content === cleanContent && !record.deletedAt)) {
+      throw new Error("این محتوا قبلاً ثبت شده است.");
+    }
     const record = await this.core.put({
       userId: this.userId,
       kind: "fact",
