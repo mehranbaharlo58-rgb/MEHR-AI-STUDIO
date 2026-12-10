@@ -110,11 +110,6 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
     legacyWrite.onerror = () => reject(legacyWrite.error);
     legacyWrite.onabort = () => reject(legacyWrite.error);
   });
-  legacy.close();
-
-  const encrypted = await IaiEncryptedMemoryStore.open("migration-user");
-  try {
-    await encrypted.createVault("migration passphrase is secure");
     const profileWrite = legacy.transaction("communicationProfiles", "readwrite");
     profileWrite.objectStore("communicationProfiles").put({
       userId: "migration-user", language: "fa", dialect: "Persian",
@@ -128,6 +123,11 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
       profileWrite.onerror = () => reject(profileWrite.error);
       profileWrite.onabort = () => reject(profileWrite.error);
     });
+  legacy.close();
+
+  const encrypted = await IaiEncryptedMemoryStore.open("migration-user");
+  try {
+    await encrypted.createVault("migration passphrase is secure");
     const first = await encrypted.migrateLegacy();
     assert.deepEqual(first, { migrated: 2, migratedProfiles: 1, alreadyComplete: false });
     const migrated = await encrypted.list();
@@ -143,7 +143,7 @@ test("legacy migration encrypts records, is idempotent, and leaves source intact
     const deletedRows = await encrypted.list();
     assert.equal(deletedRows.some(row => row.id === "legacy-deleted-2"), false);
     const destinationDb = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("iai-encrypted-memory", 1);
+      const request = indexedDB.open("iai-encrypted-memory", 2);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
