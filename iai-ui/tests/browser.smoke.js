@@ -153,9 +153,9 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
         request.onerror = () => reject(request.error);
       });
       db.close();
-      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext) } : null;
+      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext), hasPlaintext: JSON.stringify(row).includes("IAI knowledge file sentinel") } : null;
     });
-    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true });
+    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true, hasPlaintext: false });
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
@@ -177,7 +177,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#fullChat").waitFor({ state: "visible" });
     await page.getByText("اتصال برقرار شد. گفتگو آماده است.", { exact: true }).waitFor();
     await page.locator('.nav button[data-page="گفتگو"]').click();
-    await page.locator("#fullMessage").fill("درخواست با زمینه شخصی");
+    await page.locator("#fullMessage").fill("concrete mix ratio");
     await page.locator("#fullChatForm button.send").click();
     await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
     assert.ok(generatedContents[1]?.includes("حافظه‌های تأییدشده کاربر"), "Approved memory missing from model context");
