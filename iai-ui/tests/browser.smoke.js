@@ -65,6 +65,20 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#vaultForm button[type=submit]").click();
     await page.locator("#vaultGate").waitFor({ state: "hidden" });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
+    await page.locator('.nav button[data-page="شخصیت"]').click();
+    await page.locator("#styleTone").selectOption("آموزشی و مرحله‌ای");
+    await page.locator("#styleForm button").click();
+    await page.getByText("پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد.").waitFor();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
+    await page.locator("#vaultForm button[type=submit]").click();
+    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator('.nav button[data-page="شخصیت"]').click();
+    await page.locator("#styleTone").waitFor();
+    assert.equal(await page.locator("#styleTone").inputValue(), "آموزشی و مرحله‌ای");
+
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
     await page.getByText("تأییدشده", { exact: true }).waitFor();
