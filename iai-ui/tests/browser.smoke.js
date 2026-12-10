@@ -72,7 +72,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#fileForm button").click();
     await page.waitForFunction(() => {
       const text = document.querySelector("#pageView")?.innerText || "";
-      return text.includes("Encrypted file reference") || text.includes("IAI UI action failed") || text.includes("عملیات ناموفق بود");
+      return text.includes("Encrypted file reference") || Boolean(document.querySelector("#pageView .action-error"));
     }, { timeout: 7000 });
     const filePageText = await page.locator("#pageView").innerText();
     assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
