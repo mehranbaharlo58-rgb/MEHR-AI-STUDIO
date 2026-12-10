@@ -49,7 +49,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
       assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
       const content = request.postDataJSON().messages.at(-1).content;
       if (generateRequests === 0) {
-        assert.equal(content, "پیام آزمایشی IAI");
+        assert.ok(content.includes("Legacy encrypted migration"), "Migrated approved skill was not added to model context");
+        assert.ok(content.endsWith("پیام آزمایشی IAI"), "The original user message was not preserved");
       } else {
         assert.ok(content.includes("حافظه‌های تأییدشده کاربر"), "Approved memory was not added to model context");
         assert.ok(content.includes("Persisted memory requires explicit approval."), "Approved memory content missing from model context");
