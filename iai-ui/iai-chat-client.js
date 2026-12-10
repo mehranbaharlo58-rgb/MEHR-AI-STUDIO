@@ -98,3 +98,55 @@ export function createIaiChatClient({ endpoint, token, fetchImpl = globalThis.fe
     }
   });
 }
+
+
+export async function createIaiGuestChatClient({ endpoint, turnstileToken, fetchImpl = globalThis.fetch }) {
+  const base = normalizeEndpoint(endpoint);
+  if (typeof fetchImpl !== "function") throw new Error("Fetch API در این محیط در دسترس نیست.");
+  if (typeof turnstileToken !== "string" || !turnstileToken.trim() || turnstileToken.length > 2048) {
+    throw new Error("اعتبارسنجی امنیتی کامل نشد؛ دوباره تلاش کن.");
+  }
+  let response;
+  try {
+    response = await fetchImpl(base + "/api/session", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ turnstileToken }), cache: "no-store", credentials: "omit", redirect: "error"
+    });
+  } catch { throw new Error("ارتباط امن با سرویس IAI برقرار نشد."); }
+  const session = await parseResponse(response);
+  if (typeof session.token !== "string" || !Number.isInteger(session.expires_in) || session.expires_in < 1) {
+    throw new Error("پاسخ نشست مهمان معتبر نیست.");
+  }
+  let token = session.token;
+  const expiresAt = Date.now() + session.expires_in * 1000;
+  async function send(messages) {
+    if (!token || Date.now() >= expiresAt) {
+      token = "";
+      throw new Error("نشست گفتگو منقضی شده است؛ اعتبارسنجی را دوباره انجام بده.");
+    }
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES) {
+      throw new Error("تعداد پیام‌های گفتگو خارج از محدوده مجاز است.");
+    }
+    let total = 0;
+    const normalized = messages.map(message => {
+      if (!message || !["user", "assistant"].includes(message.role) ||
+          typeof message.content !== "string" || !message.content.trim() ||
+          message.content.length > MAX_MESSAGE_CHARS) throw new Error("ساختار پیام گفتگو معتبر نیست.");
+      total += message.content.length;
+      return { role: message.role, content: message.content.trim() };
+    });
+    if (total > 16_000 || normalized.at(-1).role !== "user") throw new Error("حجم یا ترتیب پیام‌های گفتگو معتبر نیست.");
+    let result;
+    try {
+      result = await fetchImpl(base + "/api/generate", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: normalized }), cache: "no-store", credentials: "omit", redirect: "error"
+      });
+    } catch { throw new Error("ارتباط امن با API برقرار نشد."); }
+    const payload = await parseResponse(result);
+    if (typeof payload.generated?.text !== "string" || !payload.generated.text.trim()) throw new Error("پاسخ مدل خالی یا نامعتبر است.");
+    return { text: payload.generated.text, model: payload.generated.model || null };
+  }
+  return Object.freeze({ send, clear() { token = ""; }, expiresAt });
+}
