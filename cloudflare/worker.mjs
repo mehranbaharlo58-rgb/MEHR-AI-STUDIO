@@ -57,9 +57,11 @@ async function limited(binding, key) {
 async function verifyChallenge(token, request, env) {
   if (typeof token !== "string" || !token || token.length > 2048 ||
       !env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAMES) return false;
-  const hostname = new URL(request.url).hostname;
+  const origin = request.headers.get("Origin");
+  let pageHostname;
+  try { pageHostname = new URL(origin).hostname; } catch { return false; }
   const hosts = env.TURNSTILE_HOSTNAMES.split(",").map(x => x.trim()).filter(Boolean);
-  if (!hosts.includes(hostname)) return false;
+  if (!hosts.includes(pageHostname)) return false;
   try {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -67,7 +69,7 @@ async function verifyChallenge(token, request, env) {
     });
     if (!response.ok) return false;
     const result = await response.json();
-    return result?.success === true && result?.action === TURNSTILE_ACTION && result?.hostname === hostname;
+    return result?.success === true && result?.action === TURNSTILE_ACTION && result?.hostname === pageHostname;
   } catch { return false; }
 }
 function bearer(request) {
@@ -205,9 +207,10 @@ export default {
     }
 
     if (url.pathname === "/api/config" && request.method === "GET") {
-      const hostname = new URL(request.url).hostname;
+      let pageHostname;
+      try { pageHostname = new URL(request.headers.get("Origin")).hostname; } catch { pageHostname = ""; }
       const hosts = (env.TURNSTILE_HOSTNAMES || "").split(",").map(value => value.trim()).filter(Boolean);
-      if (!env.TURNSTILE_SITEKEY || !hosts.includes(hostname)) {
+      if (!env.TURNSTILE_SITEKEY || !hosts.includes(pageHostname)) {
         return json({ ok: true, guest_enabled: false }, 200, cors);
       }
       return json({ ok: true, guest_enabled: true, turnstile_sitekey: env.TURNSTILE_SITEKEY, turnstile_action: TURNSTILE_ACTION }, 200, cors);
