@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build:core": "tsc -p tsconfig.core.json"
   },
   "devDependencies": {
-    "fake-indexeddb": "^6.2.4"
+    "fake-indexeddb": "^6.2.4",
+    "typescript": "^5.7.3"
   }
 }
