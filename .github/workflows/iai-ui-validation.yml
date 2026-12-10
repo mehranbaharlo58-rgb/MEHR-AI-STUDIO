@@ -28,6 +28,12 @@ jobs:
       - name: Build canonical TypeScript memory core and run IndexedDB lifecycle tests
         working-directory: iai-ui
         run: npm test
+      - name: Install Chromium for browser smoke tests
+        working-directory: iai-ui
+        run: npx playwright install --with-deps chromium
+      - name: Run real-browser memory workflow
+        working-directory: iai-ui
+        run: npm run test:browser
       - name: Check JavaScript module syntax
         run: |
           node <<'NODE'
