@@ -6,6 +6,15 @@ globalThis.crypto ??= webcrypto;
 const { IaiEncryptedBackupCodec } = await import("../vendor/iai-core/encrypted-backup.js");
 const { IaiEncryptedMemoryStore } = await import("../vendor/iai-core/encrypted-memory-store.js");
 
+function deleteDb(name) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Database deletion blocked: " + name));
+  });
+}
+
 test("encrypted backup round-trips structured data without exposing plaintext", async () => {
   const payload = {
     schema: "iai-user-data-v1",
