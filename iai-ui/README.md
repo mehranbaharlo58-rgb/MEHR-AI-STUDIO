@@ -32,7 +32,7 @@ Then open `http://localhost:8000/iai-ui/`.
 - Encryption at rest, account authentication, cross-device sync, Gmail OAuth.
 - Actual file upload, document parsing, voice capture, speech recognition, or speech synthesis.
 - Offline LLM inference.
-- Automated browser/device interaction tests and real-device validation (the storage lifecycle is covered by a Node test).
+- Real Chromium smoke test for adding, approving, reloading, and deleting a memory; mobile-device validation remains outstanding.
 
 ## Data and security
 
