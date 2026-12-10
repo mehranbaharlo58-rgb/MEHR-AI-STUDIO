@@ -80,8 +80,21 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     db.close();
 
     await store.clear();
-    assert.equal((await store.list()).length, 0);
-    assert.equal((await store.export()).length, 0);
+    assert.equal(await store.hasVault(), false);
+    await assert.rejects(store.list(), /Vault is locked/);
+    const clearedDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("iai-encrypted-memory", 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const clearedTx = clearedDb.transaction("memory", "readonly");
+    const remaining = await new Promise((resolve, reject) => {
+      const request = clearedTx.objectStore("memory").index("by-user").getAll("user-a");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    assert.equal(remaining.length, 0);
+    clearedDb.close();
     assert.equal((await otherUserStore.list()).length, 1);
   } finally {
     store.close();
