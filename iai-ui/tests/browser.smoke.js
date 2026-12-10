@@ -76,6 +76,22 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     }, { timeout: 7000 });
     const filePageText = await page.locator("#pageView").innerText();
     assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
+    const rawFileRecord = await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("iai-encrypted-memory", 3);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const tx = db.transaction("appData", "readonly");
+      const row = await new Promise((resolve, reject) => {
+        const request = tx.objectStore("appData").get(["local-preview-user", "files"]);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext) } : null;
+    });
+    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true });
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
