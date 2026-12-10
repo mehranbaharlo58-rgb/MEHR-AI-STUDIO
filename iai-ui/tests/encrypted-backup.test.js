@@ -4,6 +4,7 @@ import { webcrypto } from "node:crypto";
 globalThis.crypto ??= webcrypto;
 
 const { IaiEncryptedBackupCodec } = await import("../vendor/iai-core/encrypted-backup.js");
+const { IaiEncryptedMemoryStore } = await import("../vendor/iai-core/encrypted-memory-store.js");
 
 test("encrypted backup round-trips structured data without exposing plaintext", async () => {
   const payload = {
@@ -48,4 +49,64 @@ test("backup validates format, KDF bounds, salt, IV, and passphrase length", asy
     IaiEncryptedBackupCodec.restore(JSON.stringify(envelope), "valid backup passphrase"),
     /cryptographic parameter/
   );
+});
+
+test("encrypted snapshot restores into an empty vault and preserves user data", async () => {
+  await deleteDb("iai-encrypted-memory");
+  const source = await IaiEncryptedMemoryStore.open("backup-user");
+  let target;
+  try {
+    await source.createVault("source vault passphrase");
+    const memory = await source.put({
+      userId: "backup-user", kind: "project", source: "user_explicit",
+      content: "verified project record", tags: ["engineering"]
+    });
+    await source.setConsent(memory.id, "approved");
+    const removed = await source.put({
+      userId: "backup-user", kind: "fact", source: "user_explicit",
+      content: "deleted test record"
+    });
+    await source.delete(removed.id);
+    await source.saveCommunicationProfile({
+      userId: "backup-user", language: "Persian", accentFeatures: [],
+      vocabulary: ["technical"], preferredPhrases: ["direct"], formality: 0.6,
+      responseLength: "balanced", tonePreferences: ["concise"], confidence: 1,
+      updatedAt: Date.now(), consentStatus: "approved"
+    });
+    await source.saveAppData("skills", [{ name: "DWG review" }]);
+    const snapshot = await source.createBackupSnapshot();
+    const backup = await IaiEncryptedBackupCodec.create(snapshot, "portable backup passphrase");
+    assert.equal(backup.includes("verified project record"), false);
+
+    target = await IaiEncryptedMemoryStore.open("backup-user");
+    await target.createVault("new local vault passphrase");
+    const decoded = await IaiEncryptedBackupCodec.restore(backup, "portable backup passphrase");
+    const restored = await target.restoreBackupSnapshot(decoded);
+    assert.deepEqual(restored, { memories: 2, tombstones: 1, appData: 1, profile: true });
+    const records = await target.list();
+    assert.equal(records.find(item => item.id === memory.id).content, "verified project record");
+    assert.equal(records.find(item => item.id === removed.id).deletedAt > 0, true);
+    assert.equal((await target.getCommunicationProfile()).vocabulary[0], "technical");
+    assert.equal((await target.getAppData("skills"))[0].name, "DWG review");
+  } finally {
+    source.close();
+    target?.close();
+  }
+});
+
+test("restore refuses a non-empty destination without modifying existing data", async () => {
+  await deleteDb("iai-encrypted-memory");
+  const store = await IaiEncryptedMemoryStore.open("occupied-user");
+  try {
+    await store.createVault("occupied vault passphrase");
+    await store.put({ userId: "occupied-user", kind: "fact", source: "user_explicit", content: "keep this" });
+    const snapshot = {
+      format: "iai-user-data", version: 1, userId: "occupied-user",
+      createdAt: new Date().toISOString(), memories: [], tombstones: [], appData: []
+    };
+    await assert.rejects(store.restoreBackupSnapshot(snapshot), /empty user data space/);
+    assert.equal((await store.list())[0].content, "keep this");
+  } finally {
+    store.close();
+  }
 });
