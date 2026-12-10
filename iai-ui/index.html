@@ -211,7 +211,7 @@ vaultForm.addEventListener("submit", async event => {
     refreshIdleLock();
     await showPage("خانه");
   } catch (error) {
-    console.error("IAI vault initialization failed:", error);
+    console.warn("IAI vault initialization failed:", error);
     vaultError.textContent = error.message || "ساخت یا بازکردن خزانه ناموفق بود. داده‌های قبلی پاک نشده‌اند.";
   } finally {
     submit.disabled = false;
