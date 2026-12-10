@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run build:core && node --test tests/memory.test.js tests/encrypted-memory.test.js",
+    "test": "npm run build:core && node --test tests/memory.test.js tests/encrypted-memory.test.js tests/encrypted-backup.test.js",
     "build:core": "tsc -p tsconfig.core.json",
     "test:browser": "node --test tests/browser.smoke.js"
   },
