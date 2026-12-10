@@ -34,6 +34,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   const address = server.address();
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await context.addInitScript(() => {
+    localStorage.setItem("iai_skills", JSON.stringify([{ name: "Legacy encrypted migration", desc: "Copied from old localStorage." }]));
+    localStorage.setItem("iai_files", JSON.stringify([{ name: "Legacy file migration", note: "Copied from old localStorage." }]));
+  });
   const page = await context.newPage();
   try {
     const errors = [];
@@ -56,12 +60,14 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.getByText("تأییدشده", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="مهارت‌ها"]').click();
+    await page.getByText("Legacy encrypted migration", { exact: true }).waitFor();
     await page.locator("#skillName").fill("Encrypted skill");
     await page.locator("#skillDesc").fill("This skill record is encrypted at rest.");
     await page.locator("#skillForm button").click();
     await page.getByText("Encrypted skill", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
+    await page.getByText("Legacy file migration", { exact: true }).waitFor();
     await page.locator("#fileName").fill("Encrypted file reference");
     await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
     await page.locator("#fileForm button").click();
