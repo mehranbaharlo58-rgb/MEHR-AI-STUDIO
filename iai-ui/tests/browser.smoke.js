@@ -87,6 +87,12 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
 
     await page.locator("[data-am]").click();
     await page.getByText("تأییدشده", { exact: true }).waitFor();
+    await page.locator("#memorySearch").fill("Persisted memory");
+    assert.equal(await page.locator("#memoryRows .itemrow:visible").count(), 1, "Memory search did not find the matching record");
+    await page.locator("#memorySearch").fill("no-such-memory-token");
+    assert.equal(await page.locator("#memoryRows .itemrow:visible").count(), 0, "Memory search returned a non-matching record");
+    await page.locator("#memorySearch").fill("");
+    assert.equal(await page.locator("#memoryRows .itemrow:visible").count(), 1, "Clearing memory search did not restore the list");
 
     await page.locator('.nav button[data-page="مهارت‌ها"]').click();
     await page.getByText("Legacy encrypted migration", { exact: true }).waitFor();
