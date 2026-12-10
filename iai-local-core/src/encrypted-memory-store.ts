@@ -185,6 +185,7 @@ export class IaiEncryptedMemoryStore {
   }
 
   async setConsent(id: string, status: "approved" | "rejected"): Promise<MemoryRecord> {
+    this.assertUnlocked();
     const tx = this.db.transaction(RECORDS, "readwrite");
     const completed = done(tx);
     const store = tx.objectStore(RECORDS);
@@ -203,6 +204,7 @@ export class IaiEncryptedMemoryStore {
   }
 
   async delete(id: string): Promise<MemoryTombstone> {
+    this.assertUnlocked();
     const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const completed = done(tx);
     const store = tx.objectStore(RECORDS);
