@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/iai-neural-space-ui
+      - feat/iai-memory-indexeddb-integration
     paths:
       - "iai-ui/**"
       - ".github/workflows/iai-ui-validation.yml"
@@ -20,27 +21,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check inline JavaScript syntax
+      - name: Check JavaScript module syntax
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('iai-ui/index.html', 'utf8');
-          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
-          if (!match) throw new Error('Inline script not found');
-          fs.writeFileSync('/tmp/iai-ui-inline.js', match[1]);
-          for (const marker of ['dir="rtl"', 'id="pageView"', 'data-am', 'status:"pending"', 'exportData']) {
+          const match = html.match(/<script type="module">([\s\S]*?)<\/script>/i);
+          if (!match) throw new Error('JavaScript module script not found');
+          fs.writeFileSync('/tmp/iai-ui-inline.mjs', match[1]);
+          for (const marker of ['dir="rtl"', 'id="pageView"', 'data-am', 'memoryStore.add', 'memoryStore.approve', 'memoryStore.remove', 'exportData']) {
             if (!html.includes(marker)) throw new Error('Missing required UI marker: ' + marker);
           }
           NODE
-          node --check /tmp/iai-ui-inline.js
+          node --check /tmp/iai-ui-inline.mjs
+          node --check iai-ui/iai-memory.js
       - name: Check essential layout and accessibility hooks
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('iai-ui/index.html', 'utf8');
-          const required = ['name="viewport"', 'id="menuBtn"', 'id="chatForm"', 'aria-label=', 'prefers-reduced-motion'];
+          const required = ['name="viewport"', 'id="menuBtn"', 'id="chatForm"', 'aria-label='];
           for (const marker of required) {
-            if (marker === 'prefers-reduced-motion') continue;
             if (!html.includes(marker)) throw new Error('Missing: ' + marker);
           }
           console.log('RTL shell, navigation, chat form and accessibility labels found.');
