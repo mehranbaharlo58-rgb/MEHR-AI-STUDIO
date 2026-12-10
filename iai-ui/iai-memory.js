@@ -32,6 +32,7 @@ function toView(record) {
   const titleTag = (record.tags || []).find(tag => tag.startsWith("iai-title:"));
   return {
     id: record.id,
+    kind: record.kind,
     title: titleTag ? titleTag.slice(10) : "بدون عنوان",
     text: record.content,
     status: record.consentStatus,
