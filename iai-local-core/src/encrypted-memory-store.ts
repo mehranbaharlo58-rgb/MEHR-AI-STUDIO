@@ -1,12 +1,13 @@
 import { IaiCryptoVault, type VaultMetadata, type EncryptedPayload } from "./crypto-vault";
-import type { MemoryKind, MemorySource, ConsentStatus, MemoryRecord, NewMemoryRecord, MemoryTombstone } from "./types";
+import type { MemoryKind, MemorySource, ConsentStatus, MemoryRecord, NewMemoryRecord, MemoryTombstone, CommunicationProfile } from "./types";
 
 const DB_NAME = "iai-encrypted-memory";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const RECORDS = "memory";
 const VAULTS = "vaults";
 const TOMBSTONES = "tombstones";
 const MIGRATIONS = "migrations";
+const PROFILES = "communicationProfiles";
 
 interface StoredRecord {
   id: string;
@@ -23,7 +24,8 @@ interface StoredRecord {
 }
 interface PrivateFields { content: string; tags: string[]; sourceRef?: string }
 interface VaultRow { userId: string; metadata: VaultMetadata; verifier: EncryptedPayload }
-interface MigrationRow { userId: string; source: string; completedAt: number; recordCount: number }
+interface MigrationRow { userId: string; source: string; completedAt: number; recordCount: number; migratedProfiles: number }
+interface StoredProfile { userId: string; updatedAt: number; consentStatus: "approved"; payload: EncryptedPayload }
 interface LegacyRecord extends MemoryRecord {}
 
 function req<T>(request: IDBRequest<T>): Promise<T> {
@@ -69,6 +71,7 @@ export class IaiEncryptedMemoryStore {
         tombstones.createIndex("by-user", "userId");
       }
       if (!db.objectStoreNames.contains(MIGRATIONS)) db.createObjectStore(MIGRATIONS, { keyPath: "userId" });
+      if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES, { keyPath: "userId" });
     };
     return new IaiEncryptedMemoryStore(await req(open), userId);
   }
@@ -107,6 +110,43 @@ export class IaiEncryptedMemoryStore {
   }
 
   lock(): void { this.vault.lock(); }
+
+
+  async saveCommunicationProfile(profile: CommunicationProfile): Promise<void> {
+    this.assertUnlocked();
+    if (profile.userId !== this.userId) throw new Error("User scope mismatch");
+    if (profile.consentStatus !== "approved") throw new Error("Explicit approval required");
+    if (!profile.language.trim() || profile.formality < 0 || profile.formality > 1 ||
+        profile.confidence < 0 || profile.confidence > 1) throw new Error("Invalid communication profile");
+    const normalized: CommunicationProfile = {
+      ...profile,
+      language: profile.language.trim(),
+      accentFeatures: [...profile.accentFeatures],
+      vocabulary: [...profile.vocabulary],
+      preferredPhrases: [...profile.preferredPhrases],
+      tonePreferences: [...profile.tonePreferences],
+      updatedAt: Date.now()
+    };
+    const payload = await this.vault.encrypt(JSON.stringify(normalized), "iai-profile:v1:" + this.userId);
+    const tx = this.db.transaction(PROFILES, "readwrite");
+    const completed = done(tx);
+    tx.objectStore(PROFILES).put({
+      userId: this.userId, updatedAt: normalized.updatedAt,
+      consentStatus: "approved", payload
+    } satisfies StoredProfile);
+    await completed;
+  }
+
+  async getCommunicationProfile(): Promise<CommunicationProfile | undefined> {
+    this.assertUnlocked();
+    const tx = this.db.transaction(PROFILES, "readonly");
+    const completed = done(tx);
+    const row = await req(tx.objectStore(PROFILES).get(this.userId)) as StoredProfile | undefined;
+    await completed;
+    if (!row) return undefined;
+    const decoded = await this.vault.decrypt(row.payload, "iai-profile:v1:" + this.userId);
+    return JSON.parse(decoded) as CommunicationProfile;
+  }
 
   async put(input: NewMemoryRecord): Promise<MemoryRecord> {
     this.assertUnlocked();
@@ -259,7 +299,7 @@ export class IaiEncryptedMemoryStore {
     const marker = await req(markerRead.objectStore(MIGRATIONS).get(this.userId)) as MigrationRow | undefined;
     await markerDone;
     if (marker?.source === sourceDatabase) {
-      return { migrated: marker.recordCount, alreadyComplete: true };
+      return { migrated: marker.recordCount, migratedProfiles: marker.migratedProfiles ?? 0, alreadyComplete: true };
     }
 
     const legacyDb = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -270,12 +310,19 @@ export class IaiEncryptedMemoryStore {
     });
 
     let legacyRows: LegacyRecord[];
+    let legacyProfile: CommunicationProfile | undefined;
     try {
       if (!legacyDb.objectStoreNames.contains("memory")) throw new Error("Legacy memory store not found");
       const read = legacyDb.transaction("memory", "readonly");
       const readDone = done(read);
       legacyRows = await req(read.objectStore("memory").index("by-user").getAll(this.userId)) as LegacyRecord[];
       await readDone;
+      if (legacyDb.objectStoreNames.contains("communicationProfiles")) {
+        const profileRead = legacyDb.transaction("communicationProfiles", "readonly");
+        const profileDone = done(profileRead);
+        legacyProfile = await req(profileRead.objectStore("communicationProfiles").get(this.userId)) as CommunicationProfile | undefined;
+        await profileDone;
+      }
     } finally {
       legacyDb.close();
     }
@@ -349,20 +396,27 @@ export class IaiEncryptedMemoryStore {
       }
     }
 
+    let migratedProfiles = 0;
+    if (legacyProfile?.consentStatus === "approved") {
+      await this.saveCommunicationProfile(legacyProfile);
+      migratedProfiles = 1;
+    }
+
     const write = this.db.transaction(MIGRATIONS, "readwrite");
     const writeDone = done(write);
     write.objectStore(MIGRATIONS).put({
       userId: this.userId,
       source: sourceDatabase,
       completedAt: Date.now(),
-      recordCount: migrated
+      recordCount: migrated,
+      migratedProfiles
     } satisfies MigrationRow);
     await writeDone;
-    return { migrated, alreadyComplete: false };
+    return { migrated, migratedProfiles, alreadyComplete: false };
   }
 
   async clearUserData(): Promise<void> {
-    const tx = this.db.transaction([RECORDS, TOMBSTONES, VAULTS, MIGRATIONS], "readwrite");
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, VAULTS, MIGRATIONS, PROFILES], "readwrite");
     const completed = done(tx);
     const records = tx.objectStore(RECORDS);
     const tombstones = tx.objectStore(TOMBSTONES);
@@ -371,6 +425,7 @@ export class IaiEncryptedMemoryStore {
     recordKeys.forEach(key => records.delete(key));
     tombstoneKeys.forEach(key => tombstones.delete(key));
     tx.objectStore(VAULTS).delete(this.userId);
+    tx.objectStore(PROFILES).delete(this.userId);
     tx.objectStore(MIGRATIONS).delete(this.userId);
     await completed;
     this.lock();
