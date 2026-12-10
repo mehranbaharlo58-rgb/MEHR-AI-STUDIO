@@ -43,7 +43,7 @@ jobs:
         run: |
           mkdir -p public/iai-ui/vendor
           cp -R ui/. public/
-          cp iai-ui/index.html iai-ui/iai-memory.js public/iai-ui/
+          cp iai-ui/index.html iai-ui/iai-memory.js iai-ui/iai-chat-client.js public/iai-ui/
           cp -R iai-ui/vendor/iai-core public/iai-ui/vendor/
       - name: Upload static UI and IAI preview
         uses: actions/upload-pages-artifact@v3
