@@ -24,7 +24,7 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     const pending = await store.list();
     assert.equal(pending.length, 1);
     assert.equal((await otherUserStore.list()).length, 0);
-    await assert.rejects(otherUserStore.approve(created.id), /حافظه پیدا نشد/);
+    await assert.rejects(otherUserStore.approve(created.id), /Memory not found/);
     const otherRecord = await otherUserStore.add("حافظه کاربر دوم", "محتوای مستقل کاربر دوم");
     assert.equal(otherRecord.status, "pending");
     assert.equal((await store.list()).length, 1);
