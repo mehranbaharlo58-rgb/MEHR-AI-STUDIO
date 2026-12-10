@@ -61,6 +61,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     }));
     assert.deepEqual(visualSystem, { direction: "rtl", background: "#070910", neuralMark: true });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultConfirmField").waitFor({ state: "visible" });
     await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
     await page.locator("#vaultConfirm").fill("browser test vault passphrase");
     await page.locator("#vaultForm button[type=submit]").click();
