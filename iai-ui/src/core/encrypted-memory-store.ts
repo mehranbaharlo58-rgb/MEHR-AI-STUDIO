@@ -296,7 +296,15 @@ export class IaiEncryptedMemoryStore {
     return lines.join("\n");
   }
 
-  async exportUser(): Promise<MemoryRecord[]> { return this.list(); }
+  async exportUser(): Promise<MemoryRecord[]> {
+    this.assertUnlocked();
+    const tx = this.db.transaction(RECORDS, "readonly");
+    const completed = done(tx);
+    const rows = await req(tx.objectStore(RECORDS).index("by-user").getAll(this.userId)) as StoredRecord[];
+    await completed;
+    rows.sort((a, b) => b.updatedAt - a.updatedAt);
+    return Promise.all(rows.map(row => this.decode(row)));
+  }
 
   async migrateLegacy(sourceDatabase = "iai-local-core"): Promise<{ migrated: number; migratedProfiles: number; alreadyComplete: boolean }> {
     this.assertUnlocked();
