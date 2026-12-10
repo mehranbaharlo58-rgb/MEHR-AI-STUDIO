@@ -43,21 +43,11 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
       status: 200, contentType: "application/json",
       body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
     }));
-    let generateRequests = 0;
+    const generatedContents = [];
     await page.route("https://mehr-ai-studio.mehranbaharlo58.workers.dev/api/generate", async route => {
       const request = route.request();
       assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
-      const content = request.postDataJSON().messages.at(-1).content;
-      if (generateRequests === 0) {
-        assert.ok(content.includes("Legacy encrypted migration"), "Migrated approved skill was not added to model context");
-        assert.ok(content.endsWith("پیام آزمایشی IAI"), "The original user message was not preserved");
-      } else {
-        assert.ok(content.includes("حافظه‌های تأییدشده کاربر"), "Approved memory was not added to model context");
-        assert.ok(content.includes("Persisted memory requires explicit approval."), "Approved memory content missing from model context");
-        assert.ok(content.includes("آموزشی و مرحله‌ای"), "Approved communication profile missing from model context");
-        assert.ok(content.includes("Encrypted skill"), "Saved skill missing from model context");
-      }
-      generateRequests += 1;
+      generatedContents.push(request.postDataJSON().messages.at(-1).content);
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
     });
     const errors = [];
@@ -86,6 +76,8 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
     await page.locator("#fullChatForm button.send").click();
     await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
+    assert.ok(generatedContents[0]?.includes("Legacy encrypted migration"), "Migrated skill missing from initial model context");
+    assert.ok(generatedContents[0]?.endsWith("پیام آزمایشی IAI"), "Initial user prompt was not preserved");
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Browser smoke test");
@@ -148,6 +140,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#fullMessage").fill("درخواست با زمینه شخصی");
     await page.locator("#fullChatForm button.send").click();
     await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
+    assert.ok(generatedContents[1]?.includes("حافظه‌های تأییدشده کاربر"), "Approved memory missing from model context");
+    assert.ok(generatedContents[1]?.includes("Persisted memory requires explicit approval."), "Approved memory content missing from model context");
+    assert.ok(generatedContents[1]?.includes("آموزشی و مرحله‌ای"), "Approved communication profile missing from model context");
+    assert.ok(generatedContents[1]?.includes("Encrypted skill"), "Saved skill missing from model context");
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
