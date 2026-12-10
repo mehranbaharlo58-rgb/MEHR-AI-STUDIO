@@ -2,12 +2,13 @@ import { IaiCryptoVault, type VaultMetadata, type EncryptedPayload } from "./cry
 import type { MemoryKind, MemorySource, ConsentStatus, MemoryRecord, NewMemoryRecord, MemoryTombstone, CommunicationProfile } from "./types";
 
 const DB_NAME = "iai-encrypted-memory";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const RECORDS = "memory";
 const VAULTS = "vaults";
 const TOMBSTONES = "tombstones";
 const MIGRATIONS = "migrations";
 const PROFILES = "communicationProfiles";
+const APP_DATA = "appData";
 
 interface StoredRecord {
   id: string;
@@ -26,6 +27,7 @@ interface PrivateFields { content: string; tags: string[]; sourceRef?: string }
 interface VaultRow { userId: string; metadata: VaultMetadata; verifier: EncryptedPayload }
 interface MigrationRow { userId: string; source: string; completedAt: number; recordCount: number; migratedProfiles: number }
 interface StoredProfile { userId: string; updatedAt: number; consentStatus: "approved"; payload: EncryptedPayload }
+interface StoredAppData { userId: string; key: string; updatedAt: number; payload: EncryptedPayload }
 interface LegacyRecord extends MemoryRecord {}
 
 function req<T>(request: IDBRequest<T>): Promise<T> {
@@ -72,6 +74,10 @@ export class IaiEncryptedMemoryStore {
       }
       if (!db.objectStoreNames.contains(MIGRATIONS)) db.createObjectStore(MIGRATIONS, { keyPath: "userId" });
       if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES, { keyPath: "userId" });
+      if (!db.objectStoreNames.contains(APP_DATA)) {
+        const appData = db.createObjectStore(APP_DATA, { keyPath: ["userId", "key"] });
+        appData.createIndex("by-user", "userId");
+      }
     };
     return new IaiEncryptedMemoryStore(await req(open), userId);
   }
@@ -154,6 +160,39 @@ export class IaiEncryptedMemoryStore {
     if (!row) return undefined;
     const decoded = await this.vault.decrypt(row.payload, "iai-profile:v1:" + this.userId);
     return JSON.parse(decoded) as CommunicationProfile;
+  }
+
+  async saveAppData(key: string, value: unknown): Promise<void> {
+    this.assertUnlocked();
+    if (!key.trim() || key.length > 120) throw new Error("Invalid app data key");
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined) throw new Error("App data must be JSON-serializable");
+    const payload = await this.vault.encrypt(serialized, "iai-app-data:v1:" + this.userId + ":" + key);
+    const tx = this.db.transaction(APP_DATA, "readwrite");
+    const completed = done(tx);
+    tx.objectStore(APP_DATA).put({
+      userId: this.userId, key, updatedAt: Date.now(), payload
+    } satisfies StoredAppData);
+    await completed;
+  }
+
+  async getAppData<T = unknown>(key: string): Promise<T | undefined> {
+    this.assertUnlocked();
+    const tx = this.db.transaction(APP_DATA, "readonly");
+    const completed = done(tx);
+    const row = await req(tx.objectStore(APP_DATA).get([this.userId, key])) as StoredAppData | undefined;
+    await completed;
+    if (!row) return undefined;
+    const decoded = await this.vault.decrypt(row.payload, "iai-app-data:v1:" + this.userId + ":" + key);
+    return JSON.parse(decoded) as T;
+  }
+
+  async deleteAppData(key: string): Promise<void> {
+    this.assertUnlocked();
+    const tx = this.db.transaction(APP_DATA, "readwrite");
+    const completed = done(tx);
+    tx.objectStore(APP_DATA).delete([this.userId, key]);
+    await completed;
   }
 
   async put(input: NewMemoryRecord): Promise<MemoryRecord> {
@@ -441,7 +480,7 @@ export class IaiEncryptedMemoryStore {
   }
 
   async clearUserData(): Promise<void> {
-    const tx = this.db.transaction([RECORDS, TOMBSTONES, VAULTS, MIGRATIONS, PROFILES], "readwrite");
+    const tx = this.db.transaction([RECORDS, TOMBSTONES, VAULTS, MIGRATIONS, PROFILES, APP_DATA], "readwrite");
     const completed = done(tx);
     const records = tx.objectStore(RECORDS);
     const tombstones = tx.objectStore(TOMBSTONES);
@@ -451,6 +490,9 @@ export class IaiEncryptedMemoryStore {
     tombstoneKeys.forEach(key => tombstones.delete(key));
     tx.objectStore(VAULTS).delete(this.userId);
     tx.objectStore(PROFILES).delete(this.userId);
+    const appData = tx.objectStore(APP_DATA);
+    const appDataKeys = await req(appData.index("by-user").getAllKeys(this.userId)) as IDBValidKey[];
+    appDataKeys.forEach(key => appData.delete(key));
     tx.objectStore(MIGRATIONS).delete(this.userId);
     await completed;
     this.lock();
