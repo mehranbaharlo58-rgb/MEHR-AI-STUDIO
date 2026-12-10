@@ -39,12 +39,12 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   });
   const page = await context.newPage();
   try {
-    await page.route("https://mehr-ai-studio.mehranbaharlo58.workers.dev/api/health", route => route.fulfill({
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", route => route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
     }));
     const generatedContents = [];
-    await page.route("https://mehr-ai-studio.mehranbaharlo58.workers.dev/api/generate", async route => {
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/generate", async route => {
       const request = route.request();
       assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
       generatedContents.push(request.postDataJSON().messages.at(-1).content);
