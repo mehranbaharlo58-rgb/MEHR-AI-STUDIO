@@ -67,10 +67,10 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#vaultGate").waitFor({ state: "hidden" });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
 
-    await page.locator('.nav button[data-page="اتصال‌ها"]').click();
-    await page.locator("#modelApiToken").fill("t".repeat(40));
-    await page.locator("#testModelConnection").click();
+    await page.locator("#chatModelToken").fill("t".repeat(40));
+    await page.locator("#chatConnectButton").click();
     await page.getByText(/اتصال تأیید شد/).waitFor();
+    await page.locator(".connect-first-run").waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
