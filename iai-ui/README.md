@@ -41,7 +41,7 @@ CI verifies strict TypeScript compilation, IndexedDB lifecycle tests, encrypted-
 ## Security boundaries and limitations
 
 - This is a local preview using the fixed identity `local-preview-user`; it is not production authentication or multi-account security.
-- Memory content, tags, source references, and communication profiles are encrypted at rest. Skills and file-reference metadata still use localStorage and are not covered by vault encryption.
+- Memory, communication profiles, skills, and file-reference metadata are encrypted at rest. On first unlock, legacy skills/file metadata in localStorage is copied into the encrypted store and verified; the old plaintext copies are deliberately retained until the user chooses to clear the preview data.
 - A lost passphrase cannot be recovered. Keep an independent secure backup of the passphrase.
 - JSON export is decrypted plaintext; protect the exported file.
 - The legacy plaintext database is deliberately retained after migration. Delete it only after independently verifying the encrypted copy and deciding to remove the old data.
