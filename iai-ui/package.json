@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run build:core && node --test",
-    "build:core": "tsc -p tsconfig.core.json"
+    "test": "npm run build:core && node --test tests/memory.test.js",
+    "build:core": "tsc -p tsconfig.core.json",
+    "test:browser": "node --test tests/browser.smoke.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.4",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "playwright": "^1.56.1"
   }
 }
