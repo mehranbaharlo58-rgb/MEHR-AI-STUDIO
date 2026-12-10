@@ -174,7 +174,14 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator('.nav button[data-page="اتصال‌ها"]').click();
     await page.locator("#modelApiToken").fill("t".repeat(40));
     await page.locator("#testModelConnection").click();
-    await page.getByText(/اتصال تأیید شد/).waitFor();
+    await page.waitForFunction(() => {
+      const value = document.querySelector("#modelConnectionStatus")?.textContent || "";
+      return value && value !== "اتصال هنوز تنظیم نشده است.";
+    }, null, { timeout: 8000 }).catch(async error => {
+      throw new Error("Settings connection did not report a result: " + await page.locator("#modelConnectionStatus").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message);
+    });
+    const settingsConnectionStatus = await page.locator("#modelConnectionStatus").innerText();
+    assert.match(settingsConnectionStatus, /اتصال تأیید شد/, "Settings connection failed: " + settingsConnectionStatus + "; page errors: " + errors.join(" | "));
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("درخواست با زمینه شخصی");
     await page.locator("#fullChatForm button.send").click();
