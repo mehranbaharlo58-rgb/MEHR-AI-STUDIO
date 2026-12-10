@@ -41,7 +41,7 @@ test("browser persists pending memory and requires explicit approval", async () 
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
     await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
 
-    await page.locator('[data-page="حافظه"]').click();
+    await page.locator('.nav button[data-page="حافظه"]').click();
     await page.locator("#memoryTitle").fill("Browser smoke test");
     await page.locator("#memoryText").fill("Persisted memory requires explicit approval.");
     await page.locator("#memoryForm button").click();
@@ -52,7 +52,7 @@ test("browser persists pending memory and requires explicit approval", async () 
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#storageStatus").filter({ hasText: "حافظه IndexedDB فعال" }).waitFor();
-    await page.locator('[data-page="حافظه"]').click();
+    await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
     await page.getByText("تأییدشده", { exact: true }).waitFor();
 
