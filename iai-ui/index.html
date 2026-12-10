@@ -31,6 +31,8 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
 @media(max-width:700px){.pagegrid{grid-template-columns:1fr}.pagehead{align-items:flex-start}}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero,.workspace{grid-template-columns:1fr}.orb{opacity:.55}}
 @media(max-width:700px){.app{display:block;padding:9px}.sidebar{min-height:0;padding:12px;border-radius:18px;margin-bottom:10px}.brand{border:0;padding:2px}.navtitle,.nav,.side-bottom{display:none}.sidebar.open .nav{display:grid}.sidebar.open .navtitle{display:block}.topbar{padding:13px;border-radius:16px}.greeting h1{font-size:16px}.status{font-size:0;padding:9px}.status .dot{margin:0}.hero,.workspace{gap:10px}.panel{padding:16px;border-radius:17px}.welcome h2{font-size:21px}.orb{width:100px;height:100px;left:5%;top:24%}.grid{gap:9px}.module{min-height:112px;padding:13px}.main{gap:11px}.topbar,.section-head{margin:0}.section-head{margin-top:6px}}
+
+.vault-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#05090fd9;backdrop-filter:blur(18px)}.vault-gate[hidden]{display:none}.vault-card{width:min(460px,100%);padding:26px;border:1px solid #35645f;border-radius:22px;background:linear-gradient(145deg,#172633,#0b121c);box-shadow:0 25px 90px #000b}.vault-card h2{font-size:20px;margin:8px 0}.vault-card p{font-size:11px;color:#aebbc8;line-height:2}.vault-card .field{margin:14px 0}.vault-card .action{width:100%;margin-top:8px}.vault-card .vault-error{min-height:20px;color:#e5b6a6;font-size:10px;line-height:1.8}.vault-card .vault-meta{color:#8fa0af;font-size:9px}
 </style>
 </head>
 <body>
@@ -79,11 +81,113 @@ button,input{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-
 <section class="pageview" id="pageView"></section><div class="footer">IAI · CREATED BY MEHRAN · PERSONAL DATA STAYS UNDER YOUR CONTROL</div>
 </main>
 </div>
+<div class="vault-gate" id="vaultGate" role="dialog" aria-modal="true" aria-labelledby="vaultTitle">
+  <div class="vault-card">
+    <div class="eyebrow">IAI · ENCRYPTED PERSONAL VAULT</div>
+    <h2 id="vaultTitle">خزانه امن حافظه</h2>
+    <p id="vaultDescription">برای دسترسی به حافظه شخصی، خزانه رمزنگاری‌شده را باز کن.</p>
+    <form id="vaultForm">
+      <div class="field"><label for="vaultPassphrase">عبارت عبور</label><input id="vaultPassphrase" type="password" minlength="12" autocomplete="current-password" required placeholder="حداقل ۱۲ نویسه"></div>
+      <div class="field" id="vaultConfirmField" hidden><label for="vaultConfirm">تکرار عبارت عبور</label><input id="vaultConfirm" type="password" minlength="12" autocomplete="new-password" placeholder="عبارت عبور را تکرار کن"></div>
+      <button class="action" id="vaultSubmit" type="submit">باز کردن خزانه</button>
+      <div class="vault-error" id="vaultError" role="alert"></div>
+    </form>
+    <div class="vault-meta">AES-256-GCM · PBKDF2-SHA256 · 310,000 iterations · کلید فقط در حافظه نشست</div>
+  </div>
+</div>
 <script type="module">
 import { IaiMemoryStore } from "./iai-memory.js";
 let memoryStore;
 let memoryRows = [];
-const memoryReady = IaiMemoryStore.open().then(store => { memoryStore = store; const status=document.getElementById("storageStatus"); if(status)status.innerHTML='<span class="dot"></span>حافظه IndexedDB فعال'; return true; }).catch(error => { console.error("IAI IndexedDB unavailable:", error); const status=document.getElementById("storageStatus"); if(status)status.textContent="ذخیره‌سازی در دسترس نیست"; return false; });
+let vaultUnlocked = false;
+let idleLockTimer;
+const IDLE_LOCK_MS = 5 * 60 * 1000;
+const vaultGate = document.getElementById("vaultGate");
+const vaultForm = document.getElementById("vaultForm");
+const vaultError = document.getElementById("vaultError");
+function showVaultGate(existing) {
+  vaultGate.hidden = false;
+  document.getElementById("vaultTitle").textContent = existing ? "خزانه امن را باز کن" : "ساخت خزانه امن";
+  document.getElementById("vaultDescription").textContent = existing
+    ? "عبارت عبور خزانه این دستگاه را وارد کن. پس از بارگذاری مجدد، بازکردن خزانه دوباره لازم است."
+    : "یک عبارت عبور قوی و یکتا بساز. این عبارت روی سرور ارسال یا ذخیره نمی‌شود؛ فراموشی آن به معنی از دست رفتن دسترسی به داده‌هاست.";
+  document.getElementById("vaultConfirmField").hidden = existing;
+  document.getElementById("vaultConfirm").required = !existing;
+  document.getElementById("vaultSubmit").textContent = existing ? "باز کردن خزانه" : "ایجاد خزانه رمزنگاری‌شده";
+  document.getElementById("vaultPassphrase").value = "";
+  document.getElementById("vaultConfirm").value = "";
+  vaultError.textContent = "";
+}
+function refreshIdleLock() {
+  if (!vaultUnlocked) return;
+  clearTimeout(idleLockTimer);
+  idleLockTimer = setTimeout(lockVault, IDLE_LOCK_MS);
+}
+function lockVault() {
+  if (!memoryStore || !vaultUnlocked) return;
+  memoryStore.lock();
+  vaultUnlocked = false;
+  memoryRows = [];
+  pageView.innerHTML = "";
+  pageView.classList.remove("active");
+  vaultGate.hidden = false;
+  showVaultGate(true);
+  const status=document.getElementById("storageStatus");
+  if(status)status.innerHTML='<span class="dot"></span>خزانه قفل شد';
+}
+const memoryReady = IaiMemoryStore.open().then(async store => {
+  memoryStore = store;
+  const exists = await store.hasVault();
+  const status=document.getElementById("storageStatus");
+  if(status)status.innerHTML='<span class="dot"></span>خزانه رمزنگاری‌شده · '+(exists?"قفل":"راه‌اندازی نشده");
+  showVaultGate(exists);
+  return true;
+}).catch(error => {
+  console.error("IAI encrypted storage unavailable:", error);
+  const status=document.getElementById("storageStatus");
+  if(status)status.textContent="ذخیره‌سازی امن در دسترس نیست";
+  showVaultGate(false);
+  vaultError.textContent="مرورگر از ذخیره‌سازی امن پشتیبانی نمی‌کند: "+error.message;
+  return false;
+});
+vaultForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const ready = await memoryReady;
+  if (!ready) return;
+  const passphrase = document.getElementById("vaultPassphrase").value;
+  const confirm = document.getElementById("vaultConfirm").value;
+  const existing = await memoryStore.hasVault();
+  if (!existing && passphrase !== confirm) { vaultError.textContent="عبارت‌های عبور یکسان نیستند."; return; }
+  const submit = document.getElementById("vaultSubmit");
+  submit.disabled = true;
+  vaultError.textContent="در حال مشتق‌سازی کلید و بررسی خزانه…";
+  try {
+    if (existing) await memoryStore.unlock(passphrase);
+    else await memoryStore.createVault(passphrase);
+    vaultUnlocked = true;
+    vaultGate.hidden = true;
+    const status=document.getElementById("storageStatus");
+    if(status)status.innerHTML='<span class="dot"></span>خزانه رمزنگاری‌شده باز است';
+    let migrationMessage = "";
+    try {
+      const result = await memoryStore.migrateLegacy();
+      migrationMessage = result.alreadyComplete ? "مهاجرت قبلی قبلاً انجام شده است." : "مهاجرت امن انجام شد: "+result.migrated+" حافظه و "+result.migratedProfiles+" پروفایل تأییدشده.";
+    } catch (migrationError) {
+      if (migrationError?.name === "AbortError") migrationMessage = "داده قدیمی برای مهاجرت پیدا نشد؛ داده‌ای حذف نشد.";
+      else migrationMessage = "مهاجرت کامل نشد و داده قدیمی دست‌نخورده باقی ماند: "+migrationError.message;
+    }
+    if (migrationMessage) console.info("IAI migration:", migrationMessage);
+    refreshIdleLock();
+    await showPage("خانه");
+  } catch (error) {
+    vaultError.textContent = error.message || "بازکردن خزانه ناموفق بود.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+["pointerdown","keydown","touchstart"].forEach(name => document.addEventListener(name, refreshIdleLock, {passive:true}));
+document.addEventListener("visibilitychange", () => { if (document.hidden) lockVault(); });
+
 const pageView=document.getElementById("pageView");
 const homeSections=[...document.querySelectorAll("main>.hero,main>section:not(.pageview)")];
 const getData=k=>{try{return JSON.parse(localStorage.getItem("iai_"+k)||"[]")}catch{return []}};
@@ -93,20 +197,20 @@ const head=(t,s)=>'<div class="pagehead"><div><h2>'+t+'</h2><p>'+s+'</p></div><s
 function template(n){
  const mem=memoryRows,skills=getData("skills"),files=getData("files");
  if(n==="گفتگو")return head(n,"پیش‌نمایش رابط؛ اتصال مدل هنوز انجام نشده است.")+'<div class="pagecard"><div class="chatbody" id="fullChat"><div class="bubble">این نسخه به موتور پاسخ‌گو متصل نیست. پیام‌ها فقط در همین صفحه نمایش داده می‌شوند.</div></div><form class="composer" id="fullChatForm"><input id="fullMessage" placeholder="پیام خود را بنویس..."><button class="send">ارسال</button></form></div>';
- if(n==="حافظه")return head(n,"حافظه پیشنهادی تا زمان تأیید تو فعال نمی‌شود.")+'<div class="pagegrid"><div class="pagecard"><h3>ثبت حافظه پیشنهادی</h3><form id="memoryForm"><div class="field"><label>عنوان</label><input id="memoryTitle" required maxlength="100"></div><div class="field"><label>محتوا</label><textarea id="memoryText" required maxlength="2000"></textarea></div><button class="action">ارسال برای تأیید</button></form><div class="notice">هر مورد ابتدا در وضعیت «در انتظار تأیید» قرار می‌گیرد. فقط موارد تأییدشده در حافظه فعال محسوب می‌شوند. حافظه در IndexedDB همین مرورگر ذخیره می‌شود؛ رمزنگاری در حالت سکون هنوز پیاده‌سازی نشده است. اطلاعات حساس وارد نکن. سوابق نسخه قبلی localStorage خودکار منتقل نمی‌شوند.</div></div><div class="pagecard"><h3>مدیریت حافظه · '+mem.length+'</h3>'+(mem.length?mem.map((m,i)=>'<div class="itemrow"><span><b>'+esc(m.title)+'</b><br><small>'+esc(m.text)+'</small><br><span class="tag">'+(m.status==="approved"?"تأییدشده":m.status==="rejected"?"ردشده":"در انتظار تأیید")+'</span></span><span>'+(m.status!=="approved"?'<button class="action" data-am="'+esc(m.id)+'">تأیید</button> ':"")+'<button class="action secondary" data-dm="'+esc(m.id)+'">حذف</button></span></div>').join(""):'<div class="empty">هنوز حافظه‌ای ثبت نشده است.</div>')+'</div></div>';
+ if(n==="حافظه")return head(n,"حافظه پیشنهادی تا زمان تأیید تو فعال نمی‌شود.")+'<div class="pagegrid"><div class="pagecard"><h3>ثبت حافظه پیشنهادی</h3><form id="memoryForm"><div class="field"><label>عنوان</label><input id="memoryTitle" required maxlength="100"></div><div class="field"><label>محتوا</label><textarea id="memoryText" required maxlength="2000"></textarea></div><button class="action">ارسال برای تأیید</button></form><div class="notice">هر مورد ابتدا در وضعیت «در انتظار تأیید» قرار می‌گیرد. فقط موارد تأییدشده در حافظه فعال محسوب می‌شوند. محتوا و برچسب‌ها با AES-256-GCM رمزنگاری می‌شوند. کلید با PBKDF2-SHA256 مشتق و فقط در نشست جاری نگهداری می‌شود. مهاجرت از حافظه قبلی بدون حذف منبع انجام می‌شود.</div></div><div class="pagecard"><h3>مدیریت حافظه · '+mem.length+'</h3>'+(mem.length?mem.map((m,i)=>'<div class="itemrow"><span><b>'+esc(m.title)+'</b><br><small>'+esc(m.text)+'</small><br><span class="tag">'+(m.status==="approved"?"تأییدشده":m.status==="rejected"?"ردشده":"در انتظار تأیید")+'</span></span><span>'+(m.status!=="approved"?'<button class="action" data-am="'+esc(m.id)+'">تأیید</button> ':"")+'<button class="action secondary" data-dm="'+esc(m.id)+'">حذف</button></span></div>').join(""):'<div class="empty">هنوز حافظه‌ای ثبت نشده است.</div>')+'</div></div>';
  if(n==="مهارت‌ها")return head(n,"ثبت و مدیریت دانش و روش‌های کاری.")+'<div class="pagegrid"><div class="pagecard"><h3>افزودن مهارت</h3><form id="skillForm"><div class="field"><label>نام مهارت</label><input id="skillName" required maxlength="100"></div><div class="field"><label>شرح یا دستورالعمل</label><textarea id="skillDesc" required maxlength="2000"></textarea></div><button class="action">ثبت مهارت</button></form></div><div class="pagecard"><h3>کتابخانه مهارت‌ها · '+skills.length+'</h3>'+(skills.length?skills.map((s,i)=>'<div class="itemrow"><span><b>'+esc(s.name)+'</b><br><small>'+esc(s.desc)+'</small></span><button class="action secondary" data-ds="'+i+'">حذف</button></div>').join(""):'<div class="empty">مهارتی ثبت نشده است.</div>')+'</div></div>';
  if(n==="دانش و فایل‌ها")return head(n,"در این مرحله فقط فراداده اسناد ذخیره می‌شود؛ آپلود و استخراج محتوا متصل نیست.")+'<div class="pagecard"><h3>افزودن مرجع فایل</h3><form id="fileForm"><div class="field"><label>نام سند</label><input id="fileName" required maxlength="180"></div><div class="field"><label>یادداشت</label><textarea id="fileNote" maxlength="1500"></textarea></div><button class="action">ثبت مرجع</button></form><div class="notice">فایل واقعی آپلود نمی‌شود؛ این بخش فقط فراداده مرجع را ذخیره می‌کند.</div>'+(files.length?files.map((x,i)=>'<div class="itemrow"><span>'+esc(x.name)+'<br><small>'+esc(x.note||"بدون یادداشت")+'</small></span><button class="action secondary" data-df="'+i+'">حذف</button></div>').join(""):'<div class="empty">هنوز مرجعی ثبت نشده است.</div>')+'</div>';
  if(n==="شخصیت")return head(n,"تنظیم ترجیحات ارتباطی در این مرورگر.")+'<div class="pagecard"><form id="styleForm"><div class="field"><label>زبان پاسخ</label><select id="styleLang"><option>فارسی</option><option>English</option><option>دو زبانه</option></select></div><div class="field"><label>لحن</label><select id="styleTone"><option>مستقیم و فنی</option><option>رسمی</option><option>آموزشی و مرحله‌ای</option><option>خلاق و اکتشافی</option></select></div><div class="field"><label>طول پاسخ</label><select id="styleLength"><option>خلاصه و اجرایی</option><option>متعادل</option><option>تفصیلی</option></select></div><button class="action">ذخیره ترجیحات</button></form><p id="styleSaved"></p></div>';
  if(n==="صدا")return head(n,"وضعیت قابلیت‌های صوتی.")+'<div class="pagecard"><div class="itemrow">ورودی صوتی <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تبدیل متن به گفتار <span class="tag">در انتظار اتصال</span></div><div class="itemrow">تطبیق لحن گفتار <span class="tag">در نقشه راه</span></div><div class="notice">در این پیش‌نمایش ضبط یا ارسال صدا انجام نمی‌شود.</div></div>';
  if(n==="اتصال‌ها")return head(n,"اتصال سرویس‌ها پس از OAuth امن و رضایت صریح.")+'<div class="pagecard"><div class="itemrow"><span><b>Gmail</b><br><small>خواندن ایمیل‌های انتخاب‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>فضای ابری</b><br><small>همگام‌سازی رمزنگاری‌شده</small></span><span class="tag">متصل نیست</span></div><div class="itemrow"><span><b>مدل هوش مصنوعی</b><br><small>اتصال ارائه‌دهنده مدل</small></span><span class="tag">متصل نیست</span></div><div class="notice">کلید API یا رمز عبور را در این صفحه وارد نکن.</div></div>';
- if(n==="تنظیمات")return head(n,"کنترل داده‌ها و وضعیت پیش‌نمایش.")+'<div class="pagecard"><div class="itemrow">ذخیره‌سازی محلی مرورگر <span class="tag">فعال</span></div><div class="itemrow">همگام‌سازی خودکار <span class="tag">غیرفعال</span></div><div class="itemrow">یادگیری بدون تأیید <span class="tag">غیرفعال</span></div><button class="action secondary" id="exportData">خروجی JSON</button> <button class="action secondary" id="clearData">پاک‌کردن داده‌های این پیش‌نمایش</button><div class="notice">پیش از استفاده واقعی، رمزنگاری، احراز هویت و پشتیبان‌گیری باید تکمیل و آزموده شوند.</div></div>';
+ if(n==="تنظیمات")return head(n,"کنترل داده‌ها و وضعیت خزانه رمزنگاری‌شده.")+'<div class="pagecard"><div class="itemrow">ذخیره‌سازی حافظه <span class="tag">AES-256-GCM</span></div><div class="itemrow">قفل خودکار پس از بی‌فعالیتی <span class="tag">۵ دقیقه</span></div><div class="itemrow">همگام‌سازی ابری <span class="tag">غیرفعال</span></div><button class="action secondary" id="lockVault">قفل‌کردن خزانه</button> <button class="action secondary" id="exportData">خروجی JSON رمزگشایی‌شده</button> <button class="action secondary" id="clearData">حذف دائمی داده‌های این کاربر</button><div class="notice">خروجی JSON به‌صورت متن آشکار دانلود می‌شود؛ آن را در محل امن نگهداری کن. قفل خزانه کلید را از حافظه نشست پاک می‌کند. فراموشی عبارت عبور قابل بازیابی نیست.</div></div>';
  return head("خانه","داشبورد اصلی");
 }
 async function showPage(n){
  document.querySelector(".greeting h1").textContent=n==="خانه"?"خوش آمدی، مهران":n;
  homeSections.forEach(s=>s.style.display=n==="خانه"?"":"none");
  if(n==="خانه"){pageView.classList.remove("active");pageView.innerHTML="";return}
- if(n==="حافظه"){const ready=await memoryReady;if(ready)memoryRows=await memoryStore.list();else memoryRows=[];}
+ if(n==="حافظه"){const ready=await memoryReady;if(!ready||!vaultUnlocked){showVaultGate(await memoryStore?.hasVault().catch(()=>false));return}memoryRows=await memoryStore.list();}
  pageView.classList.add("active");pageView.innerHTML=template(n);wire(n);
 }
 function wire(n){
@@ -118,8 +222,9 @@ function wire(n){
  const st=getData("style");if(n==="شخصیت"&&st.length){styleLang.value=st[0];styleTone.value=st[1];styleLength.value=st[2]}
  submit("fullChatForm",()=>{const v=fullMessage.value.trim();if(!v)return;const d=document.createElement("div");d.className="bubble";d.textContent=v;fullChat.appendChild(d);const a=document.createElement("div");a.className="bubble";a.textContent="مدل پاسخ‌گو متصل نیست؛ پیام فقط در همین صفحه نمایش داده شد.";fullChat.appendChild(a);fullMessage.value=""});
  pageView.querySelectorAll("[data-am]").forEach(b=>b.onclick=async()=>{try{await memoryStore.approve(b.dataset.am);await showPage(n)}catch(error){alert(error.message)}});pageView.querySelectorAll("[data-dm]").forEach(b=>b.onclick=async()=>{try{await memoryStore.remove(b.dataset.dm);await showPage(n)}catch(error){alert(error.message)}});[["ds","skills"],["df","files"]].forEach(([attr,key])=>pageView.querySelectorAll("[data-"+attr+"]").forEach(b=>b.onclick=()=>{const a=getData(key);a.splice(+b.dataset[attr],1);saveData(key,a);showPage(n)}));
+ const lock=document.getElementById("lockVault");if(lock)lock.onclick=()=>lockVault();
  const ex=document.getElementById("exportData");if(ex)ex.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");const d={memories:await memoryStore.export(),skills:getData("skills"),files:getData("files"),style:getData("style")};const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="iai-local-data.json";a.click();URL.revokeObjectURL(a.href)}catch(error){alert(error.message)}};
- const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));await showPage(n)}}catch(error){alert(error.message)}};
+ const cl=document.getElementById("clearData");if(cl)cl.onclick=async()=>{try{if(!await memoryReady)throw new Error("ذخیره‌سازی IndexedDB در دسترس نیست.");if(confirm("تمام حافظه‌ها و داده‌های پیش‌نمایش پاک شود؟")){await memoryStore.clear();["skills","files","style"].forEach(k=>localStorage.removeItem("iai_"+k));vaultUnlocked=false;showVaultGate(false);}}catch(error){alert(error.message)}};
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));const m=document.querySelector('.nav button[data-page="'+b.dataset.page+'"]');if(m)m.classList.add("active");showPage(b.dataset.page);document.getElementById("sidebar").classList.remove("open")}));
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
