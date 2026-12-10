@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { indexedDB } from "fake-indexeddb";
+
+globalThis.indexedDB = indexedDB;
+
+const { IaiMemoryStore } = await import("../iai-memory.js");
+
+test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", async () => {
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("iai-local-core");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Database deletion blocked"));
+  });
+
+  const store = await IaiMemoryStore.open();
+  try {
+    const created = await store.add("عنوان آزمون", "محتوای حافظه برای آزمون");
+    assert.equal(created.status, "pending");
+    assert.equal(created.title, "عنوان آزمون");
+
+    const pending = await store.list();
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].status, "pending");
+
+    await assert.rejects(
+      store.add("عنوان تکراری", "محتوای حافظه برای آزمون"),
+      /قبلاً ثبت شده/
+    );
+
+    const approved = await store.approve(created.id);
+    assert.equal(approved.status, "approved");
+    assert.equal((await store.list())[0].status, "approved");
+
+    await store.remove(created.id);
+    assert.equal((await store.list()).length, 0);
+
+    const exportedAfterDelete = await store.export();
+    assert.equal(exportedAfterDelete.length, 1);
+    assert.ok(exportedAfterDelete[0].deletedAt);
+
+    const recreated = await store.add("عنوان دوباره", "محتوای حافظه برای آزمون");
+    assert.equal(recreated.id, created.id);
+    assert.equal(recreated.status, "pending");
+    assert.equal((await store.list()).length, 1);
+
+    const tx = store.db.transaction("tombstones", "readonly");
+    const tombstoneRequest = tx.objectStore("tombstones").get(created.id);
+    const tombstone = await new Promise((resolve, reject) => {
+      tombstoneRequest.onsuccess = () => resolve(tombstoneRequest.result);
+      tombstoneRequest.onerror = () => reject(tombstoneRequest.error);
+    });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    assert.equal(tombstone, undefined);
+  } finally {
+    store.close();
+  }
+});
