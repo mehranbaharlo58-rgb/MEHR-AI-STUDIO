@@ -131,15 +131,15 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.getByText("Encrypted skill", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
-    await page.locator("#fileName").fill("Encrypted file reference");
-    await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
+    await page.locator("#fileUpload").setInputFiles({ name: "engineering-notes.txt", mimeType: "text/plain", buffer: Buffer.from("IAI knowledge file sentinel: concrete mix ratio and site inspection checklist.") });
+    await page.locator("#fileNote").fill("This file content is encrypted at rest and available to chat context.");
     await page.locator("#fileForm button").click();
     await page.waitForFunction(() => {
       const text = document.querySelector("#pageView")?.innerText || "";
-      return text.includes("Encrypted file reference") || Boolean(document.querySelector("#pageView .action-error"));
+      return text.includes("engineering-notes.txt") || Boolean(document.querySelector("#pageView .action-error"));
     }, { timeout: 7000 });
     const filePageText = await page.locator("#pageView").innerText();
-    assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
+    assert.ok(filePageText.includes("engineering-notes.txt"), "Encrypted knowledge file was not saved: " + filePageText + " | errors: " + errors.join(" | "));
     const rawFileRecord = await page.evaluate(async () => {
       const db = await new Promise((resolve, reject) => {
         const request = indexedDB.open("iai-encrypted-memory", 3);
@@ -184,6 +184,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     assert.ok(generatedContents[1]?.includes("Persisted memory requires explicit approval."), "Approved memory content missing from model context");
     assert.ok(generatedContents[1]?.includes("آموزشی و مرحله‌ای"), "Approved communication profile missing from model context");
     assert.ok(generatedContents[1]?.includes("Encrypted skill"), "Saved skill missing from model context");
+    assert.ok(generatedContents[1]?.includes("IAI knowledge file sentinel"), "Uploaded knowledge file content missing from model context");
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
@@ -198,7 +199,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
     await page.locator("#fileForm").waitFor();
     const reloadedFileText = await page.locator("#pageView").innerText();
-    assert.ok(reloadedFileText.includes("Encrypted file reference"), "Encrypted file reference missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
+    assert.ok(reloadedFileText.includes("engineering-notes.txt"), "Encrypted knowledge file missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
