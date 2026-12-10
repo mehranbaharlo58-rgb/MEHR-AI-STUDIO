@@ -51,7 +51,6 @@ export class IaiEncryptedMemoryStore {
       if (!db.objectStoreNames.contains(RECORDS)) {
         const s = db.createObjectStore(RECORDS, { keyPath: "id" });
         s.createIndex("by-user", "userId");
-        s.createIndex("by-user-hash", ["userId", "contentHash"], { unique: true });
       }
       if (!db.objectStoreNames.contains(VAULTS)) db.createObjectStore(VAULTS, { keyPath: "userId" });
       if (!db.objectStoreNames.contains(TOMBSTONES)) {
@@ -94,16 +93,21 @@ export class IaiEncryptedMemoryStore {
     if (input.userId !== this.userId) throw new Error("User scope mismatch");
     const content = input.content.normalize("NFC").trim();
     if (!content) throw new Error("content is required");
-    const contentHash = await hashText(content);
     const tx = this.db.transaction([RECORDS, TOMBSTONES], "readwrite");
     const completed = done(tx);
     const store = tx.objectStore(RECORDS);
-    const previous = await req(store.index("by-user-hash").get([this.userId, contentHash])) as StoredRecord | undefined;
-    if (previous && !previous.deletedAt) {
+    const userRows = await req(store.index("by-user").getAll(this.userId)) as StoredRecord[];
+    let previous: StoredRecord | undefined;
+    for (const candidate of userRows) {
+      if (!candidate.deletedAt && (await this.decode(candidate)).content === content) { previous = candidate; break; }
+    }
+    if (previous) {
       const result = await this.decode(previous);
       await completed;
       return result;
     }
+    previous = userRows.find(candidate => candidate.deletedAt && candidate.userId === this.userId &&
+      candidate.id === userRows.find(r => r.id === candidate.id)?.id);
     const now = Date.now();
     const id = previous?.id ?? crypto.randomUUID();
     const privateFields: PrivateFields = { content, tags: [...new Set(input.tags ?? [])], sourceRef: input.sourceRef };
@@ -113,7 +117,7 @@ export class IaiEncryptedMemoryStore {
       confidence: Math.min(1, Math.max(0, input.confidence ?? 1)),
       createdAt: previous?.createdAt ?? now, updatedAt: now,
       revision: (previous?.revision ?? 0) + 1, consentStatus: "pending",
-      contentHash, payload
+      payload
     };
     store.put(record);
     tx.objectStore(TOMBSTONES).delete(id);
@@ -265,7 +269,7 @@ export class IaiEncryptedMemoryStore {
     const fields = JSON.parse(await this.vault.decrypt(row.payload, aad(row.userId, row.id))) as PrivateFields;
     return {
       id: row.id, userId: row.userId, kind: row.kind, content: fields.content,
-      contentHash: row.contentHash, source: row.source, confidence: row.confidence,
+      contentHash: await hashText(fields.content), source: row.source, confidence: row.confidence,
       createdAt: row.createdAt, updatedAt: row.updatedAt, revision: row.revision,
       consentStatus: row.consentStatus, deletedAt: row.deletedAt,
       sourceRef: fields.sourceRef, tags: fields.tags
