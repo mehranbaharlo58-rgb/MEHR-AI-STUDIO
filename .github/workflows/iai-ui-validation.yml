@@ -24,7 +24,7 @@ jobs:
       - name: Install UI test dependencies
         working-directory: iai-ui
         run: npm install --no-audit --no-fund
-      - name: Run IndexedDB lifecycle tests
+      - name: Build canonical TypeScript memory core and run IndexedDB lifecycle tests
         working-directory: iai-ui
         run: npm test
       - name: Check JavaScript module syntax
