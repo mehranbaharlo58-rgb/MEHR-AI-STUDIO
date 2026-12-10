@@ -215,6 +215,9 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opa
  #pageView #fullChat{min-height:55vh}
 }
 
+
+/* Keep the native hidden state effective against component display rules. */
+#memoryRows .itemrow[hidden]{display:none!important}
 </style>
 </head>
 <body>
