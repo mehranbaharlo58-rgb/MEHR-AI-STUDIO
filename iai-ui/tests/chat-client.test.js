@@ -75,3 +75,10 @@ test("network errors do not expose request credentials", async () => {
     return true;
   });
 });
+
+test("IAI UI targets the verified deployed Cloudflare Worker hostname", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(page.includes('const MODEL_API_ENDPOINT = "https://mehr-ai-studio.mehran-baharlo58.workers.dev";'));
+  assert.ok(!page.includes("https://mehr-ai-studio.mehranbaharlo58.workers.dev"));
+});
