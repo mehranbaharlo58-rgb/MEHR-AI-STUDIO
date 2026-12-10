@@ -123,8 +123,7 @@ export class IaiEncryptedMemoryStore {
     for (const candidate of userRows) {
       if ((await this.decode(candidate)).content === content) {
         if (!candidate.deletedAt) return this.decode(candidate);
-        previous = candidate;
-        break;
+        previous ??= candidate;
       }
     }
 
