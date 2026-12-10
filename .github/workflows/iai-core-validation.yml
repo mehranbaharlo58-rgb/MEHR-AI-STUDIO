@@ -26,3 +26,6 @@ jobs:
       - name: TypeScript strict typecheck
         working-directory: iai-local-core
         run: npm run typecheck
+      - name: Run TypeScript core lifecycle tests
+        working-directory: iai-local-core
+        run: npm test
