@@ -103,13 +103,15 @@ test("encrypted vault locks, authenticates, and stores no memory plaintext", asy
       confidence: 1, updatedAt: Date.now(), consentStatus: "approved"
     });
     assert.equal((await store.getCommunicationProfile()).vocabulary[0], "private profile vocabulary");
+    await store.saveAppData("skills", [{ name: "private skill title", desc: "private skill notes" }]);
+    assert.equal((await store.getAppData("skills"))[0].name, "private skill title");
     store.lock();
     const profileDb = await new Promise((resolve, reject) => {
       const request = indexedDB.open("iai-encrypted-memory", 3);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const profileTx = profileDb.transaction("communicationProfiles", "readonly");
+    const profileTx = profileDb.transaction(["communicationProfiles", "appData"], "readonly");
     const rawProfile = await new Promise((resolve, reject) => {
       const request = profileTx.objectStore("communicationProfiles").get("vault-user");
       request.onsuccess = () => resolve(request.result);
@@ -117,8 +119,17 @@ test("encrypted vault locks, authenticates, and stores no memory plaintext", asy
     });
     assert.equal(JSON.stringify(rawProfile).includes("private profile vocabulary"), false);
     assert.ok(rawProfile.payload.ciphertext);
+    const rawAppData = await new Promise((resolve, reject) => {
+      const request = profileTx.objectStore("appData").get(["vault-user", "skills"]);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    assert.equal(JSON.stringify(rawAppData).includes("private skill title"), false);
+    assert.equal(JSON.stringify(rawAppData).includes("private skill notes"), false);
+    assert.ok(rawAppData.payload.ciphertext);
     profileDb.close();
     await store.unlock("correct horse battery staple");
+    assert.equal((await store.getAppData("skills"))[0].desc, "private skill notes");
   } finally {
     store.close();
   }
