@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { indexedDB, IDBFactory } from "fake-indexeddb";
+globalThis.indexedDB = indexedDB;
 globalThis.crypto ??= webcrypto;
 
 const { IaiEncryptedBackupCodec } = await import("../vendor/iai-core/encrypted-backup.js");
@@ -8,7 +10,7 @@ const { IaiEncryptedMemoryStore } = await import("../vendor/iai-core/encrypted-m
 
 function deleteDb(name) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(name);
+    const request = globalThis.indexedDB.deleteDatabase(name);
     request.onsuccess = resolve;
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("Database deletion blocked: " + name));
