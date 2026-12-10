@@ -1,0 +1,137 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { indexedDB } from "fake-indexeddb";
+import { IaiEncryptedMemoryStore } from "../src/encrypted-memory-store.ts";
+
+globalThis.indexedDB = indexedDB;
+
+function deleteDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Database deletion blocked"));
+  });
+}
+
+test("encrypted memory persists ciphertext only, requires unlock, and enforces consent", async () => {
+  await deleteDb("iai-encrypted-memory");
+  const store = await IaiEncryptedMemoryStore.open("encrypted-user-a");
+  try {
+    await assert.rejects(store.put({
+      userId: "encrypted-user-a", kind: "fact", content: "Private project coordinates",
+      source: "user_explicit"
+    }), /Vault is locked/);
+
+    await store.createVault("correct horse battery staple");
+    const created = await store.put({
+      userId: "encrypted-user-a", kind: "fact", content: "Private project coordinates",
+      source: "user_explicit", tags: ["confidential-title"], sourceRef: "private-source-ref"
+    });
+    assert.equal(created.consentStatus, "pending");
+    assert.equal((await store.search("coordinates")).length, 0);
+
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("iai-encrypted-memory", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const tx = db.transaction("memory", "readonly");
+      const txDone = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      const rows = await new Promise<any[]>((resolve, reject) => {
+        const request = tx.objectStore("memory").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await txDone;
+      const raw = JSON.stringify(rows);
+      assert.equal(raw.includes("Private project coordinates"), false);
+      assert.equal(raw.includes("confidential-title"), false);
+      assert.equal(raw.includes("private-source-ref"), false);
+      assert.ok(rows[0].payload.ciphertext);
+      assert.equal(rows[0].content, undefined);
+      assert.equal(rows[0].tags, undefined);
+      assert.equal(rows[0].contentHash, undefined);
+    } finally { db.close(); }
+
+    await store.setConsent(created.id, "approved");
+    assert.equal((await store.search("coordinates")).length, 1);
+    assert.match(await store.activeProjection(), /Private project coordinates/);
+    store.close();
+
+    const reopened = await IaiEncryptedMemoryStore.open("encrypted-user-a");
+    try {
+      await assert.rejects(reopened.list(), /Vault is locked/);
+      await assert.rejects(reopened.unlock("incorrect passphrase value"), /Unable to decrypt|OperationError/);
+      await reopened.unlock("correct horse battery staple");
+      const restored = await reopened.list();
+      assert.equal(restored.length, 1);
+      assert.equal(restored[0].content, "Private project coordinates");
+      assert.deepEqual(restored[0].tags, ["confidential-title"]);
+      reopened.lock();
+      await assert.rejects(reopened.list(), /Vault is locked/);
+    } finally { reopened.close(); }
+  } finally { store.close(); }
+});
+
+test("legacy migration encrypts records, is idempotent, and leaves source intact", async () => {
+  await deleteDb("iai-encrypted-memory");
+  await deleteDb("iai-local-core");
+  const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("iai-local-core", 1);
+    request.onupgradeneeded = () => {
+      const memory = request.result.createObjectStore("memory", { keyPath: "id" });
+      memory.createIndex("by-user", "userId");
+      request.result.createObjectStore("tombstones", { keyPath: "id" }).createIndex("by-user", "userId");
+      request.result.createObjectStore("communicationProfiles", { keyPath: "userId" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const legacyRecord = {
+    id: "legacy-memory-1", userId: "migration-user", kind: "fact", content: "Legacy private note",
+    contentHash: "legacy-hash", source: "user_explicit", confidence: 1, createdAt: 10, updatedAt: 20,
+    revision: 1, consentStatus: "approved", tags: ["legacy-title"]
+  };
+  const legacyWrite = legacy.transaction("memory", "readwrite");
+  legacyWrite.objectStore("memory").put(legacyRecord);
+  await new Promise<void>((resolve, reject) => {
+    legacyWrite.oncomplete = () => resolve();
+    legacyWrite.onerror = () => reject(legacyWrite.error);
+    legacyWrite.onabort = () => reject(legacyWrite.error);
+  });
+  legacy.close();
+
+  const encrypted = await IaiEncryptedMemoryStore.open("migration-user");
+  try {
+    await encrypted.createVault("migration passphrase is secure");
+    const first = await encrypted.migrateLegacy();
+    assert.deepEqual(first, { migrated: 1, alreadyComplete: false });
+    const migrated = await encrypted.list();
+    assert.equal(migrated.length, 1);
+    assert.equal(migrated[0].content, "Legacy private note");
+    assert.equal(migrated[0].consentStatus, "approved");
+    assert.deepEqual(migrated[0].tags, ["legacy-title"]);
+    assert.deepEqual(await encrypted.migrateLegacy(), { migrated: 1, alreadyComplete: true });
+
+    const source = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("iai-local-core", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const tx = source.transaction("memory", "readonly");
+      const request = tx.objectStore("memory").get("legacy-memory-1");
+      const original = await new Promise<any>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      assert.equal(original.content, "Legacy private note");
+    } finally { source.close(); }
+  } finally { encrypted.close(); }
+});
