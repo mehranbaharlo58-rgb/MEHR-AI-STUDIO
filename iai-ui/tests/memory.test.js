@@ -55,7 +55,8 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
     assert.equal(recreated.status, "pending");
     assert.equal((await store.list()).length, 1);
 
-    const tx = store.db.transaction("tombstones", "readonly");
+    const db = await new Promise((resolve, reject) => { const request = indexedDB.open("iai-local-core", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const tx = db.transaction("tombstones", "readonly");
     const tombstoneRequest = tx.objectStore("tombstones").get(created.id);
     const tombstone = await new Promise((resolve, reject) => {
       tombstoneRequest.onsuccess = () => resolve(tombstoneRequest.result);
@@ -67,6 +68,7 @@ test("memory lifecycle is approval-gated, user-scoped and tombstone-aware", asyn
       tx.onabort = () => reject(tx.error);
     });
     assert.equal(tombstone, undefined);
+    db.close();
 
     await store.clear();
     assert.equal((await store.list()).length, 0);
