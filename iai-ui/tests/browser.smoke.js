@@ -39,16 +39,42 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   });
   const page = await context.newPage();
   try {
-    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", route => route.fulfill({
-      status: 200, contentType: "application/json",
-      body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
-    }));
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", async route => {
+      const origin = route.request().headers().origin || "";
+      const headers = {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type",
+        "access-control-max-age": "86400",
+        "vary": "Origin"
+      };
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers });
+        return;
+      }
+      await route.fulfill({
+        status: 200, headers, contentType: "application/json",
+        body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
+      });
+    });
     const generatedContents = [];
     await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/generate", async route => {
       const request = route.request();
+      const origin = request.headers().origin || "";
+      const headers = {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type",
+        "access-control-max-age": "86400",
+        "vary": "Origin"
+      };
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers });
+        return;
+      }
       assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
       generatedContents.push(request.postDataJSON().messages.at(-1).content);
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
+      await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
     });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
