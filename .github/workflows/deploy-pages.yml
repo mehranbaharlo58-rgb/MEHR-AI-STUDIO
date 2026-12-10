@@ -29,16 +29,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: iai-ui/package-lock.json
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Build IAI browser core
+      - name: Build IAI browser core and run unit tests
         working-directory: iai-ui
         run: |
           npm install --no-audit --no-fund
           npm test
           npm run build:core
+      - name: Install Chromium for production browser smoke tests
+        working-directory: iai-ui
+        run: npx playwright install --with-deps chromium
+      - name: Run production browser workflow smoke test
+        working-directory: iai-ui
+        run: npm run test:browser
       - name: Assemble static site
         run: |
           mkdir -p public/iai-ui/vendor
