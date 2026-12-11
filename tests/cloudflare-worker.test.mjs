@@ -165,3 +165,140 @@ test("handles model errors without exposing provider details", async () => {
   assert.equal(body.error, "provider_unavailable");
   assert.equal(JSON.stringify(body).includes("secret provider diagnostics"), false);
 });
+
+
+test("guest sessions fail closed when security configuration is missing", async () => {
+  const response = await worker.fetch(request("/api/session", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turnstileToken: "test" })
+  }), env);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "guest_access_not_configured");
+});
+
+test("guest session requires successful Turnstile verification and then authorizes generation", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    assert.match(String(url), /siteverify$/);
+    const form = new URLSearchParams(init.body);
+    assert.equal(form.get("secret"), "test-turnstile-secret");
+    return new Response(JSON.stringify({ success: true, action: "iai_guest_session", hostname: "mehranbaharlo58-rgb.github.io" }), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  };
+  const limiter = { async limit() { return { success: true }; } };
+  const guestEnv = {
+    ...env,
+    TURNSTILE_SECRET: "test-turnstile-secret",
+    TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
+    IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
+    SESSION_LIMITER: limiter,
+    GENERATION_LIMITER: limiter,
+  };
+  try {
+    const sessionResponse = await worker.fetch(request("/api/session", {
+      method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+      body: JSON.stringify({ turnstileToken: "single-use-test-token" })
+    }), guestEnv);
+    const session = await sessionResponse.json();
+    assert.equal(sessionResponse.status, 200);
+    assert.equal(session.expires_in, 900);
+    assert.equal(typeof session.token, "string");
+    assert.equal(session.token.length > 20, true);
+
+    calls.length = 0;
+    const generation = await worker.fetch(request("/api/generate", {
+      method: "POST", headers: { Authorization: "Bearer " + session.token, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+      body: JSON.stringify({ prompt: "سلام" })
+    }), guestEnv);
+    assert.equal(generation.status, 200);
+    assert.equal(calls.length, 1);
+
+    const tampered = session.token.slice(0, -1) + (session.token.endsWith("A") ? "B" : "A");
+    const rejected = await worker.fetch(request("/api/generate", {
+      method: "POST", headers: { Authorization: "Bearer " + tampered, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+      body: JSON.stringify({ prompt: "سلام" })
+    }), guestEnv);
+    assert.equal(rejected.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("guest session issuance rejects Turnstile action or hostname mismatch", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: true, action: "wrong_action", hostname: "mehranbaharlo58-rgb.github.io"
+  }), { status: 200, headers: { "content-type": "application/json" } });
+  const limiter = { async limit() { return { success: true }; } };
+  const guestEnv = {
+    ...env, TURNSTILE_SECRET: "test-secret", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
+    IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
+    SESSION_LIMITER: limiter, GENERATION_LIMITER: limiter,
+  };
+  try {
+    const response = await worker.fetch(request("/api/session", {
+      method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.11" },
+      body: JSON.stringify({ turnstileToken: "test-token" })
+    }), guestEnv);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "challenge_failed");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("guest generation is blocked when its rate limiter denies the request", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: true, action: "iai_guest_session", hostname: "mehranbaharlo58-rgb.github.io"
+  }), { status: 200, headers: { "content-type": "application/json" } });
+  const allow = { async limit() { return { success: true }; } };
+  const deny = { async limit() { return { success: false }; } };
+  const guestEnv = {
+    ...env, TURNSTILE_SECRET: "test-secret", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
+    IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
+    SESSION_LIMITER: allow, GENERATION_LIMITER: deny,
+  };
+  try {
+    const issued = await worker.fetch(request("/api/session", {
+      method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.12" },
+      body: JSON.stringify({ turnstileToken: "test-token" })
+    }), guestEnv);
+    const { token } = await issued.json();
+    calls.length = 0;
+    const response = await worker.fetch(request("/api/generate", {
+      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.12" },
+      body: JSON.stringify({ prompt: "سلام" })
+    }), guestEnv);
+    assert.equal(response.status, 429);
+    assert.equal(calls.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("public config exposes only the public sitekey when guest access is enabled", async () => {
+  const response = await worker.fetch(request("/api/config"), {
+    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "mehranbaharlo58-rgb.github.io",
+    TURNSTILE_SECRET: "test-turnstile-secret", IAI_SESSION_SIGNING_SECRET: "test-session-signing-secret-at-least-32-chars",
+    SESSION_LIMITER: { async limit() { return { success: true }; } },
+    GENERATION_LIMITER: { async limit() { return { success: true }; } }
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.guest_enabled, true);
+  assert.equal(body.turnstile_sitekey, "public-site-key");
+  assert.equal(JSON.stringify(body).includes(env.MEHR_API_TOKEN), false);
+  assert.equal(JSON.stringify(body).includes("test-turnstile-secret"), false);
+});
+
+test("public config keeps guest access disabled when the hostname is not allowlisted", async () => {
+  const response = await worker.fetch(request("/api/config"), {
+    ...env, TURNSTILE_SITEKEY: "public-site-key", TURNSTILE_HOSTNAMES: "another.example"
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.guest_enabled, false);
+  assert.equal(body.turnstile_sitekey, undefined);
+});

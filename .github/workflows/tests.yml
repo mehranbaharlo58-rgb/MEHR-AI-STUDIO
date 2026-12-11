@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Enforce main as the only pull-request base
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
@@ -29,6 +29,10 @@ jobs:
           fi
           echo "Repository integration policy passed: $HEAD_REF -> main."
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test cloudflare/worker.test.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

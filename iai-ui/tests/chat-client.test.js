@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createIaiChatClient } from "../iai-chat-client.js";
+import { createIaiChatClient, createIaiGuestChatClient } from "../iai-chat-client.js";
 
 const endpoint = "https://iai.example.workers.dev";
 const token = "x".repeat(40);
@@ -57,7 +57,7 @@ test("maps server failures to safe messages without exposing response bodies", a
     fetchImpl: async () => response({ ok: false, error: "unauthorized", private: "secret detail" }, 401)
   });
   await assert.rejects(client.health(), error => {
-    assert.match(error.message, /کلید دسترسی رد شد/);
+    assert.match(error.message, /نشست یا کلید دسترسی معتبر نیست/);
     assert.equal(error.message.includes("secret detail"), false);
     assert.equal(error.message.includes(token), false);
     return true;
@@ -81,4 +81,30 @@ test("IAI UI targets the verified deployed Cloudflare Worker hostname", async ()
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(page.includes('const MODEL_API_ENDPOINT = "https://mehr-ai-studio.mehran-baharlo58.workers.dev";'));
   assert.ok(!page.includes("https://mehr-ai-studio.mehranbaharlo58.workers.dev"));
+});
+
+
+test("guest client exchanges one-time challenge for a memory-only session and sends it as bearer", async () => {
+  const requests = [];
+  const client = await createIaiGuestChatClient({
+    endpoint, turnstileToken: "one-time-challenge",
+    fetchImpl: async (url, init) => {
+      requests.push({ url, init });
+      if (url.endsWith("/api/session")) return response({ ok: true, token: "signed-guest-session", expires_in: 900 });
+      return response({ ok: true, generated: { text: "پاسخ مهمان", model: "test-model" } });
+    }
+  });
+  assert.equal(requests[0].url, endpoint + "/api/session");
+  assert.equal(JSON.parse(requests[0].init.body).turnstileToken, "one-time-challenge");
+  assert.equal(requests[0].init.headers.Authorization, undefined);
+  const result = await client.send([{ role: "user", content: "سلام" }]);
+  assert.deepEqual(result, { text: "پاسخ مهمان", model: "test-model" });
+  assert.equal(requests[1].init.headers.Authorization, "Bearer signed-guest-session");
+  assert.equal(requests[1].init.credentials, "omit");
+  client.clear();
+  await assert.rejects(client.send([{ role: "user", content: "بعدی" }]), /منقضی شده/);
+});
+
+test("guest client rejects missing challenge and never falls back to owner credentials", async () => {
+  await assert.rejects(createIaiGuestChatClient({ endpoint, turnstileToken: "" }), /اعتبارسنجی امنیتی/);
 });
