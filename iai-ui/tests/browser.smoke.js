@@ -183,6 +183,9 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#styleForm button").click();
     await page.getByText("پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد.").waitFor();
     await page.locator('.nav button[data-page="اتصال‌ها"]').click();
+    await page.locator("#chatConnectButton").click();
+    await page.getByText("نشست امن فعال شد؛ گفتگو آماده است.", { exact: true }).waitFor();
+    await page.locator("#pageView details summary").click();
     await page.locator("#modelApiToken").fill("t".repeat(40));
     await page.locator("#testModelConnection").click();
     await page.locator("#fullChat").waitFor({ state: "visible" });
