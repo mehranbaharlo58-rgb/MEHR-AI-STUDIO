@@ -39,16 +39,54 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
   });
   const page = await context.newPage();
   try {
-    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", route => route.fulfill({
-      status: 200, contentType: "application/json",
-      body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
-    }));
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/config", async route => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, guest_enabled: true, turnstile_sitekey: "test-sitekey", turnstile_action: "iai_guest_session" }) });
+    });
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async route => {
+      await route.fulfill({ status: 200, contentType: "text/javascript", body: "window.turnstile={render:(element,options)=>{options.callback('test-turnstile-response');return 'test-widget';}};" });
+    });
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/session", async route => {
+      const request = route.request();
+      assert.equal(request.postDataJSON().turnstileToken, "test-turnstile-response");
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, token: "signed-guest-session", expires_in: 900 }) });
+    });
+    await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/health", async route => {
+      const origin = route.request().headers().origin || "";
+      const headers = {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type",
+        "access-control-max-age": "86400",
+        "vary": "Origin"
+      };
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers });
+        return;
+      }
+      await route.fulfill({
+        status: 200, headers, contentType: "application/json",
+        body: JSON.stringify({ ok: true, provider_configured: true, model: "browser-test-model" })
+      });
+    });
     const generatedContents = [];
     await page.route("https://mehr-ai-studio.mehran-baharlo58.workers.dev/api/generate", async route => {
       const request = route.request();
-      assert.equal(request.headers()["authorization"], "Bearer " + "t".repeat(40));
+      const origin = request.headers().origin || "";
+      const headers = {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type",
+        "access-control-max-age": "86400",
+        "vary": "Origin"
+      };
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers });
+        return;
+      }
+      const authorization = request.headers()["authorization"];
+      assert.ok(["Bearer signed-guest-session", "Bearer " + "t".repeat(40)].includes(authorization));
       generatedContents.push(request.postDataJSON().messages.at(-1).content);
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
+      await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ ok: true, generated: { text: "پاسخ آزمایشی مدل", model: "browser-test-model" } }) });
     });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -61,16 +99,18 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     }));
     assert.deepEqual(visualSystem, { direction: "rtl", background: "#070910", neuralMark: true });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
+    await page.locator("#vaultConfirmField").waitFor({ state: "visible", timeout: 12000 }).catch(async error => { throw new Error("Vault storage initialization failed: " + await page.locator("#storageStatus").innerText() + "; vault error: " + await page.locator("#vaultError").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message); });
     await page.locator("#vaultPassphrase").fill("browser test vault passphrase");
     await page.locator("#vaultConfirm").fill("browser test vault passphrase");
     await page.locator("#vaultForm button[type=submit]").click();
-    await page.locator("#vaultGate").waitFor({ state: "hidden" });
+    await page.locator("#vaultGate").waitFor({ state: "hidden", timeout: 12000 }).catch(async error => { throw new Error("Vault unlock failed: " + await page.locator("#vaultError").innerText() + "; page errors: " + errors.join(" | ") + "; " + error.message); });
     await page.locator("#storageStatus").filter({ hasText: "خزانه رمزنگاری‌شده باز است" }).waitFor();
 
-    await page.locator('.nav button[data-page="اتصال‌ها"]').click();
-    await page.locator("#modelApiToken").fill("t".repeat(40));
-    await page.locator("#testModelConnection").click();
-    await page.getByText(/اتصال تأیید شد/).waitFor();
+    assert.equal(await page.locator("#chatModelToken").count(), 0);
+    await page.locator(".connect-first-run").waitFor({ state: "visible" });
+    await page.locator("#chatConnectButton").click();
+    await page.locator(".connect-first-run").waitFor({ state: "detached" });
+    await page.getByText("اتصال برقرار شد. گفتگو آماده است.", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("t".repeat(40)))), false);
     await page.locator('.nav button[data-page="گفتگو"]').click();
     await page.locator("#fullMessage").fill("پیام آزمایشی IAI");
@@ -102,15 +142,15 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.getByText("Encrypted skill", { exact: true }).waitFor();
 
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
-    await page.locator("#fileName").fill("Encrypted file reference");
-    await page.locator("#fileNote").fill("This file metadata is encrypted at rest.");
+    await page.locator("#fileUpload").setInputFiles({ name: "engineering-notes.txt", mimeType: "text/plain", buffer: Buffer.from("IAI knowledge file sentinel: concrete mix ratio and site inspection checklist.") });
+    await page.locator("#fileNote").fill("This file content is encrypted at rest and available to chat context.");
     await page.locator("#fileForm button").click();
     await page.waitForFunction(() => {
       const text = document.querySelector("#pageView")?.innerText || "";
-      return text.includes("Encrypted file reference") || Boolean(document.querySelector("#pageView .action-error"));
+      return text.includes("engineering-notes.txt") || Boolean(document.querySelector("#pageView .action-error"));
     }, { timeout: 7000 });
     const filePageText = await page.locator("#pageView").innerText();
-    assert.ok(filePageText.includes("Encrypted file reference"), "Encrypted file metadata was not saved: " + filePageText + " | errors: " + errors.join(" | "));
+    assert.ok(filePageText.includes("engineering-notes.txt"), "Encrypted knowledge file was not saved: " + filePageText + " | errors: " + errors.join(" | "));
     const rawFileRecord = await page.evaluate(async () => {
       const db = await new Promise((resolve, reject) => {
         const request = indexedDB.open("iai-encrypted-memory", 3);
@@ -124,9 +164,9 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
         request.onerror = () => reject(request.error);
       });
       db.close();
-      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext) } : null;
+      return row ? { key: row.key, hasCiphertext: Boolean(row.payload?.ciphertext), hasPlaintext: JSON.stringify(row).includes("IAI knowledge file sentinel") } : null;
     });
-    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true });
+    assert.deepEqual(rawFileRecord, { key: "files", hasCiphertext: true, hasPlaintext: false });
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
@@ -143,17 +183,22 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator("#styleForm button").click();
     await page.getByText("پروفایل ارتباطی با رضایت صریح ذخیره و رمزنگاری شد.").waitFor();
     await page.locator('.nav button[data-page="اتصال‌ها"]').click();
+    await page.locator("#chatConnectButton").click();
+    await page.getByText("نشست امن فعال شد؛ گفتگو آماده است.", { exact: true }).waitFor();
+    await page.locator("#pageView details summary").click();
     await page.locator("#modelApiToken").fill("t".repeat(40));
     await page.locator("#testModelConnection").click();
-    await page.getByText(/اتصال تأیید شد/).waitFor();
+    await page.locator("#fullChat").waitFor({ state: "visible" });
+    await page.getByText("اتصال برقرار شد. گفتگو آماده است.", { exact: true }).waitFor();
     await page.locator('.nav button[data-page="گفتگو"]').click();
-    await page.locator("#fullMessage").fill("درخواست با زمینه شخصی");
+    await page.locator("#fullMessage").fill("concrete mix ratio");
     await page.locator("#fullChatForm button.send").click();
     await page.getByText("پاسخ آزمایشی مدل", { exact: true }).waitFor();
     assert.ok(generatedContents[1]?.includes("حافظه‌های تأییدشده کاربر"), "Approved memory missing from model context");
     assert.ok(generatedContents[1]?.includes("Persisted memory requires explicit approval."), "Approved memory content missing from model context");
     assert.ok(generatedContents[1]?.includes("آموزشی و مرحله‌ای"), "Approved communication profile missing from model context");
     assert.ok(generatedContents[1]?.includes("Encrypted skill"), "Saved skill missing from model context");
+    assert.ok(generatedContents[1]?.includes("IAI knowledge file sentinel"), "Uploaded knowledge file content missing from model context");
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("#vaultGate").waitFor({ state: "visible" });
@@ -168,7 +213,7 @@ test("browser creates, unlocks, auto-locks on reload, and gates encrypted memory
     await page.locator('.nav button[data-page="دانش و فایل‌ها"]').click();
     await page.locator("#fileForm").waitFor();
     const reloadedFileText = await page.locator("#pageView").innerText();
-    assert.ok(reloadedFileText.includes("Encrypted file reference"), "Encrypted file reference missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
+    assert.ok(reloadedFileText.includes("engineering-notes.txt"), "Encrypted knowledge file missing after reload: " + reloadedFileText + " | errors: " + errors.join(" | "));
 
     await page.locator('.nav button[data-page="حافظه"]').click();
     await page.getByText("Browser smoke test", { exact: true }).waitFor();
